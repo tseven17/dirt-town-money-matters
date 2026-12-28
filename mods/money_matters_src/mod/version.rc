@@ -1,0 +1,30 @@
+// What Windows shows under Properties, Details. build.py checks that the version is the one in mod.toml
+#include <winver.h>
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,4,0,0
+PRODUCTVERSION 1,4,0,0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "T7"
+            VALUE "FileDescription", "Money Matters, a mod for the game Dirt Town"
+            VALUE "FileVersion", "1.4"
+            VALUE "InternalName", "money_matters"
+            VALUE "OriginalFilename", "money_matters.dll"
+            VALUE "ProductName", "Money Matters"
+            VALUE "ProductVersion", "1.4"
+            VALUE "Comments", "Source code: https://github.com/tseven17/dirt-town-money-matters"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

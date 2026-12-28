@@ -12,7 +12,19 @@ You need Windows and Visual Studio 2022 or newer (the free Community edition is 
 2. Run `build.bat`.
 3. The finished mod is in `build\money_matters`: the DLL, `mod.toml` and `README.txt`, and the licences in `docs`.
 
-Nothing is downloaded during the build. All code it needs is in this repository. Two builds of the same source are not the same to the byte, as the compiler puts the time of the build in the file.
+Nothing is downloaded during the build. All code it needs is in this repository.
+
+## Check that the released file is this source
+
+The same source and the same compiler give the same file, byte for byte. `build.bat` prints the SHA-256 of the DLL it made. For the released version 1.4, built with the MSVC 14.52.37025 tools, `money_matters.dll` is:
+
+`2417f8b842ede91772a0de20c1b2e3647b26cc2a9563660bc94c8f16e4fd9c6e`
+
+Another version of the compiler gives another file. `certutil -hashfile money_matters.dll SHA256` shows the number of the DLL you downloaded.
+
+## If a virus scanner reports it
+
+The DLL changes how a running game works, is new and has no paid signature. Some scanners guess that such a file could be harmful. The names they give are generic ones ("Gen", "Variant"). You can read all of its code here and build it yourself.
 
 ## Build it with the tests
 

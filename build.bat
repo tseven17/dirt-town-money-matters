@@ -14,10 +14,13 @@ call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist "%ROOT%build\obj" mkdir "%ROOT%build\obj"
 if not exist "%OUT%" mkdir "%OUT%"
 cd /d "%ROOT%build\obj"
-cl /nologo /O2 /MT /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /W3 /DNDEBUG /I "%SRC%\core" /I "%SRC%\game" /I "%TYPES%" /I "%LOADER%\sdk" /I "%IM%" /DIMGUI_USER_CONFIG="\"../../sdk/imconfig_game.h\"" "%SRC%\game\*.cpp" "%SRC%\core\*.cpp" "%TYPES%\types.cpp" "%IM%\imgui.cpp" "%IM%\imgui_draw.cpp" "%IM%\imgui_tables.cpp" "%IM%\imgui_widgets.cpp" /LD /Fe:"%OUT%\money_matters.dll" /link user32.lib || exit /b 1
+rc /nologo /fo version.res "%SRC%\mod\version.rc" || exit /b 1
+cl /nologo /Brepro /experimental:deterministic /pathmap:"%ROOT:~0,-1%"=src /O2 /MT /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /W3 /DNDEBUG /I "%SRC%\core" /I "%SRC%\game" /I "%TYPES%" /I "%LOADER%\sdk" /I "%IM%" /DIMGUI_USER_CONFIG="\"../../sdk/imconfig_game.h\"" "%SRC%\game\*.cpp" "%SRC%\core\*.cpp" "%TYPES%\types.cpp" "%IM%\imgui.cpp" "%IM%\imgui_draw.cpp" "%IM%\imgui_tables.cpp" "%IM%\imgui_widgets.cpp" version.res /LD /Fe:"%OUT%\money_matters.dll" /link /Brepro user32.lib || exit /b 1
 del /q "%OUT%\*.lib" "%OUT%\*.exp" 2>nul
 copy /y "%SRC%\mod\mod.toml" "%OUT%" >nul
 copy /y "%SRC%\mod\README.txt" "%OUT%" >nul
 if not exist "%OUT%\docs" mkdir "%OUT%\docs"
 copy /y "%SRC%\mod\THIRD_PARTY.txt" "%OUT%\docs" >nul
 echo Built "%OUT%"
+echo SHA-256 of the DLL, to compare with the one in README.md:
+certutil -hashfile "%OUT%\money_matters.dll" SHA256 | findstr /v ":"
