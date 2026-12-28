@@ -426,7 +426,7 @@ void company_page() {
         const bool did = f->invited.count(id) != 0;
         if (line(n++, p->second.name, did ? "invited" : "invite", false, !did, "Ask them to join")) ask_for('i', 0, 0, 0, "", id);
     }
-    if (role >= kForeman && others && !known) paper::Note("The others in this game need Money Matters 1.5 to join.");
+    if (role >= kForeman && others && !known) paper::Note("The others in this game need Money Matters 1.5 or newer to join.");
     firm_board();
     ImGui::Dummy(ImVec2(0, 1 * k));
     if (role == kOwner) {

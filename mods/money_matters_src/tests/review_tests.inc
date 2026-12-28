@@ -124,6 +124,14 @@ static void review_tests() {
         for (; t < 1000 + 21 * 3600; t += 60) pass_time(b, {}, m, t, 0, 1); CHECK(b.tasks.empty());         // no truck came: not for ever
         Book q; q.uid = "q"; q.tasks = {Task{an_offer(1, Want::Any, 9, 0, "", "", 10), "a"}}; q.tasks[0].tick = 10; add_lot(q, "a", {{"dirt", {0, 1}}}, 100); q.tasks[0].out = 200; add_lot(q, "a", {{"dirt", {0, 1}}}, 300); CHECK(q.lots.size() == 2);
     }
+    {   // Steam names a player late: what is theirs under the first name stays theirs, the company too
+        Book b; b.uid = "x"; pass_time(b, {}, m, 1000, 0, 1); b.offers.push_back(an_offer(50, Want::Any, 10));
+        CHECK(say_yes(b, "n:Tess", 'c', 0, 1, "Red Rock") == kYes && say_yes(b, "n:Tess", 't', 50, 1) == kYes); settle(b, {}, a_sale("n:Tess", 1100, 10), 1, ev); CHECK(b.past.size() == 1);
+        Firm& f = b.firms.begin()->second; f.invited["n:Bo"] = f.asking["n:Bo"] = "Bo";
+        rename_id(b, "n:Tess", "7"); rename_id(b, "n:Bo", "8");
+        CHECK(firm_of(b, "7") && !firm_of(b, "n:Tess") && f.members.size() == 1 && f.members["7"].role == kOwner && f.invited.count("8") && f.asking.count("8") && f.invited.size() == 1 && f.asking.size() == 1);
+        CHECK(b.past[0].who == "7" && b.past[0].shares[0].id == "7" && b.past[0].parts[0].id == "7");
+    }
     {   // the trucks' sums and the first word of a game that is not known yet
         PayTaken t; PayList l{"g", true, {{"me", 900}}, {{"me", 100}}, 10, {{"me", 100}}};
         CHECK(t.due(l, "me") == 800); l.run = 11; l.sums["me"] = l.from["me"] = l.joined["me"] = 400; CHECK(t.due(l, "me") == 0); l.sums["me"] = 650; CHECK(t.due(l, "me") == 250 && t.due(l, "me") == 0);

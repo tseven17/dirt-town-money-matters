@@ -379,11 +379,14 @@ void rename_id(Book& b, const std::string& from, const std::string& to) {
         if (n.name.empty()) n.name = o.name;
         n.rep += o.rep; n.worth += o.worth; n.bonus += o.bonus; n.tonnes += o.tonnes; n.done += o.done; n.failed += o.failed; n.rush += o.rush; n.clean += o.clean; n.together += o.together;
     }
-    for (Task& t : b.tasks) {
+    auto move = [&](auto& by) { if (auto e = by.extract(from)) { e.key() = to; by.insert(std::move(e)); } };
+    for (auto* v : {&b.tasks, &b.past}) for (Task& t : *v) {
         if (t.who == from) t.who = to;
         for (Bit& p : t.parts) if (p.id == from) p.id = to;
-        if (const auto s = t.spills.find(from); s != t.spills.end()) { const int n = s->second; t.spills.erase(s); t.spills.try_emplace(to, n); }
+        for (Worker& w : t.shares) if (w.id == from) w.id = to;
+        move(t.spills);
     }
+    for (auto& [n, f] : b.firms) { move(f.members); move(f.invited); move(f.asking); }
     for (Lot& l : b.lots) if (l.id == from) l.id = to;
     for (Drawn& d : b.drawn) if (d.lot.id == from) d.lot.id = to;
     for (Cut& c : b.cuts) if (c.id == from) c.id = to;

@@ -1,11 +1,11 @@
-MONEY MATTERS 1.5
+MONEY MATTERS 1.6
 Jobs with deadlines and bonuses, your own company, and a scoreboard of who made the most from delivering.
 
 INSTALL
 Needs the Dirt Town Mod Loader 4.1.0 or newer (the Community Loader 4.0.12 works too). Unzip into <Dirt Town>\mods, so that <Dirt Town>\mods\money_matters\mod.toml exists. Made for game build 8bc760ee0dcf; on any other build it stays off.
 
 THE PANEL
-A small one sits at the left of the screen: your place, your money and the key that opens the big one (Ctrl+F11, or what you set). Press it or click the small one:
+A small one sits at the left of the screen: your place, your money and the key that opens the big one (Ctrl+F11, or what you set). Press it or click the small one. The key, Esc or the red cross closes it again. While it is open, a click or the wheel beside it does nothing in the game:
   This game   everyone in this save, by what they delivered, and which ores went out: tonnes and money of each. Every save has its own board. Load a save and its board goes on where it was; start a new game and it gets a new one.
   Work        the job board, your running jobs, receipts of jobs that ended ("Done"), and contests.
   Company     your company, or a form to start one.
@@ -42,7 +42,7 @@ Jobs and companies belong to the host's save. Company names are cleaned of odd c
 
 BADGES
 There are 46 badges to earn, most of them in bronze, silver and gold: for loads, money, ores, hours, kinds of work, playing together, contests, driving without mishaps, upgrades, maps, jobs and companies. They bring no money. Your own card shows how far you are with each and which are nearest; hold the mouse over a badge, or click it, to see what it is for. The hours in the game's logbook and everything the mod has counted so far bring their badges all at once, without a date. The top of "This game" shows your newest badge of the last day, or the nearest next one.
-When you earn one, a slip comes down at the top of the screen and the others in your session with version 1.3 get one line. "achievement messages = false" stops both, and theirs to you.
+When you earn one, a slip comes down at the top of the screen and the others in your session with version 1.3 or newer get one line. "achievement messages = false" stops both, and theirs to you.
 Some need more than the game's own two maps, or friends to play with.
 
 WHAT THE HOURS WENT INTO
@@ -59,7 +59,7 @@ Works on every map that sells material. Maps that only pay for tasks have nothin
 WHO GETS PAID
 Only the player who sells a load is paid for it. For a job that is all of its money; other ore pays the percent the host has set (see JOBS). Nobody else gets a share. A load-out truck pays the players who filled it, by the worth of what each tipped in; what nobody can be named for is shared by everyone who is there. A player who has left gets their part when they join that game again. Task rewards are the game's own and still go to everyone.
 The host decides: the button "Pay" on "This game", or "only who delivers is paid" in the settings. With the whole crew paid, it is as the game has it: all ore then pays in full, and a job brings its bonus on top. Each player's own game pays that player, so everyone needs version 1.2 or newer: the host's page names who still gets a share of everything because they do not have it.
-Jobs, bonuses and reduced pay need version 1.5 on both sides. A player without the mod, or with an older one, is always paid in full by their own game, and so is everyone when the host has no jobs.
+Jobs, bonuses and reduced pay need version 1.5 or newer on both sides. A player without the mod, or with an older one, is always paid in full by their own game, and so is everyone when the host has no jobs.
 
 TELEPORTING AND RESPAWNING
 The host can stop vehicles from being teleported, so that they have to be driven, towed or hauled. The button "Teleporting" on "This game", or "teleporting" in the settings:

@@ -9,7 +9,7 @@
 static int g_bad;
 #define CHECK(x) do { if (!(x)) { printf("FAIL %d: %s\n", __LINE__, #x); g_bad++; } } while (0)
 static std::map<std::string, std::string> set_{{"panel", "true"}, {"animations", "true"}, {"achievement messages", "true"}, {"panel height", "4"}};
-static bool key_, guest_;
+static bool key_, guest_, free_, other_, game_esc_;        // the mouse is free; another mod's window is open; the game acted on Esc
 static std::vector<std::string> toasts_;
 namespace mm {
 const MLApi* ml; bool g_off; std::recursive_mutex g_lock; Store g_store; std::string g_me = "1", g_name = "Tess";
@@ -28,8 +28,13 @@ using namespace mm;
 static void frame(float x = -9, float y = -9, bool down = false) {
     auto& io = ImGui::GetIO();
     io.DeltaTime = 1 / 30.f; io.AddMousePosEvent(x, y); io.AddMouseButtonEvent(0, down);
-    ImGui::NewFrame(); panel_frame(1); ImGui::Render();
+    ImGui::NewFrame();
+    if (const ImGuiID id = ImHashStr("another mod's window"); other_ && ImGui::TestKeyOwner(ImGuiKey_Escape, id)) { ImGui::SetKeyOwner(ImGuiKey_Escape, id, ImGuiInputFlags_LockUntilRelease); if (ImGui::IsKeyPressed(ImGuiKey_Escape, ImGuiInputFlags_None, id)) other_ = false; }
+    panel_frame(1);
+    game_esc_ |= !ImGui::IsAnyItemActive() && !ImGui::GetCurrentContext()->ActiveIdPreviousFrame && ImGui::IsKeyPressed(ImGuiKey_Escape, false);     // as the game asks, 0x1379E60
+    ImGui::Render();
 }
+static void esc() { auto& io = ImGui::GetIO(); game_esc_ = false; io.AddKeyEvent(ImGuiKey_Escape, true); frame(700, 950); frame(700, 950); io.AddKeyEvent(ImGuiKey_Escape, false); frame(700, 950); frame(700, 950); }
 static const char* g_shots;
 static void shot(const char* name, int frames = 60) { g_view_at = 0; for (int i = 0; i < frames; i++) frame(); if (g_shots) CHECK(Screen((std::string(g_shots) + "\\" + name + ".bmp").c_str())); }
 static Offer offer(int n, Want w, Grade g, int size, double a, double b, const char* ore, const char* ore2, double worth, int minutes, int level = 1) { Offer o; o.n = n; o.want = w; o.grade = g; o.size = size; o.need[0] = a; o.need[1] = b; o.ore[0] = ore; o.ore[1] = ore2; o.worth = worth; o.ticks = minutes * 3600; o.left = 1500 * 60; o.level = level; o.client = n; o.starter = n == 1; o.rate = bonus_rate(o, {}); return o; }
@@ -48,7 +53,7 @@ int main(int argc, char** argv) {
     api.KeyName = [](const char*, const char*, char* o, int n) { snprintf(o, n, "F7"); return 1; };
     api.Setting = [](const char*, const char* s, char* o, int n) { const auto i = set_.find(s); snprintf(o, n, "%s", i == set_.end() ? "" : i->second.c_str()); return (int)(i != set_.end()); };
     api.SetSetting = [](const char*, const char* s, const char* v) { set_[s] = v; return 1; };
-    api.Toast = [](const char* t) { toasts_.push_back(t); }; api.Log = [](const char*, const char*, ...) {}; api.FreeMouse = [](const char*, int) {};
+    api.Toast = [](const char* t) { toasts_.push_back(t); }; api.Log = [](const char*, const char*, ...) {}; api.FreeMouse = [](const char*, int on) { free_ = on != 0; };
 
     Desk& d = desk_; d.me = "1"; d.name = "Tess"; d.begin_host("u", "g", -1); d.on = true;
     View& v = view_; v.ready = true; v.me = "1"; v.pay = true; v.now.uid = "u"; v.now.map = "Stonefall Canyon"; v.now.rows = {row("1", "Tess", 48210, 96), row("2", "Ann", 61874, 131), row("3", "Bo Lindqvist", 9120, 22)}; v.online = v.modded = {"1", "2", "3"}; v.jobs_on = v.jobs_heard = v.rule_known = true; v.ores = {"Azurite", "Ironstone"}; v.overall = v.now.rows; std::swap(v.overall[0], v.overall[1]); v.profiles["1"].id = "1"; v.profiles["1"].name = "Tess"; v.profiles["1"].money = 48210; v.profiles["1"].deeds.told = 1; v.profiles["1"].jobs = {4, 1, 1, 2, 2, 0, 12800};
@@ -63,6 +68,12 @@ int main(int argc, char** argv) {
     std::vector<Event> ev; Ask q; auto by = [&](const char* id, const char* n, char what, int num = 0, int a = 0, int b = 0, const char* text = "", const char* who = "") { q = {}; q.id = 1; q.what = what; q.n = num; q.a = a; q.b = b; q.text = text; q.who = who; return decide(d.book, d.rule, q, id, n, 1000, 1766900000, ev); };
     g_page = Page::Company; turn(); shot("05_company_none");
     print(g_firm_name, sizeof g_firm_name, "Red Rock Haulage"); g_firm_colour = 1; g_firm_shape = 2; shot("06_company_new");
+    // the mouse beside the open sheet, and Esc: one press leaves the text, the next closes the sheet, and only then the game hears it
+    frame(700, 950); frame(700, 950); CHECK(g_open && free_ && io.WantCaptureMouse);
+    for (float y = 200; y < 280 && !io.WantTextInput; y += 6) { frame(200, y); frame(200, y, true); frame(200, y); frame(200, y); }
+    CHECK(io.WantTextInput); esc(); CHECK(!io.WantTextInput && g_open && !game_esc_ && !strcmp(g_firm_name, "Red Rock Haulage"));
+    esc(); CHECK(!g_open && !free_ && !io.WantCaptureMouse && !game_esc_); esc(); CHECK(game_esc_);
+    key_ = true; other_ = true; frame(); esc(); CHECK(!other_ && g_open && !game_esc_); esc(); CHECK(!g_open && !game_esc_); key_ = true; frame();
     CHECK(by("1", "Tess", 'c', 0, 1, 2, "Red Rock Haulage") == kYes && by("1", "Tess", 'i', 0, 0, 0, "", "2") == kYes && by("2", "Ann", 'y', 1) == kYes);
     d.book.people["1"].rep = 41; d.book.firms[1].rep = 96; d.book.firms[1].done = 7; d.book.firms[1].worth = 96000; d.book.firms[1].tonnes = 214; d.book.firms[1].bonus = 38400;
     CHECK(by("1", "Tess", 't', 2) == kYes && by("1", "Tess", 't', 3) == kYes && by("1", "Tess", 't', 4, 1) == kYes);

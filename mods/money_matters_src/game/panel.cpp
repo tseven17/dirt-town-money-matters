@@ -873,6 +873,14 @@ void panel_frame(uintptr_t site) {
     }
     if (!site || !g_view.ready || !ui) g_open = false;
     else if (key) { g_open = !g_open; g_who.clear(); g_board.clear(); g_moves.clear(); }
+    if (g_open) {
+        ImGui::SetNextFrameWantCaptureMouse(true);       // beside the sheet too: a click or the wheel does nothing in the game
+        // Esc closes the sheet, unless another mod's window has the key or someone types. Locked: the game does not see the press
+        if (const ImGuiID mine = ImHashStr("money_matters"); !typing && ImGui::TestKeyOwner(ImGuiKey_Escape, mine)) {
+            ImGui::SetKeyOwner(ImGuiKey_Escape, mine, ImGuiInputFlags_LockUntilRelease);
+            if (ImGui::IsKeyPressed(ImGuiKey_Escape, ImGuiInputFlags_None, mine)) g_open = false;
+        }
+    }
     if (g_freed != g_open) { g_freed = g_open; ml->FreeMouse(MOD, g_open); }
     bool pops;
     { std::lock_guard<std::recursive_mutex> l(g_lock); pops = !g_pops.empty() || !g_slips.empty(); if (pops) g_moving = yes("animations"); }
