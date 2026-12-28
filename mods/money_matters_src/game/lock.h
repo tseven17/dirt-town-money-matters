@@ -5,8 +5,10 @@
 namespace mm {
 void lock_start();                                       // from start(), once
 void lock_tick(uintptr_t site);                          // every tick with a site
+void lock_saved();                                       // the game has written the account: what was bought is paid for good
 void lock_stop();                                        // the mod stops: the shop gets its own list back
 void lock_set(bool on);                                  // the host's choice: this player's own, or as a guest what the host sent
+int owned_count(uintptr_t site);                         // how many kinds of machines and tools the player owns, 0 not known
 bool lock_board_hooked();                                // from lock_start(): orders come through respawn.cpp as well
 bool lock_available(const char** why = nullptr);         // false: every order goes through, and why
 

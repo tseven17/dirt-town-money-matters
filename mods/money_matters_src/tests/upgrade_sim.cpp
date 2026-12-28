@@ -1,6 +1,8 @@
 // upgrades.cpp against a made-up game image
 #include "mm.h"
 #include "upgrades.h"
+#include "read_file.h"
+#include <thread>
 #include <locale.h>
 #include <cstdarg>
 #include <functional>
@@ -9,7 +11,8 @@
 #include <sstream>
 namespace fs = std::filesystem;
 namespace mm {
-const MLApi* ml; bool g_off; std::string g_me = "76561198000000123", g_name; std::recursive_mutex g_lock;
+const MLApi* ml; bool g_off; std::string g_me = "76561198000000123", g_name; std::recursive_mutex g_lock; static bool watched = true;
+bool account_watched() { return watched; }
 void fault(const char*, unsigned long) { g_off = true; }
 std::string str(uintptr_t t) { const Text& s = at<Text>(t); return s.p && s.n < 512 ? std::string(s.p, (size_t)s.n) : std::string(); }
 }
@@ -35,19 +38,18 @@ static int hook(const char*, uint32_t at_, uint32_t, void* fn, void** orig) {
     return hooks_in;
 }
 static void ticks(int n) { for (int i = 0; i < n; i++) { at<int>(site, off::kTick)++; if (step_(site) != 77) fails++; } }
-static fs::path dir, prof;
+static fs::path dir;
 static std::string slurp(const fs::path& p) { std::ifstream f(p, std::ios::binary); std::stringstream s; s << f.rdbuf(); return s.str(); }
 namespace mm { uintptr_t seat_for_test(uintptr_t real, const float* usual); }
 static bool is(float a, double b) { return a > b * 0.9999 && a < b * 1.0001; }
-int main(int, char** argv) {
+static HANDLE hold(const fs::path& p) { return CreateFileW(p.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr); }      // as a scanner or a backup does
+int main(int argc, char** argv) {
     setlocale(LC_ALL, "de-DE");                          // writes 1,5: the record must not
     static MLApi api = {}; api.version = 5; api.Log = lg; api.Toast = tst; api.Controlled = ctl; api.Simulator = sim; api.Session = ses; api.HookCall = hook; api.MachineName = [](uintptr_t, char* o, int n) { return snprintf(o, n, "a machine"); }; ml = &api;
     img = (uint8_t*)VirtualAlloc(nullptr, 0x2100000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); api.game = img;
     site = mem(0x30000);
-    dir = fs::path(argv[0]).parent_path() / "mod_configs"; prof = fs::path(argv[0]).parent_path() / "prof"; fs::remove_all(dir); fs::remove_all(prof); fs::create_directories(dir); fs::create_directories(prof);
+    dir = fs::path(argv[0]).parent_path() / "mod_configs"; if (argc == 1) fs::remove_all(dir); fs::create_directories(dir);
     const fs::path file = dir / "money_matters_upgrades_39734395.txt";
-    static std::string ps = prof.string(); at<const char*>((uintptr_t)img + kPlayerDir) = ps.c_str(); at<uint64_t>((uintptr_t)img + kPlayerDir, 8) = ps.size(); img[kPlayerDirMade] = 1;
-    // a dozer block shared by two, a truck, a mod's truck
     // a dozer block shared by two, a truck, a mod's machine with rams, the game's loader
     const uintptr_t db = mem(0x2000), tb = mem(0x2000), mb = mem(0x2000), lb = mem(0x2000), rb = mem(0x300);
     const uintptr_t ds = db + 0x70, ts = tb, ms = mb + 0xA0;
@@ -65,6 +67,10 @@ int main(int, char** argv) {
     auto in_step = [&](float* p) { look = p; ticks(1); return seen; };
     auto buys = [&](int k, int n) { for (int i = 0; i < n; i++) { upgrades_buy(k); ticks(1); } };
 
+    if (argc > 1) {                                      // the next start
+        upgrades_start(); upgrades_set(10); ticks(1); CHECK(upgrades_list()[1].level == 1 && slurp(file).find("level\tpull\t1") != std::string::npos && slurp(file).find("unsaved") == std::string::npos && !fs::exists(file.string() + ".paid"));
+        return fails;
+    }
     const char* why; CHECK(!upgrades_available(&why)); hooks_in = 0; upgrades_start(); CHECK(!upgrades_available(&why)); puts(why); hooks_in = 1; upgrades_start(); CHECK(!upgrades_available(&why) && *why);
     float *dp = &at<float>(ds, kPower);
     seat = d1; ticks(5); upgrades_buy(0); ticks(1);
@@ -107,11 +113,23 @@ int main(int, char** argv) {
     // the game never saved the account: the purchases go when the next game starts from the file
     seat = d1; CHECK(is(in_step(dp), 165000));
     upgrades_tick(0, false); CHECK(slurp(file).find("engine") == std::string::npos);
-    Sleep(20);
     account = 1000000; CHECK(in_step(dp) == 150000); upgrades_buy(0); ticks(1); CHECK(is(in_step(dp), 157500));
-    Sleep(20); { std::ofstream o(prof / "owned.toml"); o << "credits = 955000.00"; }
+    CHECK(slurp(file).find("unsaved\tengine\t1\t40000.00\t1") != std::string::npos); upgrades_saved();       // at once: the game may be on its way out
+    CHECK(slurp(file).find("level\tengine\t1") != std::string::npos && slurp(file).find("unsaved") == std::string::npos);
     upgrades_tick(0, false); CHECK(slurp(file).find("level\tengine\t1") != std::string::npos && slurp(file).find("unsaved") == std::string::npos);
     ticks(2); CHECK(upgrades_list()[0].level == 1 && is(in_step(dp), 157500));
+    // where its saving cannot be hooked: bought is bought
+    watched = false; seat = l1; upgrades_buy(5); ticks(1); upgrades_tick(0, false); CHECK(slurp(file).find("level\tstarter\t1") != std::string::npos && slurp(file).find("unsaved") == std::string::npos); ticks(1); CHECK(upgrades_list()[5].level == 1); watched = true; seat = d1;
+    {   // the record is held as the game writes the account: for a moment, and then for longer
+        account = 1e6; upgrades_buy(1); ticks(1); CHECK(slurp(file).find("unsaved\tpull\t1") != std::string::npos);
+        HANDLE h = hold(file); std::thread t([&] { Sleep(45); CloseHandle(h); });
+        { const Patient p; upgrades_saved(); } t.join(); CHECK(slurp(file).find("unsaved") == std::string::npos && slurp(file).find("level\tpull\t1") != std::string::npos);
+        const std::string before = std::string("MoneyMatters upgrades 2\nlevel\tpull\t1\nunsaved\tpull\t1\t35000.00\t1\n");
+        upgrades_buy(5); ticks(1); { std::ofstream f(file, std::ios::binary); f << before; } h = hold(file); const ULONGLONG at_ = GetTickCount64();
+        { const Patient p; upgrades_saved(); } CHECK(GetTickCount64() - at_ < 160 && slurp(file) == before && fs::exists(file.string() + ".paid"));      // never long
+        const ULONGLONG then = GetTickCount64(); CHECK(!write_file(file.wstring(), "x") && GetTickCount64() - then < 60);                             // elsewhere no waiting
+        CloseHandle(h); CHECK(system(("\"\"" + std::string(argv[0]) + "\" again\"").c_str()) == 0);
+    }
     // the last machine of a kind goes during the step: nothing is written to it; back when one is there again
     inside = [&] { at<List>(site, off::kMachines).n = 0; }; ticks(1); CHECK(is(power(), 157500)); inside = [&] { seen = *look; }; at<List>(site, off::kMachines).n = 5; seat = 0; ticks(1); CHECK(power() == 150000 && seen == 150000);
     seat = d2; CHECK(is(in_step(dp), 157500)); upgrades_stop(); CHECK(in_step(dp) == 150000 && power() == 150000 && !upgrades_available());

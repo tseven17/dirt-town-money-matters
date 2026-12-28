@@ -11,6 +11,9 @@ inline constexpr uint32_t kPeerSaleCall = 0xC25843, kPeerSale = 0xFAA130;   // (
 inline constexpr uint32_t kNetCalls[2] = {0x97AEC6, 0xC29E24}, kNetPass = 0xC28C30;              // (net, site), once a frame
 inline constexpr uint32_t kSteamLink = 0x1BEC010;        // the Steam connection's vtable slot +0x30
 inline constexpr uint32_t kSavePath = 0x10C9970;         // std::string* (out, site)
+inline constexpr uint32_t kSaveCalls[2] = {0x97A169, 0x980C55}, kSaves[2] = {0x10E03E0, 0x10DFCE0};      // bool (site, std::string* path, ...): the main loop saves the game, now and then and on leaving
+inline constexpr uint32_t kSaveEndCall = 0x96EF77, kSaveEnd = 0x10CFB80;          // bool (site, bool* whole, 0): once a frame, true when the first one's thread has come to its end
+inline constexpr uint32_t kAccountCalls[2] = {0x97A21A, 0x97B7F6}, kAccountWrite = 0xB6EA10;            // (owned*, double money): writes this player's account down, right after the first and on leaving
 inline constexpr uint32_t kFree = 0x1CFA970;             // operator delete
 inline constexpr uint32_t kLoadOf = 0x11D6880;           // int (site, net id): the load's number, -1 none
 inline constexpr uint32_t kLoadMachine = 0x11D5460;      // machine* (site, load)

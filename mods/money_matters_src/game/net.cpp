@@ -104,12 +104,12 @@ void receive(uintptr_t site, bool guest, ULONGLONG ms) {
         if (s.version) p->version = s.version;
         if (s.acts.empty()) { p->pays = !s.pay.game.empty(); p->held = s.pay.on ? ms : 0; }        // a cheer says nothing about it
         for (const Act& a : s.acts) if (a.kind == 'p' || a.kind == 'q') p->version = std::max(p->version, 2);
-        if (!guest) { if (site) got_guest(s, from); continue; }
+        if (!guest) { if (site) got_guest(s, from, text); continue; }
         g_host_at = ms;
         std::string host = "the host";
         const List c = at<List>(site, off::kCrew);
         for (uint64_t k = 0; k < c.n && k < 32; k++) if (at<int>(c.p + k * off::kCrewSize) == 0) host = str(c.p + k * off::kCrewSize + 8);
-        got_host(s, from, host);
+        got_host(s, from, host, text);
     }
 }
 }  // namespace
@@ -188,9 +188,8 @@ void net_tick(uintptr_t site, bool online, bool guest) {
 }
 
 void net_start() {
-    HMODULE h = GetModuleHandleW(L"steam_api64.dll");
-    auto get = [&](auto& f, const char* name) { return (f = (std::remove_reference_t<decltype(f)>)(void*)GetProcAddress(h, name)) != nullptr; };
-    g_on = h && get(g_api.messages_of, "SteamAPI_SteamNetworkingMessages_SteamAPI_v002") && get(g_api.sockets_of, "SteamAPI_SteamNetworkingSockets_SteamAPI_v012") &&
+    auto get = [](auto& f, const char* name) { return (f = (std::remove_reference_t<decltype(f)>)steam_call(name)) != nullptr; };
+    g_on = get(g_api.messages_of, "SteamAPI_SteamNetworkingMessages_SteamAPI_v002") && get(g_api.sockets_of, "SteamAPI_SteamNetworkingSockets_SteamAPI_v012") &&
            get(g_api.send, "SteamAPI_ISteamNetworkingMessages_SendMessageToUser") && get(g_api.recv, "SteamAPI_ISteamNetworkingMessages_ReceiveMessagesOnChannel") &&
            get(g_api.accept, "SteamAPI_ISteamNetworkingMessages_AcceptSessionWithUser") && get(g_api.info, "SteamAPI_ISteamNetworkingSockets_GetConnectionInfo") && get(g_api.live, "SteamAPI_ISteamNetworkingSockets_GetConnectionRealTimeStatus") &&
            get(g_api.clear, "SteamAPI_SteamNetworkingIdentity_Clear") && get(g_api.set, "SteamAPI_SteamNetworkingIdentity_SetSteamID64") &&

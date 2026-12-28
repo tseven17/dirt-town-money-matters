@@ -7,6 +7,11 @@ const char* class_name(int c) {
                                             "Crushers and plants", "Mining machines", "Cranes", "Trucks and tractors", "Cars and bikes", "Forestry machines", "Other machines"};
     return c >= 0 && c < kClasses ? n[c] : n[kClasses - 1];
 }
+bool file_matters(const std::string& id, const std::string& name, int kind) {
+    vs::Parts shovel, crusher;                           // a name that tells wins over either
+    shovel.bodies = {"dipper"}; crusher.tables = {"shaker"};
+    return kind == 0 && vs::type_of(id, name, kind, &shovel, "") != vs::type_of(id, name, kind, &crusher, "");
+}
 int class_of(const std::string& id, const std::string& name, int kind, const vs::Parts* parts, const std::string& mod) {
     switch (vs::type_of(id, name, kind, parts, mod)) {
     case vs::kExcavators: case vs::kShovels: return 0;

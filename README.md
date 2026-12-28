@@ -1,6 +1,6 @@
-# Money Matters 1.4.1
+# Money Matters 1.5
 
-A mod for the game Dirt Town, by T7. A scoreboard for you and your friends: who made the most from delivering, per save and overall, with player cards, badges to earn and what your hours went into.
+A mod for the game Dirt Town, by T7. Jobs with deadlines and bonuses, your own company, and a scoreboard of who made the most from delivering, per save and overall, with player cards and badges.
 
 This repository holds the full source code of `money_matters.dll`, the only program file in the mod.
 
@@ -16,9 +16,9 @@ Nothing is downloaded during the build. All code it needs is in this repository.
 
 ## Check that the released file is this source
 
-The same source and the same compiler give the same file, byte for byte. `build.bat` prints the SHA-256 of the DLL it made. For version 1.4.1, built with the MSVC 14.52.37025 tools, `money_matters.dll` is:
+The same source and the same compiler give the same file, byte for byte. `build.bat` prints the SHA-256 of the DLL it made. For version 1.5, built with the MSVC 14.52.37025 tools, `money_matters.dll` is:
 
-`f18d6d254d9f9df31e3ff1e9ba1ea091c4f5ab9d13c6211cb2ffa96df4fb2c08`
+`ae9105ffd8e8a4ff56738682d5de7412f754bf1a66a4f75a2d09f32601812e76`
 
 Another version of the compiler gives another file. `certutil -hashfile money_matters.dll SHA256` shows the number of the DLL you downloaded.
 
@@ -39,9 +39,10 @@ Copy the folder `money_matters` into the `mods` folder of the game. It needs the
 - It runs inside the game and is loaded by the mod loader. It is made for game build 8bc760ee0dcf and stays off on any other build.
 - It changes the running game in memory only. The game's own files are not changed.
 - Its settings and data are in the game's folder `mod_configs`. It writes nowhere else.
-- It reads the game's own logs (`run.*.log`), logbook and account file in `%APPDATA%\Dirt Town\<your account>`, and the description files of installed vehicle mods.
+- It opens no logs, logbook, account or save files of the game. Of other mods it reads `mod.toml` and the file of a machine, found through the game's own list of loaded mods, to know its type and price.
+- It watches the game's own save calls to know when a purchase is safely stored. It does not change what is saved.
 - It asks the Steam client the game already runs with for player names, levels and small pictures.
-- Sends scores and player cards only to the players in the same session, through Steam. No server, no download, no update check.
+- Sends scores, player cards, jobs and companies only to the players in the same session, through Steam. No server, no download, no update check.
 
 ## What is where
 

@@ -33,46 +33,21 @@ void lock_fault(const char* where, unsigned long code) { // only the lock goes o
 }
 
 // ---- what this player has bought: the game's own list, and a file next to it
-std::set<std::string> g_bought;
-std::map<std::string, uint64_t> g_unsaved;               // not in our file yet; with the date of the account's file when it was bought
-bool g_waiting;                                          // our file has purchases the game has not written down yet
-bool g_known;                                            // the file was read for this game, or there is none
+Unlocks g_mine;
 uintptr_t g_lock_site;
 int g_lock_loaded;
 ULONGLONG g_file_at;
-std::wstring record_file() {
-    wchar_t p[MAX_PATH + 1];
-    DWORD n = GetModuleFileNameW(nullptr, p, MAX_PATH);
-    while (n && p[n - 1] != L'\\') n--;
-    return std::wstring(p, n) + L"mod_configs\\money_matters_unlocks_" + std::to_wstring(strtoull(g_me.c_str(), nullptr, 10) & 0xFFFFFFFF) + L".txt";
-}
 void record() {                                          // reads it once, writes what was bought since
-    if (g_me.empty() || (g_known && g_unsaved.empty() && !g_waiting) || GetTickCount64() < g_file_at) return;
+    if (g_me.empty() || g_mine.idle() || GetTickCount64() < g_file_at) return;
     g_file_at = GetTickCount64() + 5000;
-    const std::wstring path = record_file(), tmp = path + L".tmp";
+    const std::wstring path = own_file(L"money_matters_unlocks_", g_me);
     std::string text;
-    if (!read_file(path, text)) {
-        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return;       // there, but held by someone: again later
-        const DWORD e = GetLastError();
-        if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) return;
-    }
-    uint64_t when = 0;
-    const bool dated = account_date(when);
-    if (!dated && text.find(" # unsaved ") != std::string::npos) return;        // later: until then nothing is refused
+    if (!read_file(path, text) && !is_missing(path)) return;       // there, but held by someone: again later
     std::vector<std::string> gone;
-    std::string now = settle_unlocks(text, when, !g_known, gone);
+    const std::string now = g_mine.next(text, account_watched(), gone);
+    if (now != text && !write_file(path, now)) return;
+    g_mine.written(now);
     for (auto& id : gone) ml->Log(MOD, "lock: %s has to be bought again, the game closed before it saved that it was paid", id.c_str());
-    if (!g_unsaved.empty()) now = add_unlocks(now, g_unsaved);
-    g_bought.merge(read_unlocks(now));
-    g_known = true;
-    g_waiting = now.find(" # unsaved ") != std::string::npos;
-    if (now == text) return;
-    text = now;
-    HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    DWORD put = 0;
-    bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, text.data(), (DWORD)text.size(), &put, nullptr) && put == text.size() && FlushFileBuffers(h);
-    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-    if (ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) g_unsaved.clear();
 }
 
 // ---- the shop's list with the modded vehicles behind the game's own rows
@@ -210,9 +185,9 @@ bool refused(uintptr_t site, uintptr_t request) {
     if (!o.on || !o.bring || !o.priced) return false;
     o.here = at<int>(request, kMachine) >= 0 ||
              (!at<uint8_t>(request, kFresh) && ((int (*)(uintptr_t, int, uintptr_t))at_game(kMine))(site, at<int>(site, kPlayer), request) >= 0);
-    o.known = g_known;
+    o.known = g_mine.known;
     const uintptr_t set = site + kOwned;
-    o.owned = g_bought.count(id) || ((uintptr_t (*)(uintptr_t, const char*, uint64_t))at_game(kFind))(set, id.data(), id.size()) != set + 8;
+    o.owned = g_mine.bought.count(id) || ((uintptr_t (*)(uintptr_t, const char*, uint64_t))at_game(kFind))(set, id.data(), id.size()) != set + 8;
     if (may_order(o)) return false;
     ml->Log(MOD, "lock: %s not ordered, it is not bought yet (%.0f)", id.c_str(), w->second.price);
     ml->Toast(refusal(w->second.name, w->second.price).c_str());
@@ -231,10 +206,8 @@ uint64_t on_order(uintptr_t site, uintptr_t request) {
 void bought(uintptr_t row) {
     const std::string id = str(row);
     if (!g_wares.count(id)) return;
-    g_bought.insert(id);
-    uint64_t when = 0;
-    account_date(when);
-    g_unsaved[id] = when;
+    g_mine.bought.insert(id);
+    g_mine.unsaved.insert(id);
     g_file_at = 0;
     ml->Log(MOD, "lock: %s bought", id.c_str());
 }
@@ -261,10 +234,19 @@ void lock_tick(uintptr_t site) {
     if (!site || !g_ready) return;
     if (const int loaded = at<int>(site, off::kLoadedTick); site != g_lock_site || (!is_guest() && loaded != g_lock_loaded)) {
         g_lock_site = site; g_lock_loaded = loaded;      // a game begins with the account as it is in the file
-        g_known = false; g_file_at = 0; g_bought.clear();
+        g_mine.begin(account_watched()); g_file_at = 0;
     }
     __try { tick(); }
     __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("the shop's list", GetExceptionCode()); }
+}
+int owned_count(uintptr_t site) {                        // a std::set: how many are in it stands behind its head
+    __try { const uint64_t n = at<uint64_t>(site, kOwned + 0x28); return n < 5000 ? (int)n : 0; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+void lock_saved() {
+    if (!g_mine.account()) return;
+    g_file_at = 0;
+    record();
 }
 void lock_stop() { put_back(); }
 bool lock_board_hooked() { return g_board; }

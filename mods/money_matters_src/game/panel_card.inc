@@ -63,6 +63,10 @@ void picture(Pen p, Group g) {
         p.disc(0, -0.3f, 0.52f); p.tri(-0.47f, -0.08f, 0.47f, -0.08f, 0, 0.65f); p.gap(0, -0.3f, 0.2f);
         p.bar(-0.8f, 0.85f, 0.8f, 0.85f, 0.14f);
         break;
+    case Group::Jobs:                                    // a signed sheet
+        p.box(-0.62f, -0.85f, 0.62f, 0.85f, 0.08f); p.hole(-0.4f, -0.6f, 0.4f, -0.46f); p.hole(-0.4f, -0.3f, 0.4f, -0.16f); p.hole(-0.4f, 0, 0.1f, 0.14f);
+        p.dl->AddLine(p.at(-0.05f, 0.45f), p.at(0.13f, 0.63f), p.back, 0.16f * p.s); p.dl->AddLine(p.at(0.09f, 0.63f), p.at(0.45f, 0.22f), p.back, 0.16f * p.s);
+        break;
     }
 }
 void picture(Pen p, int job) {
@@ -233,7 +237,7 @@ void badge_page(const Profile& p, bool own) {
     // the groups, two side by side where they fit: seven to a line
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     const float each = full / 7, r = 20 * k, tall = 2 * r + 22 * k;
-    static const int lines[][2] = {{0, 1}, {2, 6}, {3, 7}, {4, -1}, {5, -1}, {8, -1}, {9, -1}};
+    static const int lines[][2] = {{0, 1}, {2, 6}, {3, 7}, {4, -1}, {5, -1}, {8, -1}, {9, -1}, {10, -1}};
     int n = 0;
     auto group = [&](int g, float left, float top) {
         { paper::Font f(paper::fBold, 11.5f); std::string t = group_name(g); for (char& c : t) if (c >= 'a' && c <= 'z') c -= 32; dl->AddText(ImVec2(left + 4 * k, top + 2 * k), paper::kMuted, t.c_str()); }

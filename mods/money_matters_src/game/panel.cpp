@@ -10,7 +10,9 @@
 #include "awards.h"
 #include "machine_types.h"
 #include "plain.h"
+#include "work.h"
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <ctime>
 #include <cstring>
@@ -18,7 +20,7 @@
 
 namespace mm {
 namespace {
-enum class Page { Now, Contest, Overall, Past, Upgrades };
+enum class Page { Now, Work, Company, Records, Upgrades };
 bool g_open;
 Page g_page;
 int g_card;                                              // the open side of a player's card
@@ -259,7 +261,7 @@ void board(const Board& b, bool live = false) {
         rows(playing());
         if (b.loose_money <= 0.5 && std::none_of(b.rows.begin(), b.rows.end(), [](const Row& r) { return r.money > 0.5; })) paper::Note("Nothing sold in this game yet. Drive a load onto a selling point or fill the load-out.");
     } else if (!b.rows.empty() || b.loose_money <= 0.5) rows(ranked(b));
-    crew(b.loose_money, "Load-out trucks sold it and nobody was seen filling them, or it was before the scoreboard.");
+    crew(b.loose_money, "Load-out trucks sold it and nobody was seen filling them, or it is from an earlier version.");
     if (b.loose_money > 0.5 || std::any_of(b.rows.begin(), b.rows.end(), [](const Row& r) { return r.money > 0.5; })) {
         paper::Sub("What was delivered");
         ores(ores_of(b), &b);
@@ -333,6 +335,7 @@ void stamp(const char* over, const std::string& text, const std::string& under) 
 }
 
 #include "panel_card.inc"      // badges, hours and upgrades on a player's card; the note that a badge was earned
+#include "panel_work.inc"      // jobs and companies
 
 // theirs against yours: a bar that leans to who has more
 void versus(const char* what, double mine, double theirs, const std::string& m, const std::string& t) {
@@ -457,7 +460,7 @@ void profile(const std::string& id) {
         const float w = std::floor((full - 2 * gap) / 3), h = 41 * k;
         auto dash = [](double v) { return v > 0 ? money_text(v) : std::string("-"); };
         const std::pair<const char*, std::string> cells[] = {
-            {"EARNED", money_text(glide("p1", p.money, 0, 6))}, {"THIS GAME", money_text(glide("p2", here, 0, 6))}, {"IN THE BANK", p.account > 0 ? money_text(glide("p3", p.account, 0, 6)) : "-"},
+            {"EARNED", money_text(glide("p1", p.money, 0, 6))}, {"THIS GAME", money_text(glide("p2", here, 0, 6))}, id == g_view.me || p.account > 0 ? std::pair<const char*, std::string>{"IN THE BANK", p.account > 0 ? money_text(glide("p3", p.account, 0, 6)) : "-"} : std::pair<const char*, std::string>{"DELIVERIES", std::to_string(std::max(all.loads, p.loads))},
             {"BEST GAME", dash(p.best_game)}, {"BEST DELIVERY", dash(p.best_sale)}, {"DELIVERED", fmt("%.0f t", glide("p4", all.tonnes, 0, 6))},
             {"CONTESTS WON", std::to_string(p.wins)}, {"CHEERS RECEIVED", std::to_string(p.cheers)}, {"GAMES WITH SALES", p.games ? std::to_string(p.games) : "-"}};
         for (int i = 0; i < 9; i++) box(ImVec2(a.x + (i % 3) * (w + gap), a.y + (i / 3) * (h + gap)), w, h, cells[i].first, cells[i].second);
@@ -597,6 +600,12 @@ void upgrades_page() {
         ImGui::PopID();
     }
 }
+void paid_line() {                                       // the board counts worth: say so where less was paid
+    const double less = cut_of(g_view.jobs, g_view.me);
+    if (!g_view.jobs_on || less < 1) return;
+    line(1997, "Paid to you so far", money_text(std::max(0.0, my_money() - less)), false, false);
+    paper::Note((money_text(less) + " less than the worth on this board, for ore that was not for a job. Jobs on the Work page pay in full" + (is_guest() ? "; the host sets the percent for other ore." : "; you can change the percent for other ore there.")).c_str());
+}
 void pay_lines() {                                        // the host's rule: who gets the money
     const char* why = nullptr;
     if (!pay_available(&why)) { if (g_view.pay) paper::Note((std::string("Everyone is paid for every delivery: ") + (why ? why : "the rule is off") + ".").c_str()); return; }
@@ -627,10 +636,38 @@ void respawn_lines() {                                   // the host's rule for 
     if (r.mode && r.cost > 0) t += " Ordering a second one of a kind costs too. Your next: " + money_text(respawn_next()) + (r.climb > 0 ? ", and more each time." : ".");
     if (!t.empty()) paper::Note(t.c_str());
 }
+bool g_earlier;                                          // the Records page shows earlier games, else everyone over all games
+void earlier() {
+    const Board* b = nullptr;
+    for (auto& o : g_view.past) if (o.uid == g_board) b = &o;
+    if (b) {
+        static std::string sure;                     // the board the first click was for
+        paper::Sub((clip(b->map, 44) + ", " + day(b->last)).c_str());
+        board(*b);
+        if (paper::Button("Back", ImVec2(0, 0), false)) { g_board.clear(); sure.clear(); turn(); return; }
+        ImGui::SameLine();
+        if (paper::Button(sure == b->uid ? "Remove for good?" : "Remove", ImVec2(0, 0), false)) {
+            if (sure != b->uid) sure = b->uid;
+            else { forget_board(b->uid); g_board.clear(); sure.clear(); g_view_at = 0; turn(); return; }
+        }
+        if (sure == b->uid) paper::Note("It goes from this list and from your totals.");
+        return;
+    }
+    paper::Sub("Other saves and sessions");
+    if (g_view.past.empty()) paper::Note("Your other games show here once something was sold in them.");
+    const float each = std::floor(25 * paper::S()) + ImGui::GetStyle().ItemSpacing.y;
+    ImGui::BeginChild("##past", ImVec2(0, std::ceil(each * std::min<size_t>(9, std::max<size_t>(1, g_view.past.size())))));
+    for (int i = 0; i < (int)g_view.past.size(); i++) {
+        const Board& o = g_view.past[i];
+        if (line(i, o.map + (o.host.empty() ? "" : ", with " + o.host), day(o.last), false, true, "Show this board")) { g_board = o.uid; turn(); }
+    }
+    ImGui::EndChild();
+    paper::Note("Load a save again and its board goes on where it stopped.");
+}
 void opened() {
     ImGui::Dummy(ImVec2(0, 7 * paper::S()));               // room under the clip
     if (paper::Title("MONEY MATTERS", "Make it small")) g_open = false;
-    static const char* const tabs[] = {"This game", "Contest", "Overall", "Past", "Upgrades"};
+    static const char* const tabs[] = {"This game", "Work", "Company", "Records", "Upgrades"};
     const int hit = paper::ButtonRow(tabs, g_who.empty() ? (int)g_page : -1, 10);
     if (hit >= 0) { g_page = (Page)hit; g_board.clear(); g_who.clear(); turn(); }
     ImGui::Dummy(ImVec2(0, 3 * paper::S()));
@@ -643,6 +680,7 @@ void opened() {
         badge_strip();
         paper::Sub(clip(g_view.now.map, 60).c_str());
         board(g_view.now, true);
+        paid_line();
         if (g_view.now.rows.size() <= 1 && my_money() > 0.5) best_game(my_money());   // nothing earned here yet: only this game's $0
         if (g_view.no_host_mod) paper::Note("The host has no Money Matters: this board starts when you join, and nobody is named for the load-out's trucks.");
         const char* why = nullptr;
@@ -654,9 +692,13 @@ void opened() {
         }
         pay_lines();
         respawn_lines();
-    } else if (g_page == Page::Contest) contest_page();
+    } else if (g_page == Page::Work) work_page();
+    else if (g_page == Page::Company) company_page();
     else if (g_page == Page::Upgrades) upgrades_page();
-    else if (g_page == Page::Overall) {
+    else {
+        static const char* const sides[] = {"All games", "Earlier games"};
+        if (const int hit = paper::ButtonRow(sides, g_earlier, 320, 11.8f); hit >= 0 && hit != (int)g_earlier) { g_earlier = hit == 1; g_board.clear(); turn(); }
+        if (g_earlier) { earlier(); return; }
         paper::Sub("All maps, solo too");
         rows(g_view.overall);
         crew(g_view.crew, "Sales in crews where nobody was seen filling the trucks. They count for no one.");
@@ -664,32 +706,6 @@ void opened() {
         for (auto& r : g_view.overall) if (r.id == g_view.me) all = r.ores;
         if (!all.empty()) { paper::Sub("Your own deliveries"); ores(all, nullptr); }
         paper::Note("You and everyone you have played with. Friends who have the mod bring their own total.");
-    } else {
-        const Board* b = nullptr;
-        for (auto& o : g_view.past) if (o.uid == g_board) b = &o;
-        if (b) {
-            static std::string sure;                     // the board the first click was for
-            paper::Sub((clip(b->map, 44) + ", " + day(b->last)).c_str());
-            board(*b);
-            if (paper::Button("Back", ImVec2(0, 0), false)) { g_board.clear(); sure.clear(); turn(); return; }
-            ImGui::SameLine();
-            if (paper::Button(sure == b->uid ? "Remove for good?" : "Remove", ImVec2(0, 0), false)) {
-                if (sure != b->uid) sure = b->uid;
-                else { forget_board(b->uid); g_board.clear(); sure.clear(); g_view_at = 0; turn(); return; }
-            }
-            if (sure == b->uid) paper::Note("It goes from this list and from your totals.");
-            return;
-        }
-        paper::Sub("Other saves and sessions");
-        if (g_view.past.empty()) paper::Note("Your other games show here once something was sold in them.");
-        const float each = std::floor(25 * paper::S()) + ImGui::GetStyle().ItemSpacing.y;
-        ImGui::BeginChild("##past", ImVec2(0, std::ceil(each * std::min<size_t>(9, std::max<size_t>(1, g_view.past.size())))));
-        for (int i = 0; i < (int)g_view.past.size(); i++) {
-            const Board& o = g_view.past[i];
-            if (line(i, o.map + (o.host.empty() ? "" : ", with " + o.host), day(o.last), false, true, "Show this board")) { g_board = o.uid; turn(); }
-        }
-        ImGui::EndChild();
-        paper::Note("Load a save again and its board goes on where it stopped.");
     }
 }
 void made_by() {
@@ -761,6 +777,7 @@ void small() {
         { paper::Font f(paper::fMonoBold, 13); w = ImGui::CalcTextSize(left.c_str()).x; dl->AddText(ImVec2(a.x + s.x - w - 6 * k, p.y + 3.5f * k), c.left < 60 ? kGold : paper::kPaper, left.c_str()); }
         { paper::Font f(paper::fBlack, 12); dl->AddText(ImVec2(a.x + 8 * k, p.y + 3 * k), paper::kPaper, cut(t, s.x - w - 20 * k).c_str()); }
     }
+    strips += job_strips(ImVec2(a.x, a.y + h + strips), s.x);
     if (strips > 0) ImGui::Dummy(ImVec2(1, std::max(1.0f, strips - ImGui::GetStyle().ItemSpacing.y)));
     CURSORINFO mouse = {sizeof mouse};                   // while the game has the mouse, a click digs and does not mean this
     if (over && ImGui::IsMouseClicked(0) && GetCursorInfo(&mouse) && (mouse.flags & CURSOR_SHOWING)) { g_open = true; turn(); }
@@ -805,7 +822,7 @@ void draw() {
     ImGui::PopStyleVar(3);
 }
 bool guarded_draw(bool panel) {
-    __try { if (panel) draw(); draw_pop(); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    __try { if (panel) draw(); draw_pop(); draw_slip(); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 }  // namespace
 
@@ -814,6 +831,7 @@ void badge_pop(const std::vector<Earned>& made, bool first) {
     if (first || made.size() > 3) g_pops.push_back({-1, (int)made.size(), first});
     else for (auto& e : made) g_pops.push_back({e.kind, e.step, false});
 }
+void job_pop(const Task& t, double mine) { std::lock_guard<std::recursive_mutex> l(g_lock); if (g_slips.size() < 4) g_slips.push_back({t, mine}); }
 static ULONGLONG g_frame_at;
 static bool g_freed;
 void panel_rest() {
@@ -857,7 +875,7 @@ void panel_frame(uintptr_t site) {
     else if (key) { g_open = !g_open; g_who.clear(); g_board.clear(); g_moves.clear(); }
     if (g_freed != g_open) { g_freed = g_open; ml->FreeMouse(MOD, g_open); }
     bool pops;
-    { std::lock_guard<std::recursive_mutex> l(g_lock); pops = !g_pops.empty(); if (pops) g_moving = yes("animations"); }
+    { std::lock_guard<std::recursive_mutex> l(g_lock); pops = !g_pops.empty() || !g_slips.empty(); if (pops) g_moving = yes("animations"); }
     const bool panel = g_view.ready && (shown || g_open);
     if (!site || !ui || (!panel && !pops)) return;
     paper::Begin(g);

@@ -11,7 +11,7 @@ static void awards() {
         for (int s = 1; s < k.steps(); s++) CHECK(k.at[s] > k.at[s - 1]);
         for (int s = 1; s <= k.steps(); s++) CHECK(award_text(k, s).find('#') == std::string::npos && award_text(k, s).size() < 80);
     }
-    CHECK(award_kinds().size() == 39 && award_index("nonsense") == -1);
+    CHECK(award_kinds().size() == 46 && award_index("nonsense") == -1);
     CHECK(award_text(award_kinds()[award_index("earned")], 2) == "Earn $1,000,000 in all games together" && award_text(award_kinds()[award_index("shared")], 1) == "Deliver in a game with others" &&
           award_text(award_kinds()[award_index("cheered")], 1) == "Be cheered on once" && award_text(award_kinds()[award_index("crew")], 1) == "Play with someone else" && award_text(award_kinds()[award_index("dig")], 1) == "Dig for 1 hour");
     CHECK(award_progress(award_kinds()[award_index("tonnes")], 412.7, 2) == "412 of 1,000 t" && award_progress(award_kinds()[award_index("hours")], 9.97, 1) == "9.9 of 10 hours" && award_progress(award_kinds()[award_index("first")], 7, 1) == "1 of 1");
@@ -61,12 +61,13 @@ static void awards() {
         for (auto& [id, f] : many.profiles) all.push_back(&f);
         const std::string x = fit_message(&s.boards[0], all, nullptr, 127 * 1024); Store r; CHECK(x.size() <= 127 * 1024 && read_message(x, r) && r.profiles.size() == 16 && r.profiles["9"].awards.size() == award_kinds().size() && !r.profiles["9"].machines.empty()); printf("sixteen full cards: %zu bytes\n", x.size()); }
 
+    { Profile m = p; m.id = "7"; m.account = 5; m.maps = 3; m.seen = 99; Store r; CHECK(read_message(write_message(nullptr, {&m}), r) && r.profiles["7"].seen == 0 && r.profiles["7"].maps == 0 && r.profiles["7"].games == m.games); }      // what no page shows is not sent
     // names: a new reading of the logbook has none; the mod may be gone by then
-    { Profile n; read_logbook("[mj_wp25]\nhours = 9\n[dozer]\nhours = 2\n[lost_mod_thing]\nhours = 1\n", n); keep_names(p.machines, n.machines);
+    { Profile n; n.machines = {{"mj_wp25", 9}, {"dozer", 2}, {"lost_mod_thing", 1}}; keep_names(p.machines, n.machines);
       CHECK(machine_name(n.machines[0]) == "MJ WP25" && n.machines[0].type == 0 && machine_name(n.machines[2]) == "Lost Mod Thing" && machine_name(n, "mj_wp25") == "MJ WP25" && machine_name(n, "who_knows") == "Who Knows"); }
     // two mods on one base are two machines, each with its own hours
-    { Profile n; read_logbook("[excavator]\nhours = 3\n[mj_wp25]\nhours = 5\n[mj_wp20]\nhours = 4\n", n); CHECK(n.machines.size() == 3 && n.machines[0].name == "mj_wp25" && n.machines[1].name == "mj_wp20" && near_(n.hours, 12)); }
-    { Profile n; std::string big; for (int i = 0; i < 142; i++) big += "[m" + std::to_string(i) + "]\nhours = 1\n"; read_logbook(big, n); CHECK(n.machines.size() == 142); }      // all of them, not the first 40
+    { Profile n; n.machines = {{"excavator", 3}, {"mj_wp25", 5}, {"mj_wp20", 4}}; sort_machines(n.machines); CHECK(n.machines.size() == 3 && n.machines[0].name == "mj_wp25" && n.machines[1].name == "mj_wp20"); }
+    { Profile n; for (int i = 0; i < 142; i++) n.machines.push_back({"m" + std::to_string(i), 1}); sort_machines(n.machines); CHECK(n.machines.size() == 142); }      // all of them, not the first 40
 
     // loads in a row
     { Deeds d; Board a, b; a.uid = "a"; b.uid = "b"; auto see = [&](Board& o, int loads, int spills) { o.rows = {{"1", "Ann", 5, 1}}; o.rows[0].loads = loads; o.rows[0].dumps = spills; watch_clean(d, o, "1"); };
@@ -94,6 +95,5 @@ static void awards() {
     // work in a save that sold nothing yet is kept; as a guest it goes over to the host's board
     { Store c; Board& x = start_game(c, "s", "Valley", -1, 1, "x"); x.work.add(Job::Dig, "a", {60}); Store r; CHECK(read_store(write_store(c), r) && r.boards.size() == 1 && near_(r.boards[0].work.all[0].s, 60)); CHECK(near_(start_game(r, "s", "Valley", 5, 2, "z").work.all[0].s, 60));
       Board h; h.uid = "h"; h.rows = {{"9", "Host", 5, 1}}; CHECK(take_host_board(r, h, "Host", "9")); find_board(r, "h")->work.add(Job::Haul, "b", {30}); h.work.add(Job::Dig, "x", {1e6}); CHECK(take_host_board(r, h, "Host", "9") && near_(find_board(r, "h")->work.all[(int)Job::Haul].s, 30) && find_board(r, "h")->work.all[0].s == 0); }
-    CHECK(read_owned("start = 1\nclasses = [\"a\", \"b\"]\ncredits = 1\nnames = [\"x\"]\n") == 2 && read_owned("start = 1\nclasses = []\n") == 0 && read_owned("") == 0);
     { Profile n; CHECK(trade_of(n).empty()); n.work.add(Job::Haul, "a", {3600}); n.work.add(Job::Empty, "a", {1800}); n.work.add(Job::Dig, "b", {4000}); CHECK(trade_of(n) == "Hauler"); }
 }

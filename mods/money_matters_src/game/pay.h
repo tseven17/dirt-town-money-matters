@@ -11,11 +11,11 @@ bool pay_on();
 bool pay_available(const char** why = nullptr);
 Share pay_share(uintptr_t site, bool own, bool truck, int crew, bool others = false);          // for the sale that is about to be booked. others: share_of's
 void pay_unsure(bool unsure, bool on);                   // as a guest: the host has not said yet what holds. When it has: whether the rule is on
-void pay_next(Share);                                    // around the game's booking
-void pay_new_game(const PayList& had = {});              // on the host: a loaded game goes on with its sums
+void pay_next(Share, double part = 1);                   // around the game's booking. part: how much of it to pay now, when ore outside a job is worth less
+void pay_new_game(const PayList& had = {});              // on the host: a loaded game goes on with its sums, as a new run
 void pay_present(const std::vector<Who>&, unsigned long long ms);           // on the host, every tick: who is here
 bool pay_settle();                                       // on the host, before the file is written for the last time. true: there is something new
-void pay_fresh();                                        // a game starts: the account is as it is in the file
+void pay_account(bool saved);                            // the game has written the account; or a game starts with it as it was written last
 void pay_end();                                          // no game any more
 PayTaken& pay_taken();                                   // for the file
 void pay_give(uintptr_t site, double money);
@@ -23,7 +23,8 @@ void pay_truck(const std::vector<Sale>&, const std::string& me);            // o
 void pay_rename(const std::string& from, const std::string& to);
 PayList pay_list(bool on);                               // on the host: for the guests
 bool pay_heard(const PayList&, const std::string& me);   // as a guest. true: there is something new
-void pay_tick(uintptr_t site);                           // puts what is due in the account
+bool pay_grown();                                        // on the host: a guest's sum went up since the last look
+bool pay_tick(uintptr_t site);                           // puts what is due in the account. true: it did
 
 // dirttown.exe build 8bc760ee0dcf; tests/pay_tests.inc checks them on the file
 namespace pay_at {

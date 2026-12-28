@@ -4,8 +4,8 @@
 #include "scores.h"
 
 namespace mm {
-enum class Group { Deliver, Money, Ores, Machines, Work, Together, Contests, Clean, Upgrades, Explore };
-inline constexpr int kGroups = 10;
+enum class Group { Deliver, Money, Ores, Machines, Work, Together, Contests, Clean, Upgrades, Explore, Jobs };
+inline constexpr int kGroups = 11;
 const char* group_name(int);
 struct AwardKind {
     const char* id;                                      // in the scores file and in messages: never changed

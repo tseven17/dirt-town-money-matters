@@ -1,4 +1,5 @@
 #include "scores.h"
+#include "lines.h"
 #include "plain.h"
 
 #include <algorithm>
@@ -7,15 +8,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
-#include <string_view>
 
 namespace mm {
 namespace {
-constexpr size_t kOres = 32, kActs = 8, kOwn = 32, kSales = 1000, kRows = 256, kMachines = 400, kSentMachines = 40, kAwards = 100, kBoards = 5000, kProfiles = 1000, kText = 200, kPath = 1000;
+constexpr size_t kOres = 32, kActs = 8, kOwn = 32, kSales = 1000, kRows = 256, kMachines = 400, kSentMachines = 40, kAwards = 100, kBoards = 5000, kProfiles = 1000;
 constexpr double kMissed = 1.25;                         // the belts empty the hopper while it is being filled
 
-bool nothing(const Board& b) { return b.rows.empty() && b.loose_money <= 0 && b.slot.empty() && !(b.work.any() && (b.kind == Kind::Host || !b.save.empty())); }        // nothing was ever sold, or worked on in a game that can go on
-bool sound(double v) { return std::isfinite(v) && v > 0 && v < 1e15; }
+bool nothing(const Board& b) { return b.rows.empty() && b.loose_money <= 0 && !(b.work.any() && (b.kind == Kind::Host || !b.save.empty())); }        // nothing was ever sold, or worked on in a game that can go on
 Row& row(Board& b, const std::string& id, const std::string& name) {
     for (Row& r : b.rows) if (r.id == id) { if (!name.empty()) r.name = name; return r; }
     b.rows.push_back({id, name.empty() ? "Player" : name});
@@ -55,34 +54,7 @@ void best_first(std::vector<Row>& v) {
     std::stable_sort(v.begin(), v.end(), [](const Row& a, const Row& b) { return a.money > b.money; });
 }
 
-// ---- text: a letter, then tab-separated fields
-std::string esc(const std::string& s) {
-    std::string o;
-    for (unsigned char c : s.substr(0, kPath)) {
-        if (c < 0x20 || c == '%' || c == 0x7f) { char t[4]; print(t, sizeof t, "%%%02X", c); o += t; } else o += (char)c;
-    }
-    return o;
-}
-std::string unesc(const std::string& s, size_t most) {
-    std::string o;
-    for (size_t i = 0; i < s.size() && o.size() < most; i++) {
-        if (s[i] != '%') { o += s[i]; continue; }
-        if (i + 2 >= s.size()) break;
-        char c = (char)strtol(s.substr(i + 1, 2).c_str(), nullptr, 16);
-        i += 2;
-        if ((unsigned char)c >= 0x20) o += c;            // no control characters on anyone's screen
-    }
-    return o;
-}
-std::string num(double v) { char t[40]; print(t, sizeof t, "%.4f", v); return t; }
-double real(const std::string& s) { double v = to_double(s.c_str()); return sound(v) ? v : 0; }
-struct Line {
-    std::string s;
-    explicit Line(char c) : s(1, c) {}
-    Line& operator<<(const std::string& v) { s += '\t'; s += esc(v); return *this; }
-    Line& operator<<(double v) { s += '\t'; s += num(v); return *this; }
-    Line& operator<<(long long v) { s += '\t'; s += std::to_string(v); return *this; }
-};
+// ---- text: a letter, then tab-separated fields (lines.h)
 void put(std::string& o, const Line& l) { o += l.s; o += '\n'; }
 void put(std::string& o, const Ores& v) { for (auto& [m, a] : v) put(o, Line('O') << m << a.value << a.tonnes); }
 void put(std::string& o, const Work& w) {
@@ -90,18 +62,18 @@ void put(std::string& o, const Work& w) {
 }
 void put(std::string& o, const Board& b, bool all) {
     put(o, Line('B') << b.uid << (all ? b.save : std::string()) << b.map << b.host << (long long)b.kind << b.created << b.last
-                     << b.loose_money << b.loose_tonnes << (all ? b.host_id : std::string()) << (all ? b.slot : std::string()) << (long long)b.fed << (all ? (long long)b.clean.loads : -1ll) << (all ? (long long)b.clean.spills : -1ll) << (all ? (long long)b.clean.was : 0ll));
+                     << b.loose_money << b.loose_tonnes << (all ? b.host_id : std::string()) << std::string() << (long long)b.fed << (all ? (long long)b.clean.loads : -1ll) << (all ? (long long)b.clean.spills : -1ll) << (all ? (long long)b.clean.was : 0ll));
     put(o, b.loose_ores);
     for (auto& r : ranked(b)) { put(o, Line('R') << r.id << r.name << r.money << r.tonnes << (long long)r.loads << r.best << (long long)r.tips << (long long)r.dumps << r.lost << r.lost_worth << (long long)r.ways); put(o, r.ores); }
     if (!all) return;
     put(o, b.work);
     for (auto& [id, f] : b.hopper) { put(o, Line('H') << id << f.value << f.tonnes); put(o, f.ores); }
-    if (!b.pay.game.empty()) { put(o, Line('E') << b.pay.game); for (auto& [id, sum] : b.pay.sums) put(o, Line('e') << id << sum); }
+    if (!b.pay.game.empty()) { put(o, Line('E') << b.pay.game << b.pay.run); for (auto& [id, sum] : b.pay.sums) put(o, Line('e') << id << sum); }
     for (auto& s : b.spills) put(o, Line('P') << (long long)s.tick << s.id << s.worth << s.tonnes << (s.way ? 2ll : (long long)s.tipped));        // versions before 1.4 read 2 as a dump
     for (auto& s : b.sales) { put(o, Line('S') << (long long)s.tick << s.id << s.money << s.tonnes); put(o, s.ores); }
 }
 void put(std::string& o, const Profile& p, bool all) {
-    put(o, Line('F') << p.id << p.name << p.money << p.tonnes << p.hours << p.moved << p.seen << p.account << p.best_sale << p.best_game << (long long)p.games << (long long)p.maps
+    put(o, Line('F') << p.id << p.name << p.money << p.tonnes << p.hours << p.moved << (all ? p.seen : 0ll) << p.account << p.best_sale << p.best_game << (long long)p.games << (all ? (long long)p.maps : 0ll)
                      << (long long)p.loads << (long long)p.level << (long long)p.ping << (long long)p.wins << (long long)p.cheers << p.driving);
     put(o, p.ores);
     size_t n = 0;                                        // versions before 1.3 read the first four and skip the lines they do not know
@@ -126,6 +98,7 @@ bool read_any(const std::string& text, Store& out) {
     Board* b = nullptr;
     Profile* p = nullptr;
     Ores* into = nullptr;                                // whose ores the next lines are
+    std::vector<std::pair<std::string, size_t>> slots;   // before 1.5 a new game kept the slot it would save to until its save was seen
     auto whole = [](const std::string& s) { return std::clamp(atoi(s.c_str()), 0, 1000000000); };
     for (size_t at = text.find('\n') + 1; at < text.size();) {
         size_t end = text.find('\n', at);
@@ -155,7 +128,7 @@ bool read_any(const std::string& text, Store& out) {
             b->kind = kind == 1 ? Kind::Host : kind == 2 ? Kind::Seen : Kind::Mine;
             b->created = atoll(f[6].c_str()); b->last = atoll(f[7].c_str());
             b->loose_money = real(f[8]); b->loose_tonnes = real(f[9]);
-            if (f.size() > 12) { b->host_id = f[10]; b->slot = f[11]; b->fed = atoi(f[12].c_str()); }
+            if (f.size() > 12) { b->host_id = f[10]; if (!f[11].empty() && b->save.empty() && b->kind == Kind::Mine) slots.push_back({f[11], out.boards.size() - 1}); b->fed = atoi(f[12].c_str()); }
             if (f.size() > 15) b->clean = {std::max(-1, atoi(f[13].c_str())), std::max(-1, atoi(f[14].c_str())), whole(f[15])};
             into = &b->loose_ores;
         } else if (k == 'R' && b && f.size() >= 5) {
@@ -169,15 +142,12 @@ bool read_any(const std::string& text, Store& out) {
             b->hopper[f[1]] = {real(f[2]), real(f[3])};
             into = &b->hopper[f[1]].ores;
         } else if (k == 'E' && b && f.size() >= 2) {
-            b->pay.game = clip(f[1], 40);
+            b->pay.game = clip(f[1], 40); if (f.size() >= 3) b->pay.run = std::max(0ll, atoll(f[2].c_str()));
         } else if (k == 'e' && b && f.size() >= 3) {
             if (!f[1].empty() && b->pay.sums.size() < kRows) b->pay.sums[f[1]] = real(f[2]);
-        } else if (k == 'N' && f.size() >= 3) {
-            if (!f[1].empty() && out.marks.size() < kRows) out.marks[f[1]] = f[2];
         } else if (k == 'T' && f.size() >= 3) {
             if (f[1].empty() || out.taken.sums.size() >= 1000) continue;
-            out.taken.sums[f[1]] = real(f[2]);
-            if (f.size() >= 5) out.taken.unsaved[f[1]] = {real(f[3]), strtoull(std::string(f[4]).c_str(), nullptr, 10)};
+            read_taken(f, out.taken);
         } else if (k == 'P' && b && f.size() >= 6) {
             if (b->spills.size() < kSales) b->spills.push_back({atoi(f[1].c_str()), f[2], real(f[3]), real(f[4]), f[5] == "1", f[5] == "2"});
         } else if (k == 'S' && b && f.size() >= 5) {
@@ -195,8 +165,6 @@ bool read_any(const std::string& text, Store& out) {
             if (f.size() > 12) { p->best_sale = real(f[9]); p->best_game = real(f[10]); p->games = std::max(0, atoi(f[11].c_str())); p->maps = std::max(0, atoi(f[12].c_str())); }
             if (f.size() > 18) { p->loads = whole(f[13]); p->level = whole(f[14]); p->ping = whole(f[15]); p->wins = whole(f[16]); p->cheers = whole(f[17]); p->driving = f[18]; }
             into = &p->ores;
-        } else if (k == 'L' && f.size() >= 2) {
-            out.replayed = f[1]; out.ores = f.size() > 2 && f[2] == "2";
         } else if (k == 'Q' && f.size() >= 3) {
             if (out.own.size() >= kOwn) continue;
             out.own.push_back({0, "", real(f[1]), real(f[2])});
@@ -206,9 +174,9 @@ bool read_any(const std::string& text, Store& out) {
         } else if (k == 'J' && f.size() >= 5) {
             out.respawn = sane({atoi(f[1].c_str()), atoi(f[2].c_str()), atoi(f[3].c_str()), atoi(f[4].c_str())});
         } else if (k == 'G' && f.size() >= 3) {
-            out.pay.game = clip(f[1], 40); out.pay.on = f[2] == "1";
+            out.pay.game = clip(f[1], 40); out.pay.on = f[2] == "1"; if (f.size() >= 4) out.pay.run = std::max(0ll, atoll(f[3].c_str()));
         } else if (k == 'g' && f.size() >= 3) {
-            if (!f[1].empty() && out.pay.sums.size() < kRows) { out.pay.sums[f[1]] = real(f[2]); if (f.size() >= 4) out.pay.joined[f[1]] = real(f[3]); }
+            if (!f[1].empty() && out.pay.sums.size() < kRows) { out.pay.sums[f[1]] = real(f[2]); if (f.size() >= 4) out.pay.joined[f[1]] = real(f[3]); if (f.size() >= 5) out.pay.from[f[1]] = real(f[4]); }
         } else if (k == 'U' && f.size() >= 2) {
             out.upgrades = std::clamp(atoi(f[1].c_str()), 0, 10);
         } else if (k == 'W' && f.size() >= 2) {
@@ -248,6 +216,9 @@ bool read_any(const std::string& text, Store& out) {
             d.upright_best = real(f[9]); d.upright_from = real(f[10]); d.recoveries = std::max(-1, atoi(f[11].c_str()));
         }
     }
+    std::sort(slots.begin(), slots.end(), [&](auto& a, auto& b) { return out.boards[a.second].created < out.boards[b.second].created; });
+    for (auto& [slot, i] : slots)                        // the game writes a save when a game is left, so the newest one has it
+        if (std::none_of(out.boards.begin(), out.boards.end(), [&](const Board& o) { return o.save == slot && o.created > out.boards[i].created; })) take_slot(out, out.boards[i], slot);
     for (Board& o : out.boards) count_loads(o);
     return true;
 }
@@ -296,21 +267,9 @@ Board& start_game(Store& s, const std::string& save, const std::string& map, int
     return s.boards.back();
 }
 
-void settle_slot(Store& s, const std::string& save, long long written) {
-    if (save.empty()) return;
-    Board* own = nullptr;
-    for (Board& b : s.boards)
-        if (b.kind == Kind::Mine && b.save.empty() && b.slot == save && b.created <= written && (!own || b.created >= own->created)) own = &b;
-    if (own) {
-        for (Board& b : s.boards) if (b.save == save) b.save.clear();
-        own->save = save;
-    }
-    for (Board& b : s.boards) if (b.slot == save) b.slot.clear();
-}
-std::string& mark_of(Store& s, const std::string& me) {
-    // from before each account had its own: the file's mark is the first account's, or that of one who has played with the mod
-    if (!s.marks.count(me)) s.marks[me] = s.marks.empty() || s.profiles.count(me) ? s.replayed : "";
-    return s.marks[me];
+void take_slot(Store& s, Board& b, const std::string& save) {
+    for (Board& o : s.boards) if (o.save == save) o.save.clear();
+    b.save = save;
 }
 void trim_store(Store& s, const std::string& me, const std::string& keep) {
     auto cut = [&](size_t most, auto count, auto drop) { for (size_t n = count(); n > most; n--) drop(); };
@@ -500,7 +459,7 @@ void rename_id(Board& b, const std::string& from, const std::string& to) {
 }
 
 bool take_host_board(Store& s, Board b, const std::string& host, const std::string& host_id) {
-    b.kind = Kind::Host; b.host = host; b.host_id = host_id; b.slot.clear(); b.save.clear(); b.hopper.clear(); b.sales.clear(); b.spills.clear();
+    b.kind = Kind::Host; b.host = host; b.host_id = host_id; b.save.clear(); b.hopper.clear(); b.sales.clear(); b.spills.clear();
     b.work = {}; b.clean = {};                           // what this player did there is not the host's to say
     bool counted = false;                                // loads of this board went into the run while another stood in for it
     for (const Board& o : s.boards) if (o.kind == Kind::Seen && o.save == b.uid) { b.work.add(o.work); counted |= !o.rows.empty(); }
@@ -564,14 +523,7 @@ Row overall_of(const Store& s, const std::string& id) {
 
 std::string write_store(const Store& s) {
     std::string o = kHead;
-    if (!s.replayed.empty()) put(o, Line('L') << s.replayed << (s.ores ? 2ll : 0ll));
-    for (auto& [id, log] : s.marks) put(o, Line('N') << id << log);
-    for (auto& [game, sum] : s.taken.sums) {
-        Line l('T');
-        l << game << sum;
-        if (const auto u = s.taken.unsaved.find(game); u != s.taken.unsaved.end()) l << u->second.before << std::to_string(u->second.date);
-        put(o, l);
-    }
+    for (auto& [game, sum] : s.taken.sums) put(o, taken_line(Line('T'), s.taken, game));
     for (auto& b : s.boards) if (!nothing(b)) put(o, b, true);
     for (auto& [id, p] : s.profiles) put(o, p, true);
     return o;
@@ -590,11 +542,11 @@ std::string write_message(const Board* b, const std::vector<const Profile*>& ps,
     if (more->lock) put(o, Line('V') << 1ll);
     if (const RespawnRule& r = more->respawn; r.mode) put(o, Line('J') << (long long)r.mode << (long long)r.cost << (long long)r.climb << (long long)r.cool);
     if (const PayList& l = more->pay; !l.game.empty()) {
-        put(o, Line('G') << l.game << (l.on ? 1ll : 0ll));
+        put(o, Line('G') << l.game << (l.on ? 1ll : 0ll) << l.run);
         for (auto& [id, sum] : l.sums) {
             Line g('g');
             g << id << sum;
-            if (const auto j = l.joined.find(id); j != l.joined.end()) g << j->second;
+            if (const auto j = l.joined.find(id), f = l.from.find(id); j != l.joined.end()) { g << j->second; if (f != l.from.end()) g << f->second; }
             put(o, g);
         }
     }
@@ -619,33 +571,6 @@ std::string fit_message(const Board* b, const std::vector<const Profile*>& ps, c
 }
 bool read_message(const std::string& text, Store& out) { return read_store(text, out); }
 
-void read_logbook(const std::string& t, Profile& out) {
-    out.machines.clear(); out.hours = out.moved = 0;
-    Machine m;
-    auto done = [&] {
-        if (!m.name.empty() && (m.hours > 0 || m.tonnes > 0)) { out.hours += m.hours; out.moved += m.tonnes; out.machines.push_back(m); }
-        m = {};
-    };
-    for (size_t at = 0; at < t.size();) {
-        size_t end = std::min(t.find('\n', at), t.size());
-        std::string l = t.substr(at, end - at);
-        at = end + 1;
-        while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
-        size_t eq = l.find('=');
-        if (l.size() > 2 && l[0] == '[' && l.back() == ']') {
-            done();
-            m.name = l.substr(1, l.size() - 2);
-            std::erase(m.name, '"');
-        } else if (eq != std::string::npos && l[0] != '#') {
-            std::string k = l.substr(0, l.find_first_of(" =")), v = l.substr(eq + 1);
-            if (k == "hours") m.hours = real(v);
-            else if (k == "tonnes") m.tonnes = real(v);
-            else if (k == "recoveries") m.recoveries = std::max(0, atoi(v.c_str()));
-        }
-    }
-    done();
-    sort_machines(out.machines);
-}
 void sort_machines(std::vector<Machine>& v) {
     std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.hours > b.hours; });
     if (v.size() > kMachines) v.resize(kMachines);
@@ -706,156 +631,10 @@ bool is_plant(const std::string& m) {
     for (const char* w : {"conveyor", "crush", "screen", "stacker", "feeder", "tr300", "hopper", "mill", "plant", "wash", "sorter", "trommel"}) if (m.find(w) != std::string::npos) return true;
     return false;
 }
-double read_account(const std::string& t) {
-    const size_t at = t.rfind("\ncredits = ");
-    return at == std::string::npos ? 0 : real(t.substr(at + 11, 32));
-}
-
-int read_owned(const std::string& t) {
-    const size_t at = t.rfind("classes = [", 0) == 0 ? 0 : t.find("\nclasses = [");
-    if (at == std::string::npos) return 0;
-    return (int)(std::count(t.begin() + at, t.begin() + std::min(t.find(']', at), t.size()), '"') / 2);
-}
-
 std::string map_label(const std::string& title, const std::string& save) {
     const std::string n = map_from_save(save);
     const bool id = std::none_of(title.begin(), title.end(), [](char c) { return c >= 'A' && c <= 'Z'; });    // rakaia_gorge
     return (id ? pretty(title) : title) + (n == "1" ? "" : " (save " + n + ")");
-}
-
-long long log_time(const std::string& f) {
-    tm d = {};
-    if (scan(f.c_str(), "run.%4d%2d%2d-%2d%2d%2d", &d.tm_year, &d.tm_mon, &d.tm_mday, &d.tm_hour, &d.tm_min, &d.tm_sec) != 6) return 0;
-    d.tm_year -= 1900; d.tm_mon -= 1; d.tm_isdst = -1;
-    return (long long)mktime(&d);
-}
-
-namespace {
-// "... in the account: blue_ore_2 9.81 t dirt 0.06 t": tonnes from the line, worth by the stock prices, fitted to what was paid
-Ores log_ores(const std::string& l, double money) {
-    static const std::map<std::string, double> price = {{"sand", 30}, {"gravel", 40}, {"rock", 50}, {"roadmix", 40}, {"quartz", 550}, {"quartz_gravel", 550},
-                                                        {"rusty_ore", 200}, {"rusty_ore_2", 200}, {"blue_ore", 200}, {"blue_ore_2", 600}};
-    Ores o;
-    const size_t from = l.find(" in the account: ");
-    if (from == std::string::npos) return o;
-    const char* p = l.c_str() + from + 17;
-    char name[64];
-    double t = 0, sum = 0;
-    int used = 0;
-    while (o.size() < kOres && scan(p, " %63s %lf t%n", name, &t, &used) == 2 && used) {
-        p += used; used = 0;
-        if (!sound(t)) continue;
-        auto k = price.find(name);
-        const double v = t * (k == price.end() ? 10 : k->second);
-        o[name].tonnes += t; o[name].value += v; sum += v;
-    }
-    for (auto& [m, a] : o) a.value *= money / sum;
-    return o;
-}
-}  // namespace
-
-int fill_ores(Store& s, const std::string& log) {
-    int n = 0;
-    for (size_t at = 0; (at = log.find("sell: ", at)) != std::string::npos;) {
-        const size_t end = std::min(log.find('\n', at), log.size());
-        const std::string l = log.substr(at, end - at);
-        at = end;
-        const size_t name = l.find(" sold ");
-        double tonnes = 0, money = 0;
-        int tick = 0;
-        if (name == std::string::npos || scan(l.c_str() + name, " sold %lf t for %lf at tick %d", &tonnes, &money, &tick) != 3 || !sound(money)) continue;
-        const Ores ores = log_ores(l, money);
-        auto weight = [](const Ores& o) { double t = 0; for (auto& [m, a] : o) t += a.tonnes; return t; };
-        const double all = weight(ores);
-        if (ores.empty()) continue;
-        // none, or only a part of them: 1.0 lost those too
-        auto lacks = [&](const Sale& e) { const double had = weight(e.ores); return e.tick == tick && (e.ores.empty() || (had < e.tonnes * 0.9 && had + 0.01 < all * e.money / money)); };
-        for (Board& b : s.boards) {
-            double sum = 0;
-            for (auto& e : b.sales) if (lacks(e)) sum += e.money;
-            if (std::fabs(sum - money) > 0.05) continue;
-            for (auto& e : b.sales) {
-                if (!lacks(e)) continue;
-                if (e.id.empty()) add(b.loose_ores, e.ores, -1);
-                for (Row& r : b.rows) if (!e.id.empty() && r.id == e.id) add(r.ores, e.ores, -1);
-                e.ores.clear();
-                add(e.ores, ores, e.money / money);
-                if (e.id.empty()) add(b.loose_ores, e.ores);
-                for (Row& r : b.rows) if (!e.id.empty() && r.id == e.id) add(r.ores, e.ores);
-            }
-            for (auto& e : b.sales)                      // what no player could be named for is in the players' ores now
-                if (e.tick == tick && e.id.empty() && e.money == 0 && !e.ores.empty()) { add(b.loose_ores, e.ores, -1); e.ores.clear(); }
-            n++;
-            break;
-        }
-    }
-    return n;
-}
-
-int replay_log(Store& s, const std::string& log, const std::string& file, const std::string& me, const std::string& my_name) {
-    const long long when = log_time(file);
-    std::string uid, path;                               // the board in play; the save a "loaded" line named for the next site
-    int loaded = -1, games = 0, sold = 0;
-    struct { bool on = false; double tonnes = 0, money = 0; int tick = 0, crew = 0; Ores ores; } own;     // waits for the line that says how
-    auto book = [&](bool truck) {
-        Board* b = own.on ? find_board(s, uid) : nullptr;
-        own.on = false;
-        if (!b) return;
-        sold++; b->clean = {};                           // a log does not say what was lost on the way
-        if (own.crew <= 1 || !truck) add_sale(*b, me, my_name, own.money, own.tonnes, own.tick, when, own.ores);
-        else { b->hopper.clear(); add_truck(*b, own.money, own.tonnes, own.tick, when, own.ores); }
-    };
-    for (size_t at = 0; at < log.size();) {
-        const size_t end = std::min(log.find('\n', at), log.size());
-        std::string_view v(log.data() + at, end - at);
-        at = end + 1;
-        if (v.size() < 10 || (v[0] != 's')) continue;
-        if (v.back() == '\r') v.remove_suffix(1);
-        if (v.starts_with("save: loaded at tick ")) {
-            const std::string l(v);
-            const size_t from = l.rfind(", from ");
-            if (from == std::string::npos) continue;
-            loaded = atoi(l.c_str() + 21); path = l.substr(from + 7);
-        } else if (v.starts_with("site '") && v.find("' loaded in ") != v.npos) {
-            book(true);
-            uid.clear();
-            const std::string title(v.substr(6, v.find("' loaded in ") - 6));
-            if (title != "start" && title != "picture" && title != "Picture") {
-                uid = file + "#" + std::to_string(++games);
-                uid = start_game(s, path, map_label(title, path), path.empty() ? -1 : loaded, when, uid).uid;
-            }
-            path.clear(); loaded = -1;
-        } else if (v.starts_with("save: wrote ") && v.find(" at tick ") != v.npos) {
-            Board* b = find_board(s, uid);               // a new game gets its slot with its first save
-            if (!b || !b->save.empty() || b->kind != Kind::Mine) continue;
-            const std::string slot(v.substr(12, v.rfind(" at tick ") - 12));
-            for (Board& o : s.boards) if (o.save == slot) o.save.clear();
-            b->map = map_label(b->map, slot); b->save = slot;
-        } else if (v.starts_with("sell: ")) {
-            const std::string l(v);
-            const size_t for_ = l.find(" t for "), name = l.find(" sold ");
-            if (for_ == std::string::npos || name == std::string::npos) {
-                if (l.find(" t at tick ") != std::string::npos) book(l.starts_with("sell: a truck's "));
-                continue;
-            }
-            book(true);
-            double tonnes = 0, money = 0;
-            int tick = 0;
-            const char* crew = strstr(l.c_str(), "paid each of a crew of ");
-            if (!crew || scan(l.c_str() + name, " sold %lf t for %lf at tick %d", &tonnes, &money, &tick) != 3) continue;
-            const size_t player = l.find("player ");
-            if (player == std::string::npos || player > name) { own.on = true; own.tonnes = tonnes; own.money = money; own.tick = tick; own.crew = atoi(crew + 23); own.ores = log_ores(l, money); continue; }
-            Board* b = find_board(s, uid);               // another player's: the log has a number, not a name
-            if (!b) continue;
-            if (atoi(l.c_str() + player + 7) == 0 && b->save.empty()) b->kind = Kind::Seen;    // the host is someone else
-            b->hopper.clear(); b->clean = {};
-            add_truck(*b, money, tonnes, tick, when);
-            sold++;
-        }
-    }
-    book(true);
-    std::erase_if(s.boards, nothing);
-    return sold;
 }
 
 std::string pretty(const std::string& id) {

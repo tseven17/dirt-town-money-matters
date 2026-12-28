@@ -22,16 +22,17 @@ std::string up_effect(Up, int level);                    // "+10% engine power";
 
 // ---- what a player bought. A level is "unsaved" from the purchase until the game has written the account down too: should
 // the game crash in between, the money is back on the next start, and the level goes back with it.
-struct UpUnsaved { Up kind; int level; double price; uint64_t at; };      // at: the date of the account's file at the purchase
+struct UpUnsaved { Up kind; int level; double price; };
 struct UpRecord {
     int level[kUps] = {};
     std::vector<UpUnsaved> unsaved;
 };
 bool read_ups(const std::string& text, UpRecord&);       // false: not such a file. An empty text is an empty record
 std::string write_ups(const UpRecord&);
-void up_add(UpRecord&, Up, double price, uint64_t at);   // the next level
+void up_add(UpRecord&, Up, double price);                // the next level
 void up_undo(UpRecord&, Up);                             // the level bought last was not paid
-bool up_confirm(UpRecord&, uint64_t account_written);    // the account's file was written since these purchases. True: changed
+bool up_confirm(UpRecord&);                              // the game has written the account. True: changed
+bool up_paid(UpRecord&, const UpRecord& paid);          // what is known to be paid stays, whatever the record says. True: changed
 std::vector<UpUnsaved> up_drop_unsaved(UpRecord&);       // a game starts from the account's file: what is not paid in there goes
 
 // ---- may the next level be bought?

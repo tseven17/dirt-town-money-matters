@@ -1,5 +1,5 @@
 #include "upgrade_rules.h"
-#include "plain.h"
+#include "lines.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -76,8 +76,8 @@ bool read_ups(const std::string& text, UpRecord& out) {
         } else if (f[0] == "unsaved" && f.size() >= 5) {
             const int k = find(f[1]), was = atoi(f[2].c_str()), l = old && k >= 0 ? from_first(k, was - 1) + 1 : was;     // unpaid, it falls back to the one before
             const double p = to_double(f[3].c_str());
-            if (k >= 0 && l >= 1 && l <= kUpLevels && std::isfinite(p) && out.unsaved.size() < kUps * kUpLevels)
-                out.unsaved.push_back({(Up)k, l, p, strtoull(f[4].c_str(), nullptr, 10)});
+            if (still_unsaved(f[4].c_str()) && k >= 0 && l >= 1 && l <= kUpLevels && std::isfinite(p) && out.unsaved.size() < kUps * kUpLevels)
+                out.unsaved.push_back({(Up)k, l, p});
         }
     }
     return true;
@@ -88,21 +88,24 @@ std::string write_ups(const UpRecord& r) {
     for (auto& u : r.unsaved) {
         char p[40];
         print(p, sizeof p, "%.2f", u.price);
-        o += std::string("unsaved\t") + up_kind(u.kind).id + "\t" + std::to_string(u.level) + "\t" + p + "\t" + std::to_string(u.at) + "\n";
+        o += std::string("unsaved\t") + up_kind(u.kind).id + "\t" + std::to_string(u.level) + "\t" + p + "\t1\n";
     }
     return o;
 }
-void up_add(UpRecord& r, Up k, double price, uint64_t at) {
+void up_add(UpRecord& r, Up k, double price) {
     int& l = r.level[(int)k];
     if (l >= kUpLevels) return;
-    r.unsaved.push_back({k, ++l, price, at});
+    r.unsaved.push_back({k, ++l, price});
 }
 void up_undo(UpRecord& r, Up k) {
     for (size_t i = r.unsaved.size(); i-- > 0;)
         if (r.unsaved[i].kind == k) { r.level[(int)k] = r.unsaved[i].level - 1; r.unsaved.erase(r.unsaved.begin() + i); return; }
 }
-bool up_confirm(UpRecord& r, uint64_t written) {
-    return std::erase_if(r.unsaved, [&](const UpUnsaved& u) { return written && written != u.at; }) > 0;
+bool up_confirm(UpRecord& r) { return !std::exchange(r.unsaved, {}).empty(); }
+bool up_paid(UpRecord& r, const UpRecord& paid) {
+    bool any = false;
+    for (int k = 0; k < kUps; k++) if (paid.level[k] > r.level[k]) { r.level[k] = paid.level[k]; any = true; }
+    return std::erase_if(r.unsaved, [&](const UpUnsaved& u) { return u.level <= paid.level[(int)u.kind]; }) || any;
 }
 std::vector<UpUnsaved> up_drop_unsaved(UpRecord& r) {
     for (auto& u : r.unsaved) r.level[(int)u.kind] = std::min(r.level[(int)u.kind], u.level - 1);

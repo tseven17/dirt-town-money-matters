@@ -20,16 +20,25 @@ static void lock_rules() {
                       "[[item]]\nid = \"c\"\nfile = \"../c.toml\"\n[[item]]\nid = \"d\"\nfile = \"C:/d.toml\"\n[other]\nid = \"e\"\n");
     CHECK(v.size() == 2 && v[0].id == "a" && v[1].file == "sub/b.toml");
 
-    std::string r = add_unlocks("", {{"a", 5}, {"b", 7}});
-    CHECK(read_unlocks(r) == (std::set<std::string>{"a", "b"}) && add_unlocks(r, {{"a", 9}}) == r);
+    std::string r = add_unlocks("", {"a"}, true); r = add_unlocks(r, {"b"}, false);
+    CHECK(read_unlocks(r) == (std::set<std::string>{"a", "b"}) && add_unlocks(r, {"a"}, false) == r);
     {   // paid for good once the game has written the account; else gone with the next start
         std::vector<std::string> gone;
-        const std::string same = settle_unlocks(r, 5, false, gone);
-        CHECK(gone.empty() && read_unlocks(same).size() == 2 && same.find("a # unsaved 5\n") != std::string::npos && same.find("b\n") != std::string::npos);
-        CHECK(read_unlocks(settle_unlocks(r, 5, true, gone)) == (std::set<std::string>{"b"}) && gone.size() == 1 && gone[0] == "a"); gone.clear();
-        CHECK(settle_unlocks("x # mine\ny", 5, true, gone) == "x # mine\ny" && gone.empty() && settle_unlocks("", 5, true, gone).empty() && read_unlocks(settle_unlocks(r, 0, true, gone)).empty());
+        const std::string same = settle_unlocks(r, false, false, gone);
+        CHECK(gone.empty() && same == r && read_unlocks(same).size() == 2 && same.ends_with("\na # unsaved 1\nb\n") && settle_unlocks(r, true, false, gone).ends_with("\na\nb\n"));
+        CHECK(read_unlocks(settle_unlocks(r, false, true, gone)) == (std::set<std::string>{"b"}) && gone.size() == 1 && gone[0] == "a"); gone.clear();
+        CHECK(settle_unlocks("x # mine\ny", false, true, gone) == "x # mine\ny" && gone.empty() && settle_unlocks("", false, true, gone).empty());
     }
-    CHECK(read_unlocks(add_unlocks("mine # kept\r\nx", {{"y", 1}})) == (std::set<std::string>{"mine", "x", "y"}));
+    {   // a file that cannot be written is tried again, with all that was to go in
+        std::vector<std::string> gone; Unlocks u; std::string file = "old # unsaved 1\n"; u.begin(true); CHECK(!u.idle());
+        std::string t = u.next(file, true, gone); CHECK(gone.size() == 1 && !u.idle() && !u.waiting && u.known); gone.clear();          // held
+        t = u.next(file, true, gone); CHECK(gone.size() == 1 && read_unlocks(t).empty()); u.written(file = t); CHECK(u.idle());         // the next try still takes it back
+        u.unsaved = {"a"}; u.written(file = u.next(file, true, gone)); CHECK(u.waiting && file.ends_with("\na # unsaved 1\n"));
+        CHECK(u.account()); u.next(file, true, gone); CHECK(u.saved && u.waiting && !u.idle());                                          // held as the game writes the account
+        u.begin(true); gone.clear(); u.written(file = u.next(file, true, gone)); CHECK(gone.empty() && file.ends_with("\na\n") && u.idle() && !u.account());
+        u.unsaved = {"b"}; u.next(file, true, gone); u.begin(true); u.written(file = u.next(file, true, gone)); CHECK(!read_unlocks(file).count("b"));      // neither file nor account ever had it
+    }
+    CHECK(read_unlocks(add_unlocks("mine # kept\r\nx", {"y"}, true)) == (std::set<std::string>{"mine", "x", "y"}));
 
     // refused only when everything is known and says so
     const Order no{true, true, false, true, true, false};

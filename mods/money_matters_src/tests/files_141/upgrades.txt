@@ -1,0 +1,5 @@
+MoneyMatters upgrades 2
+level	engine	4
+level	starter	1
+unsaved	engine	4	40003.00	134110000000000003
+unsaved	starter	1	6000.00	134110000000000003

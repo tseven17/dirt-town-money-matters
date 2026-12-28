@@ -6,14 +6,23 @@ namespace mm {
 namespace {
 struct Face { bool have = false; ULONGLONG next = 0; int tries = 0; uint32_t px[32 * 32]; };
 std::map<std::string, Face> g_faces;
-template <class F> F get(const char* name) {
-    HMODULE h = GetModuleHandleW(L"steam_api64.dll");
-    return h ? (F)(void*)GetProcAddress(h, name) : nullptr;
-}
+template <class F> F get(const char* name) { return (F)steam_call(name); }
 void* friends() { static auto f = get<void* (*)()>("SteamAPI_SteamFriends_v017"); return f ? f() : nullptr; }
 uint64_t number(const std::string& id) { return id.starts_with("n:") ? 0 : strtoull(id.c_str(), nullptr, 10); }
 }  // namespace
 
+void* steam_call(const char* name) {
+    const HMODULE h = GetModuleHandleW(L"steam_api64.dll");
+    return h ? (void*)GetProcAddress(h, name) : nullptr;
+}
+void steam_self() {
+    static auto user = get<void* (*)()>("SteamAPI_SteamUser_v023");
+    static auto id = get<uint64_t (*)(void*)>("SteamAPI_ISteamUser_GetSteamID");
+    static auto name = get<const char* (*)(void*)>("SteamAPI_ISteamFriends_GetPersonaName");
+    void *u = user ? user() : nullptr, *f = friends();
+    if (u && id) if (const uint64_t v = id(u)) g_me = std::to_string(v);
+    if (f && name) if (const char* n = name(f)) g_name = n;
+}
 int steam_level(const std::string& id) {
     static auto mine = get<int (*)(void*)>("SteamAPI_ISteamUser_GetPlayerSteamLevel");
     static auto user = get<void* (*)()>("SteamAPI_SteamUser_v023");

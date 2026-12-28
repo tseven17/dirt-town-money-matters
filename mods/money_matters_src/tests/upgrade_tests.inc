@@ -18,19 +18,23 @@ static void upgrade_rules() {
     // the record, and a purchase the game never saved
     UpRecord r, q;
     CHECK(read_ups("", r) && !read_ups("something else\nlevel\tengine\t3\n", q) && q.level[0] == 0);
-    up_add(r, Up::Engine, 45000, 100); up_add(r, Up::Engine, 90000, 200); up_add(r, Up::Brakes, 20000, 150);
-    CHECK(read_ups(write_ups(r), q) && q.level[0] == 2 && q.level[3] == 1 && q.unsaved.size() == 3 && q.unsaved[1].at == 200 && near_(q.unsaved[1].price, 90000) && write_ups(q) == write_ups(r));
-    CHECK(!up_confirm(q, 0) && up_confirm(q, 150) && q.unsaved.size() == 1);      // the same date as at the purchase: not saved since
-    CHECK(up_drop_unsaved(q).size() == 1 && q.level[0] == 2 && q.level[3] == 0 && q.unsaved.empty() && up_drop_unsaved(q).empty());
+    up_add(r, Up::Engine, 45000); up_add(r, Up::Engine, 90000); up_add(r, Up::Brakes, 20000);
+    CHECK(read_ups(write_ups(r), q) && q.level[0] == 2 && q.level[3] == 1 && q.unsaved.size() == 3 && near_(q.unsaved[1].price, 90000) && write_ups(q) == write_ups(r));
+    { UpRecord s = q; CHECK(up_confirm(s) && !up_confirm(s) && s.level[0] == 2 && s.level[3] == 1 && up_drop_unsaved(s).empty()); }      // the game has written the account
+    {   // the record still waits, but the note beside it says what was paid; an old note adds and takes away nothing
+        UpRecord s = q, paid; paid.level[0] = 1; CHECK(up_paid(s, paid) && s.level[0] == 2 && s.unsaved.size() == 2 && !up_paid(s, paid) && up_drop_unsaved(s).size() == 2 && s.level[0] == 1 && s.level[3] == 0);
+        paid.level[3] = 1; CHECK(up_paid(s, paid) && s.level[3] == 1);
+    }
+    CHECK(up_drop_unsaved(q).size() == 3 && q.level[0] == 0 && q.level[3] == 0 && q.unsaved.empty() && up_drop_unsaved(q).empty());
     up_undo(r, Up::Engine);
     CHECK(r.level[0] == 1 && r.unsaved.size() == 2);
     up_undo(r, Up::Speed);
     CHECK(r.level[2] == 0 && r.unsaved.size() == 2);
-    for (int i = 0; i < 9; i++) up_add(r, Up::Pull, 1, 1);
-    CHECK(r.level[1] == 9 && (up_add(r, Up::Pull, 1, 1), up_add(r, Up::Pull, 1, 1), r.level[1] == kUpLevels) && read_ups(write_ups(r) + "level\tengine\t900\r\nlevel\tnobody\t2\nunsaved\tengine\nlevel\n\n\t\t", q) && q.level[0] == kUpLevels);
-    // what 1.0 wrote: every level becomes one that does at least as much, and one that was not paid still falls back
+    for (int i = 0; i < 9; i++) up_add(r, Up::Pull, 1);
+    CHECK(r.level[1] == 9 && (up_add(r, Up::Pull, 1), up_add(r, Up::Pull, 1), r.level[1] == kUpLevels) && read_ups(write_ups(r) + "level\tengine\t900\r\nlevel\tnobody\t2\nunsaved\tengine\nlevel\n\n\t\t", q) && q.level[0] == kUpLevels);
+    // what 1.0 wrote: every level becomes one that does at least as much, and one that waited for the game to save is paid for by now
     CHECK(read_ups("MoneyMatters upgrades 1\nlevel\tengine\t2\nlevel\tpull\t3\nlevel\tresponse\t3\nlevel\tstarter\t1\nunsaved\tstarter\t1\t8000.00\t5\n", q) && q.level[0] == 2 && q.level[1] == 3 && q.level[4] == 5 && q.level[5] == 2);
-    CHECK(read_ups(write_ups(q), r) && r.level[4] == 5 && up_drop_unsaved(q).size() == 1 && q.level[5] == 0);
+    CHECK(read_ups(write_ups(q), r) && r.level[4] == 5 && up_drop_unsaved(q).empty() && q.level[5] == 2);
 
     // who may buy
     UpAsk a{kUpLevels, 0, true, true, false, 40000};
@@ -67,14 +71,20 @@ static void upgrade_exe(const uint8_t* g) {
     auto u32 = [&](uint32_t at) { uint32_t v; memcpy(&v, g + at, 4); return v; };
     // an instruction of n bytes that ends in this offset
     auto ends = [&](uint32_t at, int n, uint32_t off) { if (u32(at + n - 4) != off) { fails++; printf("FAIL upgrade offset at %X\n", at); } };
-    auto points = [&](uint32_t at, int n, uint32_t to) { if (at + n + u32(at + n - 4) != to) { fails++; printf("FAIL upgrade address at %X\n", at); } };
     // the account: the shop takes from it, the game writes it into owned.toml
     has(0xD55B38, {0xC5, 0xFB, 0x10}); ends(0xD55B38, 8, kAccount);
     has(0xD55B54, {0xC5, 0xFB, 0x5C, 0xC1, 0xC5, 0xFB, 0x11}); ends(0xD55B58, 8, kAccount);
     ends(0xD55861, 8, kAwaited);
     ends(0x97A20A, 9, kAccount); ends(0x97B7E6, 9, kAccount);
-    if (g[0x97A21A] != 0xE8 || rel(g, 0x97A21A) != 0xB6EA10) { fails++; printf("FAIL the account's file\n"); }
-    points(0x80179C, 7, kPlayerDir); points(0x801795, 7, kPlayerDirMade);
+    for (int i = 0; i < 2; i++) {
+        if (g[rva::kAccountCalls[i]] != 0xE8 || rel(g, rva::kAccountCalls[i]) != rva::kAccountWrite) { fails++; printf("FAIL the account is written %d\n", i); }
+        if (g[rva::kSaveCalls[i]] != 0xE8 || rel(g, rva::kSaveCalls[i]) != rva::kSaves[i]) { fails++; printf("FAIL the game is saved %d\n", i); }
+    }
+    has(0x97A163, {0x4C, 0x89, 0xEA, 0x4C, 0x89, 0xF1}); has(0x97A16E, {0x84, 0xC0});        // (site, path), and its answer is al
+    if (g[rva::kSaveEndCall] != 0xE8 || rel(g, rva::kSaveEndCall) != rva::kSaveEnd) { fails++; printf("FAIL the end of a save\n"); }
+    has(0x96EF69, {0x45, 0x31, 0xC0, 0x48, 0x8D, 0x94, 0x24}); has(0x96EF74, {0x4C, 0x89, 0xF1}); has(0x96EF7C, {0x84, 0xC0});     // (site, whole, 0), and its answer is al
+    has(0x96EFA8, {0x80, 0xBC, 0x24, 0x50, 0x35, 0, 0, 0}); { int32_t d; memcpy(&d, g + 0x96EFB9, 4); CHECK(!strcmp((const char*)g + 0x96EFBD + d, "saved")); }      // whole: the game says "saved"
+    has(0x980C4F, {0x48, 0x89, 0xFA, 0x4C, 0x89, 0xF1});
     has(0x969EAC, {0x83, 0xF0, 1}); ends(0x969EAF, 7, kReal);            // not a test drive
     ends(0xD5AA08, 6, kEditor);                             // where a recovery costs nothing
     // each kind's spec: mov rax, [rcx + holder]; add rax, spec; ret

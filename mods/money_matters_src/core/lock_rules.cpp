@@ -1,5 +1,5 @@
 #include "lock_rules.h"
-#include "plain.h"
+#include "lines.h"
 #include "scores.h"
 #include <algorithm>
 #include <cmath>
@@ -153,7 +153,17 @@ std::set<std::string> read_unlocks(const std::string& t) {
     return ids;
 }
 static const char kUnsaved[] = " # unsaved ";
-std::string settle_unlocks(const std::string& t, uint64_t written, bool fresh, std::vector<std::string>& gone) {
+std::string Unlocks::next(const std::string& text, bool watched, std::vector<std::string>& gone) {
+    const std::string now = add_unlocks(settle_unlocks(text, saved && !lost, lost, gone), unsaved, watched && !saved);
+    bought.merge(read_unlocks(now));
+    known = true;
+    return now;
+}
+void Unlocks::written(const std::string& text) {
+    waiting = text.find(kUnsaved) != std::string::npos;
+    unsaved.clear(); saved = lost = false;
+}
+std::string settle_unlocks(const std::string& t, bool saved, bool fresh, std::vector<std::string>& gone) {
     std::string o;
     for (size_t at = 0; at < t.size();) {
         const size_t end = std::min(t.find('\n', at), t.size() - 1) + 1;
@@ -162,18 +172,18 @@ std::string settle_unlocks(const std::string& t, uint64_t written, bool fresh, s
         const size_t mark = l.find(kUnsaved);
         if (mark == std::string::npos) { o += l; continue; }
         const std::string id = l.substr(0, mark);
-        if (written && written != strtoull(l.c_str() + mark + sizeof kUnsaved - 1, nullptr, 10)) o += id + "\n";
+        if (saved || !still_unsaved(l.c_str() + mark + sizeof kUnsaved - 1)) o += id + "\n";
         else if (fresh) gone.push_back(id);
         else o += l;
     }
     return o;
 }
-std::string add_unlocks(std::string t, const std::map<std::string, uint64_t>& ids) {
+std::string add_unlocks(std::string t, const std::set<std::string>& ids, bool unsaved) {
     const std::set<std::string> had = read_unlocks(t);
     if (t.empty()) t = "# Money Matters: the modded vehicles you have bought, one a line. The game keeps a list of its own\n"
                        "# too (player\\owned.toml).\n";
     if (t.back() != '\n') t += '\n';
-    for (auto& [id, date] : ids) if (!had.count(id)) t += id + kUnsaved + std::to_string(date) + "\n";
+    for (auto& id : ids) if (!had.count(id)) t += id + (unsaved ? std::string(kUnsaved) + "1\n" : "\n");
     return t;
 }
 

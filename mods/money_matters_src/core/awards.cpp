@@ -7,7 +7,7 @@
 
 namespace mm {
 const char* group_name(int g) {
-    static const char* const n[kGroups] = {"Deliveries", "Money", "Ores and soil", "Machines and hours", "Work done", "Playing together", "Contests", "No mishaps", "Upgrades and machines", "Out and about"};
+    static const char* const n[kGroups] = {"Deliveries", "Money", "Ores and soil", "Machines and hours", "Work done", "Playing together", "Contests", "No mishaps", "Upgrades and machines", "Out and about", "Jobs and companies"};
     return g >= 0 && g < kGroups ? n[g] : "";
 }
 const std::vector<AwardKind>& award_kinds() {
@@ -52,6 +52,13 @@ const std::vector<AwardKind>& award_kinds() {
         {"games", Explore, "New ground", "Deliver in # different saves or sessions", 'n', {3, 10, 30}},
         {"driven", Explore, "Road trip", "Drive # in machines", 'k', {10, 100, 1000}},
         {"walked", Explore, "Boots on the ground", "Walk #", 'k', {1, 5, 25}},
+        {"jobs", Jobs, "Signed and sealed", "Finish # jobs", 'n', {1, 10, 50}},
+        {"bonus", Jobs, "Extra on top", "Earn # in job bonuses", '$', {1e4, 1e5, 1e6}},
+        {"rush", Jobs, "Against the clock", "Finish # rush jobs in time", 'n', {1, 10, 30}},
+        {"tidy", Jobs, "Clean sheet", "Finish # clean runs", 'n', {1, 5, 20}},
+        {"joint", Jobs, "Many hands", "Finish # jobs for a company", 'n', {1, 10, 50}},
+        {"name", Jobs, "A good name", "Reach level # with your own jobs", 'n', {2, 5, 8}},
+        {"firm", Jobs, "Going concern", "Be in a company of level #", 'n', {2, 5, 8}},
     };
     return v;
 }
@@ -96,6 +103,13 @@ double award_figure(const Profile& p, int kind) {
     if (id == "races") return p.deeds.races;
     if (id == "clean") return p.deeds.run_best;
     if (id == "upright") return p.deeds.upright_best;
+    if (id == "jobs") return p.jobs.done;
+    if (id == "bonus") return p.jobs.bonus;
+    if (id == "rush") return p.jobs.rush;
+    if (id == "tidy") return p.jobs.clean;
+    if (id == "joint") return p.jobs.together;
+    if (id == "name") return p.jobs.level;
+    if (id == "firm") return p.jobs.firm;
     int all = 0, most = 0, least = 100;
     for (int l : p.ups) { all += l; most = std::max(most, l); least = std::min(least, l); }
     if (id == "levels") return all;
@@ -123,7 +137,7 @@ std::string award_text(const AwardKind& k, int step) {
     if (i == std::string::npos) return s;
     s.replace(i, 1, number(k.unit, v, true));
     if (k.unit == 'n' && v == 1)                         // "1 games", "1 times"
-        for (auto [many, one] : std::initializer_list<std::pair<const char*, const char*>>{{"1 different people", "someone else"}, {"1 games", "a game"}, {"1 times", "once"}, {"1 contests", "a contest"}, {"1 upgrade levels", "an upgrade level"}})
+        for (auto [many, one] : std::initializer_list<std::pair<const char*, const char*>>{{"1 different people", "someone else"}, {"1 games", "a game"}, {"1 times", "once"}, {"1 contests", "a contest"}, {"1 upgrade levels", "an upgrade level"}, {"1 jobs", "a job"}, {"1 rush jobs", "a rush job"}, {"1 clean runs", "a clean run"}})
             if (const size_t a = s.find(many); a != std::string::npos) s.replace(a, strlen(many), one);
     return s;
 }

@@ -1,7 +1,7 @@
 # Money Matters: a scoreboard of who made how much from delivering. Goes to <game>\mods\money_matters\.
 name = "Money Matters"
-version = "1.4.1"
-description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with player cards, badges to earn and what your hours went into."
+version = "1.5"
+description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with jobs with deadlines and bonuses, your own company, player cards and badges to earn."
 loader = "4.0"
 game = ["8bc760ee0dcf"]
 enabled = true
@@ -51,7 +51,12 @@ help = "When you host: true means modded vehicles have to be bought in the shop 
 [[setting]]
 name = "share profile"
 default = "true"
-help = "Lets friends in your session see your card: hours per machine, bank, personal bests, ores, badges, upgrade levels, what your hours went into and the machine you are in. false sends only your name, score, all-games total, deliveries, contests won and cheers."
+help = "Lets friends in your session see your card: hours per machine, personal bests, ores, badges, upgrade levels, what your hours went into and the machine you are in. false sends only your name, score, all-games total, deliveries, contests won and cheers and, in a game with jobs, your sales for them and your clicks."
+
+[[setting]]
+name = "share bank balance"
+default = "false"
+help = "true also shows the others in your session what you have in the bank, on your card. false: only you see it."
 
 [[setting]]
 name = "upgrades"
@@ -87,3 +92,33 @@ help = "When you host: how much more each next one costs, in percent (0 to 300).
 name = "respawn cost cools"
 default = "20"
 help = "When you host: minutes of play without a respawn that take the price one step down again (0 to 600; 0 is never)."
+
+[[setting]]
+name = "contracts"
+default = "true"
+help = "When you host: true = a job board with random jobs that pay a bonus, and companies. false = no jobs, and every sale is paid in full. The Work page has buttons for this and the next three."
+
+[[setting]]
+name = "pay outside jobs"
+default = "50"
+help = "When you host: what ore brings that is not for a job, in percent of its worth (0 to 100). 100 is the game's own pay. It holds for players with Money Matters 1.5; all others are paid in full by their own game."
+
+[[setting]]
+name = "job board size"
+default = "6"
+help = "When you host: how many jobs the board offers at a time (3 to 10). A company of level 3 or more brings extra places."
+
+[[setting]]
+name = "job deadlines"
+default = "true"
+help = "When you host: true = some jobs have to be done in time and bring more for it. false = no job has a time limit, and all bring the smaller bonus. The clock only runs while your save runs."
+
+[[setting]]
+name = "company names"
+default = "true"
+help = "Shows the names that players gave their companies. false shows plain Company 1, Company 2 instead. Only on your screen."
+
+[[setting]]
+name = "job messages"
+default = "true"
+help = "A note and a receipt when a job is taken, finished or fails, and when a sale paid less because it was not for a job. false only shows them on the Work page."

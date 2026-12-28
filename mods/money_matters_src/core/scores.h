@@ -21,7 +21,7 @@ struct Fed { double value = 0, tonnes = 0; Ores ores; }; // what a player has pu
 enum class Kind { Mine = 0, Host = 1, Seen = 2 };
 struct Board {
     std::string uid, save, map, host;                    // save: the slot's path while a save continues this board
-    std::string host_id, slot;                           // whose game it was; the slot a new game will save to, until it has
+    std::string host_id;                                 // whose game it was
     int fed = 0;                                         // the tick something last went into the hopper
     Kind kind = Kind::Mine;
     long long created = 0, last = 0;
@@ -70,6 +70,7 @@ struct Profile {
     Work work;                                           // what the hours went into, as far as it was measured
     double here[kJobs] = {};                             // the same in the game they play now, seconds
     std::map<int, double> types;                         // hours by class of machine, over all of them
+    struct { int done = 0, rush = 0, clean = 0, together = 0, level = 0, firm = 0; double bonus = 0; } jobs;      // finished jobs over all saves (core/desk.h counts them). Not in the file or in messages
 };
 
 // A race over a few minutes. The host's game runs it; guests get it as it stands.
@@ -89,10 +90,7 @@ inline constexpr const char* kPhrases[] = {"Nice load!", "Race you!", "Need a ha
 inline constexpr int kSpeaks = 3;                        // what this version tells the others: 2 has spills, 3 also ore lost on the way and ore picked up after a tip-over
 struct Store {
     std::vector<Board> boards; std::map<std::string, Profile> profiles;
-    std::string replayed;                                // the newest of the game's logs whose sales are in here
-    std::map<std::string, std::string> marks;            // the same for each Steam account on this computer: each has its own logs
     PayTaken taken;                                      // as a guest: how far each host's trucks were paid
-    bool ores = false;                                   // every sale has its ores as far as the logs know them (1.0 lost most of them)
     // only in messages
     std::vector<Sale> own;                               // a guest's own sales with their ores: the game does not send those
     Contest contest;
@@ -106,9 +104,7 @@ struct Store {
 
 // A site was loaded. loaded_tick < 0: the game started fresh, so this is a new board even in a used slot.
 Board& start_game(Store&, const std::string& save, const std::string& map, int loaded_tick, long long now, const std::string& uid);
-// Before start_game: a new game that was left before its first save was seen owns its slot if that was written since.
-void settle_slot(Store&, const std::string& save, long long written);
-std::string& mark_of(Store&, const std::string& me);      // that account's newest counted log
+void take_slot(Store&, Board&, const std::string& save); // the game has written this board's game there: no other board goes on with that save
 void trim_store(Store&, const std::string& me, const std::string& keep = "");          // keeps other people's boards and cards from growing without end
 std::string clip(const std::string&, size_t bytes);      // never through the middle of a letter
 // add_sale and add_truck return what they booked, one entry a player
@@ -123,7 +119,6 @@ bool hauls(const std::string& machine, bool sells);      // carries loads somewh
 bool is_plant(const std::string& machine);               // takes ore that no bed then shows
 bool name_ores(Board&, Sale& told);                                                // a booked sale's ores became known; false: no such sale. told is cut to what was sold
 Ores ores_of(const Board&);
-int fill_ores(Store&, const std::string& log);                                     // ores for sales already in here, out of a log
 std::string ore_name(const std::string& material);                                 // "blue_ore_2" -> "Azurite"
 struct OreLine { std::string name; double value, tonnes; };
 std::vector<OreLine> ore_lines(const Ores&);                                       // by shown name, worth most first
@@ -146,13 +141,7 @@ std::string fit_message(const Board*, const std::vector<const Profile*>&, const 
 bool read_message(const std::string& text, Store& out);
 inline int send_pause(size_t bytes) { return std::max(500, (int)(bytes / 32)); }        // ms until the next one: big cards go out less often, 32 KB a second at most to each player
 
-// The sales of a play session from before the mod (or without it), out of the game's own log. A log says what was sold
-// in which save and how many played, not who filled a truck: alone it is yours, in a crew it stays the crew's.
-int replay_log(Store&, const std::string& log, const std::string& file, const std::string& me, const std::string& my_name);
-long long log_time(const std::string& file);                                         // from run.<date>-<time>.<process>.log
 std::string map_label(const std::string& title, const std::string& save);
-double read_account(const std::string& owned_toml);
-int read_owned(const std::string& owned_toml);                                       // how many kinds of machines and tools are in it
 struct Title { const char* name; const char* next; double from, to; };                 // by hours; next null at the top
 Title title_of(double hours);
 std::string machine_name(const Machine&);                                            // as the game shows it, else out of its key
@@ -160,7 +149,6 @@ std::string machine_name(const Profile&, const std::string& key);
 void keep_names(const std::vector<Machine>& had, std::vector<Machine>& now);         // what a new reading of the logbook does not know
 void sort_machines(std::vector<Machine>&);
 std::string trade_of(const Profile&);                                                // "Hauler": most of the measured hours, "" when too little is known
-void read_logbook(const std::string& toml, Profile& out);
 std::string pretty(const std::string& machine_id);
 std::string money_text(double);
 std::string map_from_save(const std::string& save);

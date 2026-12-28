@@ -4,6 +4,7 @@
 #include "addresses.h"
 #include "scores.h"
 #include "awards.h"
+#include "jobs.h"
 #include <mutex>
 #include <set>
 #include <string>
@@ -42,11 +43,12 @@ int net_ping(int player);                                // ms, on the host only
 void net_act(const Act&, uint64_t except);               // guest: to the host; host: to everyone but except
 // main.cpp, for net.cpp
 Board* current();
-void got_host(Store& msg, uint64_t host, const std::string& host_name);
-void got_guest(Store& msg, uint64_t from);
+void got_host(Store& msg, uint64_t host, const std::string& host_name, const std::string& text);
+void got_guest(Store& msg, uint64_t from, const std::string& text);      // text: the whole message, for the desk
 std::string net_text(bool guest, unsigned* version);     // what this game tells the others
 void changed();                                          // there is news for the file and the others
 bool is_guest();
+bool account_watched();                                  // the mod sees when the game writes this player's account to disk
 bool known_ore(const std::string&);                      // one that this map's contests can be about
 void forget_board(const std::string& uid);               // a past board, out of the totals for good
 struct Who { std::string id, name; };
@@ -64,6 +66,8 @@ void contest_from_host(const Contest&);
 void contest_drop();
 const Contest& contest();
 // steam.cpp: what Steam tells about a player
+void* steam_call(const char* name);                      // a function of the Steam library the game has loaded, null when it has none of that name
+void steam_self();                                       // g_me and g_name
 int steam_level(const std::string& id);
 const uint32_t* steam_face(const std::string& id);       // 32 x 32 RGBA, null until it is there
 // main.cpp, for panel.cpp: a copy to draw from
@@ -84,6 +88,10 @@ struct View {
     std::vector<std::string> ores;                       // worth a contest on this map, dearest first
     Job doing = Job::None;                               // this player, now
     int ups_highest = 0;                                 // the upgrade level that works in this game, 0 none
+    Book jobs;                                           // the job board and the companies
+    JobRule rule;                                        // what holds
+    int outside_set = 50;                                // what this player has set for ore outside a job
+    bool jobs_on = false, jobs_heard = false, rule_known = false, asking = false, firm_names = true;
 };
 void fill_view(View&);
 void panel_frame(uintptr_t site);

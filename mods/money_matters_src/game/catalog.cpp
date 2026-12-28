@@ -1,5 +1,6 @@
 // What the game calls a machine, and what class it is. The name is the one on the station's cards: from the game's own list,
-// in the player's language. The class comes from the name and, for a machine from a mod, from what its file is built of.
+// in the player's language. The class comes from the name. Only when that does not tell, and the machine is from a mod, its own file is
+// read, out of the folder the game's list of loaded mods names.
 #include "mm.h"
 #include "watch.h"
 #include "lock.h"
@@ -58,7 +59,7 @@ void learn_safe() {
 }
 int work_out(const std::string& id, const Known& k) {
     std::string text;
-    if (k.stock || k.folder.empty() || !slurp(k.folder + L"\\mod.toml", text)) return class_of(id, k.shown, k.kind, nullptr, k.mod);
+    if (k.stock || k.folder.empty() || !file_matters(id, k.shown, k.kind) || !slurp(k.folder + L"\\mod.toml", text)) return class_of(id, k.shown, k.kind, nullptr, k.mod);
     for (auto& i : items_of(text))
         if (i.id == id && slurp(k.folder + L"\\" + wide(i.file), text)) { const vs::Parts parts = vs::read_parts(text); return class_of(id, k.shown, k.kind, &parts, k.mod); }
     return class_of(id, k.shown, k.kind, nullptr, k.mod);

@@ -34,56 +34,32 @@ void up_fault(const char* where, unsigned long code) {   // only the upgrades go
 UpRecord g_ups;
 bool g_ups_known, g_ups_dirty;
 ULONGLONG g_ups_at;
-std::wstring ups_file() {
-    wchar_t p[MAX_PATH + 1];
-    DWORD n = GetModuleFileNameW(nullptr, p, MAX_PATH);
-    while (n && p[n - 1] != L'\\') n--;
-    return std::wstring(p, n) + L"mod_configs\\money_matters_upgrades_" + std::to_wstring(strtoull(g_me.c_str(), nullptr, 10) & 0xFFFFFFFF) + L".txt";
-}
+std::wstring ups_file() { return own_file(L"money_matters_upgrades_", g_me); }
+// The record was held by another program when the game wrote the account: what is paid stands in this file until the record can be written.
+// Levels in it only ever add, so an old one does no harm
+std::wstring paid_file() { return ups_file() + L".paid"; }
+bool g_paid_file;
 bool save_ups() {
-    const std::wstring path = ups_file(), tmp = path + L".tmp";
-    const std::string text = write_ups(g_ups);
-    HANDLE h = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
-    DWORD put = 0;
-    const bool ok = h != INVALID_HANDLE_VALUE && WriteFile(h, text.data(), (DWORD)text.size(), &put, nullptr) && put == text.size() && FlushFileBuffers(h);
-    if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
-    return ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    if (!write_file(ups_file(), write_ups(g_ups))) return false;
+    if (g_paid_file && (DeleteFileW(paid_file().c_str()) || is_missing(paid_file()))) g_paid_file = false;
+    return true;
 }
 void load_ups() {
-    const std::wstring path = ups_file();
     std::string text;
-    if (!read_file(path, text)) {
-        if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return;       // there, but held by someone: again later
-        const DWORD e = GetLastError();
-        if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) return;
-    }
+    if (!read_file(ups_file(), text) && !is_missing(ups_file())) return;       // there, but held by someone: again later
+    std::string more;
+    if (!read_file(paid_file(), more) && !is_missing(paid_file())) return;
     g_ups_known = read_ups(text, g_ups);
+    if (UpRecord paid; g_ups_known && !more.empty() && read_ups(more, paid)) { g_paid_file = true; up_paid(g_ups, paid); g_ups_dirty = true; }
     static bool said;
     if (!g_ups_known && !said) { said = true; ml->Log(MOD, "upgrades: the record is not one of ours: left alone, nothing can be bought"); }
 }
-bool account_written(uint64_t& when) {                   // when the game last wrote the account down, 0 never. False: cannot say
-    when = 0;
-    if (!at<uint8_t>(in_game(kPlayerDirMade))) return false;
-    const std::string dir = str(in_game(kPlayerDir));
-    if (dir.empty()) return false;
-    std::wstring w(dir.size(), 0);
-    w.resize(MultiByteToWideChar(CP_UTF8, 0, dir.data(), (int)dir.size(), w.data(), (int)w.size()));
-    WIN32_FILE_ATTRIBUTE_DATA a;
-    if (!GetFileAttributesExW((w + L"/owned.toml").c_str(), GetFileExInfoStandard, &a)) return GetLastError() == ERROR_FILE_NOT_FOUND;
-    when = (uint64_t)a.ftLastWriteTime.dwHighDateTime << 32 | a.ftLastWriteTime.dwLowDateTime;
-    return true;
-}
-bool g_fresh = true;                                     // a game has begun: its account came out of the file
+bool g_fresh = true;                                     // a game has begun with the account as it was written last
 void keep_record() {
     if (g_me.empty() || GetTickCount64() < g_ups_at) return;
     g_ups_at = GetTickCount64() + 5000;
     if (!g_ups_known) load_ups();
     if (!g_ups_known) return;
-    if (!g_ups.unsaved.empty()) {
-        uint64_t when;
-        if (!account_written(when)) return;              // later: a fresh game's shop stays shut until then
-        if (up_confirm(g_ups, when)) g_ups_dirty = true;
-    }
     if (g_fresh)
         for (const UpUnsaved& u : up_drop_unsaved(g_ups)) {
             g_ups_dirty = true;
@@ -266,15 +242,14 @@ void buy(uintptr_t site) {
     if (const std::string no = why_not(site, k); !no.empty()) { ml->Toast((std::string(up_kind(k).name) + ": " + no).c_str()); return; }
     const int level = g_ups.level[(int)k] + 1;
     const double price = up_kind(k).price[level - 1];
-    uint64_t when;                                       // the file's own date, not the clock: a clock can be set back
-    if (!account_written(when)) { ml->Toast("Not bought: the game's account file cannot be read. You keep your money."); return; }
-    up_add(g_ups, k, price, when);
+    up_add(g_ups, k, price);
     if (!save_ups()) {                                   // first the record, then the money
         up_undo(g_ups, k);
         g_ups_dirty = true;
         ml->Toast("Not bought: the record cannot be written. You keep your money.");
         return;
     }
+    if (!account_watched() && up_confirm(g_ups)) g_ups_dirty = true;       // nobody will say when it is saved: it is yours at once
     double& account = at<double>(site, kAccount);        // as the shop, a delivery and a recovery do it: the game saves it from here
     account -= price;
     ml->Log(MOD, "upgrades: %s level %d bought for %.0f at tick %d, %.2f left", up_kind(k).id, level, price, at<int>(site, off::kTick), account);
@@ -361,7 +336,11 @@ static void fill_lines(std::vector<UpgradeLine>& v) {
 static void fill_safe(std::vector<UpgradeLine>& v) {
     __try { fill_lines(v); } __except (EXCEPTION_EXECUTE_HANDLER) { up_fault("the list", GetExceptionCode()); }
 }
-bool account_date(uint64_t& when) { return account_written(when); }
+void upgrades_saved() {
+    if (!up_confirm(g_ups) || !(g_ups_dirty = !save_ups())) return;
+    g_paid_file = write_file(paid_file(), write_ups(g_ups)) || g_paid_file;
+    ml->Log(MOD, "upgrades: the record is held by another program: trying again%s", g_paid_file ? ", and what is paid is noted beside it" : "");
+}
 std::vector<UpgradeLine> upgrades_list() {
     std::lock_guard<std::recursive_mutex> l(g_lock);
     std::vector<UpgradeLine> v;

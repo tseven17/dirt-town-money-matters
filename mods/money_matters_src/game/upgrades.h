@@ -6,7 +6,7 @@
 
 namespace mm {
 void upgrades_start();                                   // from start(), once
-bool account_date(uint64_t& when);                       // when the game last wrote this player's account down, 0 never. false: cannot say
+void upgrades_saved();                                   // the game has written the account: what was bought is paid for good
 void upgrades_tick(uintptr_t site, bool guest);          // every tick; site 0 on the menu
 void upgrades_stop();                                    // the mod stops: every machine gets its own numbers back
 void upgrades_set(int highest);                          // the host's choice, 0 off, else the highest level in use (1 to 10)
@@ -32,7 +32,6 @@ inline constexpr uint32_t kAccount = 0x114D0;            // on the site: double,
 inline constexpr uint32_t kAwaited = 0x15B10;            // float: a delivery's price that is still to be charged
 inline constexpr uint32_t kReal = 0x2BE0;                // byte: 1 in a game, 0 in the editor's test drive
 inline constexpr uint32_t kEditor = 0x10740;             // byte: 1 on the editor's own site
-inline constexpr uint32_t kPlayerDir = 0x20956C0, kPlayerDirMade = 0x20956A0;      // std::string "<profile>/player"; byte: it is there
 inline constexpr uint32_t kSpecSlot = 0x28;              // in a machine's vtable: Spec* (machine), what every drive reads each tick
 // in a Spec
 inline constexpr uint32_t kTorque = 0x60, kRimpull = 0x6C, kPower = 0x70, kTopSpeed = 0x74, kRise = 0x7C, kStroke = 0x84, kStart = 0xE4, kDiff = 0x150;
