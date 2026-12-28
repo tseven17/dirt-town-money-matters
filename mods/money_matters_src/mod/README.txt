@@ -1,4 +1,4 @@
-MONEY MATTERS 1.4
+MONEY MATTERS 1.4.1
 A scoreboard for Dirt Town: who made the most from delivering.
 
 INSTALL

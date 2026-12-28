@@ -6,8 +6,7 @@
 #include "machine_types.h"
 #include "types.h"
 #include "../core/lock_rules.h"
-#include <fstream>
-#include <sstream>
+#include "read_file.h"
 
 namespace mm {
 namespace {
@@ -21,14 +20,7 @@ std::wstring wide(const std::string& s) {
     w.resize(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), (int)w.size()));
     return w;
 }
-bool slurp(const std::wstring& path, std::string& out) {
-    std::ifstream f(path.c_str(), std::ios::binary);
-    if (!f) return false;
-    std::stringstream s;
-    s << f.rdbuf();
-    out = s.str();
-    return out.size() < 4 << 20;
-}
+bool slurp(const std::wstring& path, std::string& out) { return read_file(path, out) && out.size() < 4 << 20; }
 void learn() {
     using namespace lock_at;
     const uintptr_t base = (uintptr_t)ml->game;

@@ -3,6 +3,7 @@
 // sale there and every other game takes nothing. The host books the load-out's trucks and is the only one who knows who
 // filled them: it takes nothing there either, splits the money, and tells each guest their sum.
 #include "mm.h"
+#include "plain.h"
 #include "pay.h"
 #include "upgrades.h"
 #include <random>
@@ -73,7 +74,7 @@ void pay_new_game(const PayList& had) {
     if (!had.game.empty()) { g_list = had; g_list.joined.clear(); return; }
     std::random_device r;
     char t[24];
-    snprintf(t, sizeof t, "%08x%08x", r(), r());
+    print(t, sizeof t, "%08x%08x", r(), r());
     g_list = {t};
 }
 void pay_truck(const std::vector<Sale>& parts, const std::string& me) {

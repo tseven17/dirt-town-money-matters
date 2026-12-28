@@ -12,6 +12,8 @@
 #include "scores.h"
 #include "watch.h"
 #include "one_game.h"
+#include "plain.h"
+#include "read_file.h"
 using namespace mm;
 static int fails;
 #define CHECK(x) do { if (!(x)) { fails++; printf("FAIL %d: %s\n", __LINE__, #x); } } while (0)
@@ -313,9 +315,37 @@ static void one_game() {                                 // the scores file is o
     CloseHandle(b);
     CHECK(hold_alone(L"C:\\no such folder\\x.lock", a = nullptr) && !a);        // no folder: nobody else can have it
 }
-int main(int argc, char** argv) {
-    games(); trucks(); text(); replay(); ores(); after_review(); second_review(); lock_rules(); upgrade_rules(); respawn_rules(); pay_rules(); activity(); awards(); one_game();
+static void files() {                                    // read_file.h
+    const std::wstring p = (std::filesystem::temp_directory_path() / ("mm_test_" + std::to_string(GetCurrentProcessId()) + ".txt")).wstring();
+    std::string t = "old";
+    CHECK(!read_file(p, t) && GetLastError() == ERROR_FILE_NOT_FOUND && t.empty());
+    for (size_t n : {0, 5, 65536, 200001}) {
+        std::string s(n, 0);
+        for (size_t i = 0; i < n; i++) s[i] = (char)(i * 7);      // every byte, line ends and zeros too
+        { std::ofstream f(p.c_str(), std::ios::binary); f << s; }
+        CHECK(read_file(p, t) && t == s);
+    }
+    HANDLE h = CreateFileW(p.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(read_file(p, t) && t.size() == 200001);        // open in the game, which lets others read
+    CHECK(LockFile(h, 100000, 0, 10, 0) && !read_file(p, t) && GetLastError() == ERROR_LOCK_VIOLATION);       // half a file is no file
+    CloseHandle(h);
+    h = CreateFileW(p.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    CHECK(!read_file(p, t) && GetLastError() == ERROR_SHARING_VIOLATION);
+    CloseHandle(h);
+    DeleteFileW(p.c_str());
+}
+static void all() {
+    games(); trucks(); text(); replay(); ores(); after_review(); second_review(); lock_rules(); upgrade_rules(); respawn_rules(); pay_rules(); activity(); awards();
     { Store a, b; a.upgrades = 10; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.upgrades == 10); a.upgrades = 0; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.upgrades == 0); }
+}
+int main(int argc, char** argv) {
+    all(); one_game(); files();
+    // the game or another of its mods can set a language that writes 1,5: the files and messages stay the same (plain.h)
+    char t[16];
+    CHECK(setlocale(LC_ALL, "de-DE"));
+    snprintf(t, sizeof t, "%.1f", 1.5); CHECK(!strcmp(t, "1,5"));
+    all();
+    setlocale(LC_ALL, "C");
     if (argc > 1) exe(argv[1]);
     if (argc > 2) {
         std::ifstream f(argv[2], std::ios::binary); std::stringstream ss; ss << f.rdbuf();

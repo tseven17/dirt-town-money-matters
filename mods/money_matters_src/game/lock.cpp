@@ -7,9 +7,8 @@
 #include "respawn.h"
 #include "upgrades.h"
 #include "../core/lock_rules.h"
+#include "read_file.h"
 #include <cstring>
-#include <fstream>
-#include <sstream>
 
 namespace mm {
 namespace {
@@ -47,20 +46,12 @@ std::wstring record_file() {
     while (n && p[n - 1] != L'\\') n--;
     return std::wstring(p, n) + L"mod_configs\\money_matters_unlocks_" + std::to_wstring(strtoull(g_me.c_str(), nullptr, 10) & 0xFFFFFFFF) + L".txt";
 }
-bool read_all(const std::wstring& path, std::string& out) {
-    std::ifstream f(path.c_str(), std::ios::binary);
-    if (!f) return false;
-    std::stringstream s;
-    s << f.rdbuf();
-    out = s.str();
-    return !f.bad();
-}
 void record() {                                          // reads it once, writes what was bought since
     if (g_me.empty() || (g_known && g_unsaved.empty() && !g_waiting) || GetTickCount64() < g_file_at) return;
     g_file_at = GetTickCount64() + 5000;
     const std::wstring path = record_file(), tmp = path + L".tmp";
     std::string text;
-    if (!read_all(path, text)) {
+    if (!read_file(path, text)) {
         if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return;       // there, but held by someone: again later
         const DWORD e = GetLastError();
         if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) return;
@@ -138,10 +129,10 @@ void look_for_wares() {
 }
 void price(const Todo& t) {                              // no readable weight: it stays free
     std::string text;
-    if (g_folder != t.folder) { g_folder = t.folder; g_items.clear(); if (read_all(g_folder + L"\\mod.toml", text)) g_items = items_of(text); }
+    if (g_folder != t.folder) { g_folder = t.folder; g_items.clear(); if (read_file(g_folder + L"\\mod.toml", text)) g_items = items_of(text); }
     Stats s;
     for (auto& i : g_items)
-        if (i.id == t.id && read_all(g_folder + L"\\" + wide(i.file), text) && item_stats(text, s)) { g_wares[t.id] = {t.name, lock_tagline(s), lock_price(s)}; return; }
+        if (i.id == t.id && read_file(g_folder + L"\\" + wide(i.file), text) && item_stats(text, s)) { g_wares[t.id] = {t.name, lock_tagline(s), lock_price(s)}; return; }
 }
 void* game_new(size_t n) { return ((void* (*)(size_t))at_game(kNew))(n); }       // the game frees the list when it closes
 void put_text(uintptr_t to, const std::string& s) {      // a std::string as the game has them

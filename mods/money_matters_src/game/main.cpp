@@ -9,14 +9,14 @@
 #include "awards.h"
 #include "machine_types.h"
 #include "one_game.h"
+#include "plain.h"
+#include "read_file.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <ctime>
-#include <fstream>
 #include <random>
 #include <set>
-#include <sstream>
 
 namespace mm {
 const MLApi* ml;
@@ -173,7 +173,7 @@ ULONGLONG g_save_at, g_path_at, g_feed_at, g_spill_at, g_ids_at, g_profile_at;
 std::string new_uid() {
     std::random_device r;
     char t[24];
-    snprintf(t, sizeof t, "%08x%08x", r(), r());
+    print(t, sizeof t, "%08x%08x", r(), r());
     return t;
 }
 
@@ -182,14 +182,6 @@ std::wstring scores_file() {
     DWORD n = GetModuleFileNameW(nullptr, p, MAX_PATH);
     while (n && p[n - 1] != L'\\') n--;
     return std::wstring(p, n) + L"mod_configs\\money_matters_scores.txt";
-}
-bool read_file(const std::wstring& path, std::string& out) {
-    std::ifstream f(path.c_str(), std::ios::binary);
-    if (!f) return false;                                // GetLastError says why
-    std::stringstream ss;
-    ss << f.rdbuf();
-    out = ss.str();
-    return true;
 }
 void save_scores(bool all = false) {
     if (!g_read || !(g_dirty || (g_soft && (all || GetTickCount64() >= g_soft_at)))) return;
@@ -801,7 +793,7 @@ void got_host(Store& msg, uint64_t host, const std::string& host_name) {
             if (o.id == r.id && r.id != g_me && r.tips + r.dumps + r.ways > o.tips + o.dumps + o.ways && r.lost > o.lost) {
                 char t[128];
                 const double d = r.lost - o.lost;
-                snprintf(t, sizeof t, "%s %s %.*f t of ore%s", clip(r.name, 40).c_str(), r.tips > o.tips ? "tipped over and lost" : r.ways > o.ways ? "lost" : "dumped", d < 10, d, r.tips <= o.tips && r.ways > o.ways ? " on the way" : "");
+                print(t, sizeof t, "%s %s %.*f t of ore%s", clip(r.name, 40).c_str(), r.tips > o.tips ? "tipped over and lost" : r.ways > o.ways ? "lost" : "dumped", d < 10, d, r.tips <= o.tips && r.ways > o.ways ? " on the way" : "");
                 ml->Toast(t);
             }
     if (!take_host_board(g_store, msg.boards[0], host_name, std::to_string(host))) return;

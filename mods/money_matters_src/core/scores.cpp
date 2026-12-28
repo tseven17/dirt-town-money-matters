@@ -1,5 +1,5 @@
-#define _CRT_SECURE_NO_WARNINGS
 #include "scores.h"
+#include "plain.h"
 
 #include <algorithm>
 #include <cmath>
@@ -59,7 +59,7 @@ void best_first(std::vector<Row>& v) {
 std::string esc(const std::string& s) {
     std::string o;
     for (unsigned char c : s.substr(0, kPath)) {
-        if (c < 0x20 || c == '%' || c == 0x7f) { char t[4]; snprintf(t, sizeof t, "%%%02X", c); o += t; } else o += (char)c;
+        if (c < 0x20 || c == '%' || c == 0x7f) { char t[4]; print(t, sizeof t, "%%%02X", c); o += t; } else o += (char)c;
     }
     return o;
 }
@@ -74,8 +74,8 @@ std::string unesc(const std::string& s, size_t most) {
     }
     return o;
 }
-std::string num(double v) { char t[40]; snprintf(t, sizeof t, "%.4f", v); return t; }
-double real(const std::string& s) { double v = strtod(s.c_str(), nullptr); return sound(v) ? v : 0; }
+std::string num(double v) { char t[40]; print(t, sizeof t, "%.4f", v); return t; }
+double real(const std::string& s) { double v = to_double(s.c_str()); return sound(v) ? v : 0; }
 struct Line {
     std::string s;
     explicit Line(char c) : s(1, c) {}
@@ -725,7 +725,7 @@ std::string map_label(const std::string& title, const std::string& save) {
 
 long long log_time(const std::string& f) {
     tm d = {};
-    if (sscanf(f.c_str(), "run.%4d%2d%2d-%2d%2d%2d", &d.tm_year, &d.tm_mon, &d.tm_mday, &d.tm_hour, &d.tm_min, &d.tm_sec) != 6) return 0;
+    if (scan(f.c_str(), "run.%4d%2d%2d-%2d%2d%2d", &d.tm_year, &d.tm_mon, &d.tm_mday, &d.tm_hour, &d.tm_min, &d.tm_sec) != 6) return 0;
     d.tm_year -= 1900; d.tm_mon -= 1; d.tm_isdst = -1;
     return (long long)mktime(&d);
 }
@@ -742,7 +742,7 @@ Ores log_ores(const std::string& l, double money) {
     char name[64];
     double t = 0, sum = 0;
     int used = 0;
-    while (o.size() < kOres && sscanf(p, " %63s %lf t%n", name, &t, &used) == 2 && used) {
+    while (o.size() < kOres && scan(p, " %63s %lf t%n", name, &t, &used) == 2 && used) {
         p += used; used = 0;
         if (!sound(t)) continue;
         auto k = price.find(name);
@@ -763,7 +763,7 @@ int fill_ores(Store& s, const std::string& log) {
         const size_t name = l.find(" sold ");
         double tonnes = 0, money = 0;
         int tick = 0;
-        if (name == std::string::npos || sscanf(l.c_str() + name, " sold %lf t for %lf at tick %d", &tonnes, &money, &tick) != 3 || !sound(money)) continue;
+        if (name == std::string::npos || scan(l.c_str() + name, " sold %lf t for %lf at tick %d", &tonnes, &money, &tick) != 3 || !sound(money)) continue;
         const Ores ores = log_ores(l, money);
         auto weight = [](const Ores& o) { double t = 0; for (auto& [m, a] : o) t += a.tonnes; return t; };
         const double all = weight(ores);
@@ -842,7 +842,7 @@ int replay_log(Store& s, const std::string& log, const std::string& file, const 
             double tonnes = 0, money = 0;
             int tick = 0;
             const char* crew = strstr(l.c_str(), "paid each of a crew of ");
-            if (!crew || sscanf(l.c_str() + name, " sold %lf t for %lf at tick %d", &tonnes, &money, &tick) != 3) continue;
+            if (!crew || scan(l.c_str() + name, " sold %lf t for %lf at tick %d", &tonnes, &money, &tick) != 3) continue;
             const size_t player = l.find("player ");
             if (player == std::string::npos || player > name) { own.on = true; own.tonnes = tonnes; own.money = money; own.tick = tick; own.crew = atoi(crew + 23); own.ores = log_ores(l, money); continue; }
             Board* b = find_board(s, uid);               // another player's: the log has a number, not a name
@@ -871,7 +871,7 @@ std::string pretty(const std::string& id) {
 
 std::string money_text(double v) {
     char t[40];
-    snprintf(t, sizeof t, "%.0f", std::isfinite(v) ? std::max(0.0, v) : 0.0);
+    print(t, sizeof t, "%.0f", std::isfinite(v) ? std::max(0.0, v) : 0.0);
     std::string o = t;
     for (int i = (int)o.size() - 3; i > 0; i -= 3) o.insert(i, ",");
     return "$" + o;

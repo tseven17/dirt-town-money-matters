@@ -1,6 +1,7 @@
 // Money Matters: what players do to each other. Contests over a few minutes and set phrases to cheer with. The host's
 // game keeps the contest and passes everything on; a guest asks the host. Only fixed phrases, so nobody can write to a screen.
 #include "mm.h"
+#include "plain.h"
 #include <algorithm>
 #include <map>
 #include <random>
@@ -16,7 +17,7 @@ int g_from;                                              // the last sale before
 std::string score_text(const Contest& c, double v) {
     char t[32];
     if (c.goal == Goal::Money || c.goal == Goal::Load) return money_text(v);
-    snprintf(t, sizeof t, "%.1f t", v);
+    print(t, sizeof t, "%.1f t", v);
     return t;
 }
 void finish() {

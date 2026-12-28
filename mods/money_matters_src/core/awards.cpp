@@ -1,4 +1,5 @@
 #include "awards.h"
+#include "plain.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -111,7 +112,7 @@ double award_figure(const Profile& p, int kind) {
 static std::string number(char unit, double v, bool named) {
     if (unit == '$') return money_text(v);
     std::string s = unit == 'n' || v >= 100 || v == std::floor(v) ? money_text(std::floor(v + 1e-9)).substr(1) : "";
-    if (s.empty()) { char t[32]; snprintf(t, sizeof t, "%.1f", std::floor(v * 10 + 1e-9) / 10); s = t; }        // 9.97 is not 10 yet
+    if (s.empty()) { char t[32]; print(t, sizeof t, "%.1f", std::floor(v * 10 + 1e-9) / 10); s = t; }        // 9.97 is not 10 yet
     if (!named || unit == 'n') return s;
     return s + (unit == 't' ? " t" : unit == 'k' ? " km" : v == 1 ? " hour" : " hours");
 }

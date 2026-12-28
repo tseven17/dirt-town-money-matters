@@ -1,4 +1,5 @@
 #include "lock_rules.h"
+#include "plain.h"
 #include "scores.h"
 #include <algorithm>
 #include <cmath>
@@ -63,7 +64,7 @@ double number(const std::string& raw) {                  // 0 for anything else
     std::string s = raw;
     std::erase(s, '_');
     char* end = nullptr;
-    const double v = strtod(s.c_str(), &end);
+    const double v = to_double(s.c_str(), &end);
     return !s.empty() && !*end && std::isfinite(v) ? v : 0;
 }
 std::string text(const std::string& raw) {               // a one-line string without escapes, else ""
@@ -128,9 +129,9 @@ double lock_price(const Stats& s) {
 
 std::string lock_tagline(const Stats& s) {
     char t[64];
-    snprintf(t, sizeof t, s.tonnes < 10 && s.tonnes != std::floor(s.tonnes) ? "%.1f t" : "%.0f t", s.tonnes);
+    print(t, sizeof t, s.tonnes < 10 && s.tonnes != std::floor(s.tonnes) ? "%.1f t" : "%.0f t", s.tonnes);
     std::string o = t;
-    snprintf(t, sizeof t, ", %.0f kW", s.kw);
+    print(t, sizeof t, ", %.0f kW", s.kw);
     o += s.engine && s.kw > 0 ? t : ", no engine";
     if (s.tracked) o += ", tracked";
     if (s.cut) o += ", digs";

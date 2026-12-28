@@ -6,11 +6,11 @@
 #include "mm.h"
 #include "upgrades.h"
 #include "../core/upgrade_rules.h"
+#include "plain.h"
+#include "read_file.h"
 #include <intrin.h>
 #include <algorithm>
 #include <cmath>
-#include <fstream>
-#include <sstream>
 #include <utility>
 
 namespace mm {
@@ -51,16 +51,13 @@ bool save_ups() {
 }
 void load_ups() {
     const std::wstring path = ups_file();
-    std::ifstream f(path.c_str(), std::ios::binary);
-    std::stringstream s;
-    if (f) s << f.rdbuf();
-    else {
+    std::string text;
+    if (!read_file(path, text)) {
         if (GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES) return;       // there, but held by someone: again later
         const DWORD e = GetLastError();
         if (e != ERROR_FILE_NOT_FOUND && e != ERROR_PATH_NOT_FOUND) return;
     }
-    if (f.bad()) return;
-    g_ups_known = read_ups(s.str(), g_ups);
+    g_ups_known = read_ups(text, g_ups);
     static bool said;
     if (!g_ups_known && !said) { said = true; ml->Log(MOD, "upgrades: the record is not one of ours: left alone, nothing can be bought"); }
 }
@@ -154,7 +151,7 @@ std::string figures(int k) {
     const bool torque = k == (int)Up::Engine && g_in.road;
     const float by = torque ? 1 : as[k].by;
     char t[64];
-    snprintf(t, sizeof t, "%.*f to %.*f %s", as[k].digits, s.was * by, as[k].digits, s.now * by, torque ? "N m" : as[k].unit);
+    print(t, sizeof t, "%.*f to %.*f %s", as[k].digits, s.was * by, as[k].digits, s.now * by, torque ? "N m" : as[k].unit);
     return t;
 }
 // before a step: what this player drives now, with what was bought for it

@@ -5,6 +5,7 @@
 // The hooks only look. A game moves only its own player's loads: a guest's mod tells the host; a guest without it is judged
 // from what can be seen of a machine lying on its side, and only that.
 #include "mm.h"
+#include "plain.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -271,8 +272,8 @@ const char* called(char what) { return what == 't' ? "tipped over" : what == 'w'
 void say(const std::string& name, char what, double tonnes, const std::string& ore) {
     char t[160];
     const std::string of = ore.empty() ? "ore" : ore_name(ore);
-    if (what == 'w') snprintf(t, sizeof t, "%s lost %.*f t of %s on the way", clip(name, 40).c_str(), tonnes < 10, tonnes, of.c_str());
-    else snprintf(t, sizeof t, "%s %s %.*f t of %s", clip(name, 40).c_str(), what == 't' ? "tipped over and lost" : "dumped", tonnes < 10, tonnes, of.c_str());
+    if (what == 'w') print(t, sizeof t, "%s lost %.*f t of %s on the way", clip(name, 40).c_str(), tonnes < 10, tonnes, of.c_str());
+    else print(t, sizeof t, "%s %s %.*f t of %s", clip(name, 40).c_str(), what == 't' ? "tipped over and lost" : "dumped", tonnes < 10, tonnes, of.c_str());
     if (yes("spill messages")) ml->Toast(t);
 }
 // 'p' a spill, 'q' taken back. minutes 1: tipped over. A host before 1.4 takes ore lost on the way for a dump
@@ -507,7 +508,7 @@ static void spill_look(uintptr_t site, Board& b, ULONGLONG ms, int me, bool onli
         char t[24] = "", *end;
         ml->Setting(MOD, "loading area", t, sizeof t);
         for (char& c : t) if (c == ',') c = '.';
-        const double v = strtod(t, &end);
+        const double v = to_double(t, &end);
         g_grace = end == t || !std::isfinite(v) ? 12 : std::clamp(v, 0.0, 200.0);
     }
     if (!loads.p || loads.n > 4096 || machines.n > 4096 || mats.n > 64) { spill_drop(); return; }

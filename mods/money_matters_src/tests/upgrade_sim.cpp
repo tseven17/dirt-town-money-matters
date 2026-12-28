@@ -1,6 +1,7 @@
 // upgrades.cpp against a made-up game image
 #include "mm.h"
 #include "upgrades.h"
+#include <locale.h>
 #include <cstdarg>
 #include <functional>
 #include <filesystem>
@@ -39,6 +40,7 @@ static std::string slurp(const fs::path& p) { std::ifstream f(p, std::ios::binar
 namespace mm { uintptr_t seat_for_test(uintptr_t real, const float* usual); }
 static bool is(float a, double b) { return a > b * 0.9999 && a < b * 1.0001; }
 int main(int, char** argv) {
+    setlocale(LC_ALL, "de-DE");                          // writes 1,5: the record must not
     static MLApi api = {}; api.version = 5; api.Log = lg; api.Toast = tst; api.Controlled = ctl; api.Simulator = sim; api.Session = ses; api.HookCall = hook; api.MachineName = [](uintptr_t, char* o, int n) { return snprintf(o, n, "a machine"); }; ml = &api;
     img = (uint8_t*)VirtualAlloc(nullptr, 0x2100000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); api.game = img;
     site = mem(0x30000);

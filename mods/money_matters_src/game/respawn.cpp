@@ -3,6 +3,7 @@
 // price is the game's own recovery fee, set to ours: its windows show it and its own code takes it. Sending a machine back
 // and ordering it again would go around all this, so the second of a kind costs the same. Each game holds its own player to it.
 #include "mm.h"
+#include "plain.h"
 #include "respawn.h"
 #include "lock.h"
 #include <map>
@@ -102,8 +103,8 @@ bool refuses(uintptr_t site, uintptr_t request) {
     v.task = fn<bool (*)(uintptr_t, uint64_t)>(kTaskHolds)(site, m);
     if (!move_refused(g_rule.mode, v)) return false;
     char t[160];
-    if (v.station) snprintf(t, sizeof t, "Teleporting is off in this game: the forward station has to be moved by road");
-    else snprintf(t, sizeof t, "Teleporting is off in this game: first bring it within %.0f m of the forward station", near_by);
+    if (v.station) print(t, sizeof t, "Teleporting is off in this game: the forward station has to be moved by road");
+    else print(t, sizeof t, "Teleporting is off in this game: first bring it within %.0f m of the forward station", near_by);
     ml->Toast(t);
     ml->Log(MOD, "respawn: %s of machine %d refused, %.0f m away", bring ? "bringing" : "sending back", m, away);
     return true;

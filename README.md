@@ -1,4 +1,4 @@
-# Money Matters 1.4
+# Money Matters 1.4.1
 
 A mod for the game Dirt Town, by T7. A scoreboard for you and your friends: who made the most from delivering, per save and overall, with player cards, badges to earn and what your hours went into.
 
@@ -16,9 +16,9 @@ Nothing is downloaded during the build. All code it needs is in this repository.
 
 ## Check that the released file is this source
 
-The same source and the same compiler give the same file, byte for byte. `build.bat` prints the SHA-256 of the DLL it made. For the released version 1.4, built with the MSVC 14.52.37025 tools, `money_matters.dll` is:
+The same source and the same compiler give the same file, byte for byte. `build.bat` prints the SHA-256 of the DLL it made. For version 1.4.1, built with the MSVC 14.52.37025 tools, `money_matters.dll` is:
 
-`2417f8b842ede91772a0de20c1b2e3647b26cc2a9563660bc94c8f16e4fd9c6e`
+`f18d6d254d9f9df31e3ff1e9ba1ea091c4f5ab9d13c6211cb2ffa96df4fb2c08`
 
 Another version of the compiler gives another file. `certutil -hashfile money_matters.dll SHA256` shows the number of the DLL you downloaded.
 
@@ -28,7 +28,7 @@ The DLL changes how a running game works, is new and has no paid signature. Some
 
 ## Build it with the tests
 
-`python -I mods\money_matters_src\build.py` runs the tests first and then makes the release zip in `mods`. It needs Python 3.11 or newer and an installed copy of the game, which the tests only read. The paths to Visual Studio and the game are at the top of that file; change them if yours are elsewhere.
+`python -I mods\money_matters_src\build.py` runs the tests first, builds the same DLL as `build.bat`, checks that it loads, and makes the release zip in `mods`. It needs Python 3.11 or newer and an installed copy of the game, which the tests only read. The paths to Visual Studio and the game are at the top of that file; change them if yours are elsewhere.
 
 ## Install it
 
@@ -38,7 +38,9 @@ Copy the folder `money_matters` into the `mods` folder of the game. It needs the
 
 - It runs inside the game and is loaded by the mod loader. It is made for game build 8bc760ee0dcf and stays off on any other build.
 - It changes the running game in memory only. The game's own files are not changed.
-- Its settings and data are in the game's folder `mod_configs`.
+- Its settings and data are in the game's folder `mod_configs`. It writes nowhere else.
+- It reads the game's own logs (`run.*.log`), logbook and account file in `%APPDATA%\Dirt Town\<your account>`, and the description files of installed vehicle mods.
+- It asks the Steam client the game already runs with for player names, levels and small pictures.
 - Sends scores and player cards only to the players in the same session, through Steam. No server, no download, no update check.
 
 ## What is where

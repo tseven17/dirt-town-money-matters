@@ -1,4 +1,5 @@
 #include "upgrade_rules.h"
+#include "plain.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -30,7 +31,7 @@ int from_first(int kind, int level) {
 }
 std::string dollars(double v) {
     char t[32];
-    snprintf(t, sizeof t, "%.0f", v);
+    print(t, sizeof t, "%.0f", v);
     std::string s = t;
     for (int i = (int)s.size() - 3; i > 0; i -= 3) s.insert((size_t)i, ",");
     return "$" + s;
@@ -74,7 +75,7 @@ bool read_ups(const std::string& text, UpRecord& out) {
             if (const int k = find(f[1]); k >= 0) out.level[k] = old ? from_first(k, atoi(f[2].c_str())) : std::clamp(atoi(f[2].c_str()), 0, kUpLevels);
         } else if (f[0] == "unsaved" && f.size() >= 5) {
             const int k = find(f[1]), was = atoi(f[2].c_str()), l = old && k >= 0 ? from_first(k, was - 1) + 1 : was;     // unpaid, it falls back to the one before
-            const double p = strtod(f[3].c_str(), nullptr);
+            const double p = to_double(f[3].c_str());
             if (k >= 0 && l >= 1 && l <= kUpLevels && std::isfinite(p) && out.unsaved.size() < kUps * kUpLevels)
                 out.unsaved.push_back({(Up)k, l, p, strtoull(f[4].c_str(), nullptr, 10)});
         }
@@ -86,7 +87,7 @@ std::string write_ups(const UpRecord& r) {
     for (int i = 0; i < kUps; i++) if (r.level[i]) o += std::string("level\t") + kUpKinds[i].id + "\t" + std::to_string(r.level[i]) + "\n";
     for (auto& u : r.unsaved) {
         char p[40];
-        snprintf(p, sizeof p, "%.2f", u.price);
+        print(p, sizeof p, "%.2f", u.price);
         o += std::string("unsaved\t") + up_kind(u.kind).id + "\t" + std::to_string(u.level) + "\t" + p + "\t" + std::to_string(u.at) + "\n";
     }
     return o;

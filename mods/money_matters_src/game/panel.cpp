@@ -9,6 +9,7 @@
 #include "upgrade_rules.h"
 #include "awards.h"
 #include "machine_types.h"
+#include "plain.h"
 #include <algorithm>
 #include <cmath>
 #include <ctime>
@@ -51,7 +52,7 @@ std::string day(long long t) {
     tm d = {};
     time_t v = (time_t)t;
     char s[24] = "";
-    if (t > 0 && !localtime_s(&d, &v)) strftime(s, sizeof s, "%d %b %Y", &d);
+    if (t > 0 && !localtime_s(&d, &v)) print_date(s, sizeof s, "%d %b %Y", d);
     return s;
 }
 std::string cut(const std::string& s, float width) {     // to a width, with dots, never inside a UTF-8 letter
@@ -97,7 +98,7 @@ bool line(int id, const std::string& left, const std::string& right, bool strong
     paper::Leader(dl, p.x + t.x + 12 * k, p.x + full - rw - 12 * k, p.y + h * 0.66f, 0.35f);
     return hit;
 }
-std::string fmt(const char* f, double v) { char t[160]; snprintf(t, sizeof t, f, v); return t; }
+std::string fmt(const char* f, double v) { char t[160]; print(t, sizeof t, f, v); return t; }
 
 constexpr ImU32 kGold = IM_COL32(201, 146, 32, 255), kSilver = IM_COL32(140, 140, 136, 255), kBronze = IM_COL32(160, 98, 50, 255);
 
@@ -105,7 +106,7 @@ constexpr ImU32 kGold = IM_COL32(201, 146, 32, 255), kSilver = IM_COL32(140, 140
 void medal(ImDrawList* dl, ImVec2 c, float r, int rank) {
     const float k = paper::S();
     char t[8];
-    snprintf(t, sizeof t, rank > 0 ? "%d" : "-", rank);  // no place before the first sale
+    print(t, sizeof t, rank > 0 ? "%d" : "-", rank);  // no place before the first sale
     if (rank > 0 && rank <= 3) {
         const ImU32 m = rank == 1 ? kGold : rank == 2 ? kSilver : kBronze;
         dl->AddCircleFilled(ImVec2(c.x + 1 * k, c.y + 1.5f * k), r, IM_COL32(0, 0, 0, 45), 32);
@@ -497,7 +498,7 @@ std::string goal_name(const Contest& c) {
     return c.goal == Goal::Money ? "Most money" : c.goal == Goal::Tonnes ? "Most tonnes" : c.goal == Goal::Load ? "Biggest load" : "Most " + c.ore;
 }
 std::string goal_figure(const Contest& c, double v) { return c.goal == Goal::Money || c.goal == Goal::Load ? money_text(v) : fmt("%.1f t", v); }
-std::string clock_text(double s) { char t[16]; const int v = (int)std::ceil(s); snprintf(t, sizeof t, "%d:%02d", v / 60, v % 60); return t; }
+std::string clock_text(double s) { char t[16]; const int v = (int)std::ceil(s); print(t, sizeof t, "%d:%02d", v / 60, v % 60); return t; }
 // a race over a few minutes
 void contest_page() {
     static int goal = 0, minutes = 1;
@@ -778,7 +779,7 @@ void draw() {
     ml->Setting(MOD, "panel height", t, sizeof t);
     for (char& c : t) if (c == ',') c = '.';
     char* end;
-    const float said = strtof(t, &end), pct = end == t || !std::isfinite(said) ? 40.0f : std::min(90.0f, std::max(5.0f, said));
+    const float said = (float)to_double(t, &end), pct = end == t || !std::isfinite(said) ? 40.0f : std::min(90.0f, std::max(5.0f, said));
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     static float last_h;
     float y = screen.y * pct / 100;
