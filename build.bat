@@ -1,0 +1,23 @@
+@echo off
+rem Builds money_matters.dll and puts the finished mod in build\money_matters. Needs Visual Studio 2022 or newer with "Desktop development with C++".
+setlocal
+set "ROOT=%~dp0"
+set "SRC=%ROOT%mods\money_matters_src"
+set "TYPES=%ROOT%mods\vehicle_search_src\core"
+set "LOADER=%ROOT%vendor\DirtTownModLoader"
+set "IM=%LOADER%\third_party\imgui-1.92.9-docking"
+set "OUT=%ROOT%build\money_matters"
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+if not defined VS echo Visual Studio with the C++ tools was not found.& exit /b 1
+call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+if not exist "%ROOT%build\obj" mkdir "%ROOT%build\obj"
+if not exist "%OUT%" mkdir "%OUT%"
+cd /d "%ROOT%build\obj"
+cl /nologo /O2 /MT /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /W3 /DNDEBUG /I "%SRC%\core" /I "%SRC%\game" /I "%TYPES%" /I "%LOADER%\sdk" /I "%IM%" /DIMGUI_USER_CONFIG="\"../../sdk/imconfig_game.h\"" "%SRC%\game\*.cpp" "%SRC%\core\*.cpp" "%TYPES%\types.cpp" "%IM%\imgui.cpp" "%IM%\imgui_draw.cpp" "%IM%\imgui_tables.cpp" "%IM%\imgui_widgets.cpp" /LD /Fe:"%OUT%\money_matters.dll" /link user32.lib || exit /b 1
+del /q "%OUT%\*.lib" "%OUT%\*.exp" 2>nul
+copy /y "%SRC%\mod\mod.toml" "%OUT%" >nul
+copy /y "%SRC%\mod\README.txt" "%OUT%" >nul
+if not exist "%OUT%\docs" mkdir "%OUT%\docs"
+copy /y "%SRC%\mod\THIRD_PARTY.txt" "%OUT%\docs" >nul
+echo Built "%OUT%"

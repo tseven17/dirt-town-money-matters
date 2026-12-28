@@ -1,0 +1,89 @@
+# Money Matters: a scoreboard of who made how much from delivering. Goes to <game>\mods\money_matters\.
+name = "Money Matters"
+version = "1.3"
+description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with player cards, badges to earn and what your hours went into."
+loader = "4.0"
+game = ["8bc760ee0dcf"]
+enabled = true
+needs = ["money_matters.dll"]
+events = ["tick", "frame"]
+
+[[setting]]
+name = "open key"
+default = "Ctrl+F11"
+help = "Opens and closes the big scoreboard."
+
+[[setting]]
+name = "panel"
+default = "true"
+help = "Shows the small scoreboard at the left of the screen. false hides it; the key still opens the big one."
+
+[[setting]]
+name = "panel height"
+default = "40"
+help = "Where the scoreboard starts, in percent of the screen from the top (5 to 90)."
+
+[[setting]]
+name = "animations"
+default = "true"
+help = "The scoreboard slides, counts up and stamps. false keeps it still."
+
+[[setting]]
+name = "achievement messages"
+default = "true"
+help = "A slip on the screen when you earn a badge, one line to the others in your session, and theirs to you. false: badges still count and show on the cards."
+
+[[setting]]
+name = "spill messages"
+default = "true"
+help = "A note when someone tips a truck over or dumps ore on the way. false only counts it."
+
+[[setting]]
+name = "loading area"
+default = "12"
+help = "For the host: ore lost within this many metres of where the truck was loaded does not count (0 to 200). 12 is about a truck's length."
+
+[[setting]]
+name = "buy modded vehicles"
+default = "false"
+help = "When you host: true means modded vehicles have to be bought in the shop before the station brings them. false: they are free. The big scoreboard has a button for it."
+
+[[setting]]
+name = "share profile"
+default = "true"
+help = "Lets friends in your session see your card: hours per machine, bank, personal bests, ores, badges, upgrade levels, what your hours went into and the machine you are in. false sends only your name, score, all-games total, deliveries, contests won and cheers."
+
+[[setting]]
+name = "upgrades"
+default = "false"
+help = "When you host: true lets everyone buy upgrades for the machines they drive, from their own money. The big scoreboard has a page for it."
+
+[[setting]]
+name = "highest upgrade level"
+default = "10"
+help = "When you host: the highest upgrade level that works in your game, for everyone (1 to 10; 0 is none). A level is about 5 percent more power, force and speed, so 10 is half as much again."
+
+[[setting]]
+name = "only who delivers is paid"
+default = "true"
+help = "When you host: true = the player who sells a load gets all of its money, and a load-out truck pays the players who filled it, by what each put in. false = everyone gets a share of every delivery, as the game has it. Everyone needs Money Matters 1.2 or newer: without it a player's own game still pays them a share."
+
+[[setting]]
+name = "teleporting"
+default = "allowed"
+help = "When you host, for everyone: allowed = respawning as the game has it. paid = it works, but costs more each time. no vehicles = no respawning in a vehicle, and the station does not fetch or send back what stands away from it. off = the same, and no Backspace on foot either. Falling off the map always brings you back. The big scoreboard has a button for it."
+
+[[setting]]
+name = "respawn cost"
+default = "500"
+help = "When you host and teleporting is not allowed: what a player pays for the first respawn from away, and for ordering a second vehicle of a kind (0 to 1000000; 0 is free). The first of each kind is free."
+
+[[setting]]
+name = "respawn cost climb"
+default = "50"
+help = "When you host: how much more each next one costs, in percent (0 to 300). 50 makes 500, 750, 1130, 1690."
+
+[[setting]]
+name = "respawn cost cools"
+default = "20"
+help = "When you host: minutes of play without a respawn that take the price one step down again (0 to 600; 0 is never)."
