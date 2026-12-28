@@ -1,8 +1,9 @@
-// Money Matters: loads that never arrive. The game itself lays every loose grain that comes to rest outside a load onto the
-// ground, one call each. The grains are followed from the load they lay in to that call, so what is counted is ore on the
-// ground and whose bed it came out of. What ends in a hopper, another bed, a plant or a sale never gets there. The hooks
-// only look. A game moves only its own player's loads: a guest's mod tells the host; a guest without it is judged from what
-// can be seen of a machine lying on its side, and only that.
+// Money Matters: loads that never arrive. Two measures. (1) The game itself lays every loose grain that comes to rest
+// outside a load onto the ground, one call each; the grains are followed from the load they lay in to that call. What ends
+// in a hopper, another bed, a plant or a sale never gets there. (2) For a machine on its side: what the bed held before,
+// less what it holds now and what went into other loads. That also sees ore no grain was followed for, and ore off the map.
+// The hooks only look. A game moves only its own player's loads: a guest's mod tells the host; a guest without it is judged
+// from what can be seen of a machine lying on its side, and only that.
 #include "mm.h"
 #include <algorithm>
 #include <cmath>
@@ -13,8 +14,11 @@ namespace mm {
 namespace {
 constexpr double kGrain = 0.00125;                       // m3, every grain
 constexpr double kLoaded = 0.2, kLeast = 2, kPart = 0.2, kMuch = 5, kBack = 0.7;       // tonnes; parts of the load and of the heap
+constexpr double kTip = 0.5, kFar = 2;                   // tonnes a tip-over counts from; the same seen in another player's game
+constexpr double kWayLeast = 1, kWayPart = 0.1, kWayMuch = 3;                          // ore over the edge, added up over the trip
 constexpr double kPlant = 30, kReach = 15, kJump = 15;   // metres
 constexpr ULONGLONG kQuiet = 4000, kPortions = 15000, kLongest = 180000, kHeapLife = 1200000;
+constexpr ULONGLONG kTipQuiet = 2500, kTipLongest = 8000, kFilling = 20000, kLeft = 60000, kParked = 600000, kHanded = 180000;
 constexpr int kGrains = 65536, kDirect = 127;            // the game keeps a grain's load in a signed byte
 struct Grain { float p[3]; uint32_t material; float v[3]; uint32_t alive; uint32_t rest[4]; };
 static_assert(sizeof(Grain) == 48);
@@ -25,21 +29,33 @@ struct Pour {
     double x = 0, z = 0, far2 = 0, full = 0;             // sums; the load before
     std::vector<Spot> picked;
 };
+struct Seen { double y = 0, tonnes = 0; double held[64] = {}; };
+struct Beside { uintptr_t machine; int sim; double held; };
 struct Haul {
     uintptr_t machine = 0;
     int index = -1, sim = -1, driver = -1;
-    ULONGLONG driver_at = 0, tipped_at = 0, given_at = 0, loaded_at = 0, jumped_at = 0;
-    bool station = false, hauler = false, sold = false, down = false;
-    double fell = 0, fell_worth = 0;                     // what its last fall lost, until it is loaded again
+    ULONGLONG driver_at = 0, given_at = 0, loaded_at = 0, jumped_at = 0, raised_at = 0, handed_at = 0;
+    ULONGLONG filled_at = 0;                             // seen being loaded, not merely found loaded
+    bool station = false, hauler = false, tool = false, sold = false, down = false, met = false, named = false;     // tool: a bucket or blade, only its tip-overs are asked for
+    double fell = 0, fell_worth = 0, said = 0;           // what its last fall lost, until it is loaded again
     double at[3] = {}, tonnes = 0, mark = 0;             // mark: what it held when it was last seen being loaded
-    uint32_t given = 0;                                  // grains that went from it into another load
-    std::deque<double> past;                             // the last 4 s
+    uint32_t given = 0;                                  // grains that went from it into another load, lately
+    int64_t net[64] = {};                                // the same less what came from other loads, by material, ever
+    double held[64] = {};                                // what it holds plus net: only digging adds to it, only a loss takes from it
+    std::deque<Seen> past;                               // the last 4 s
     std::vector<Spot> picked;                            // where it was loaded
     Pour pour;
-    ULONGLONG gone_at = 0; double before = 0; Ores ores; // another player's, on its side
+    ULONGLONG over = 0, moved_at = 0, upright_at = 0;    // on its side since, ore last left it
+    double before[64] = {}, gone = 0, over_at[3] = {}, over_t = 0;
+    std::vector<Beside> beside;                          // the other loads as they were then
+    double booked[64] = {};                              // of this fall, judged already
+    bool level = false;                                  // its bed was seen level: its axes can be trusted
+    bool known = false, filling = false;                 // whose fall it was; it was being loaded
+    double way[64] = {};                                 // over the edge on this trip, too little to count so far
+    ULONGLONG gone_at = 0;                               // another player's, on its side
 };
 struct Lip { float lo[3], hi[3]; int left = 0; };        // where a bed is pouring over its edge right now
-struct Heap { double x, z, r; uint32_t n[64], all, back; int tick; double tonnes; std::string id, ore; bool tipped, told; ULONGLONG until; bool pile = false, fresh = false; };      // pile: a second load came to it, so nobody lost it
+struct Heap { double x, z, r; uint32_t n[64], all, back; int tick; double tonnes; std::string id, ore; char what; bool told; ULONGLONG until; bool pile = false, fresh = false; };      // pile: a second load came to it, so nobody lost it
 
 double g_grace = 12;                                     // metres around where it was loaded: a truck's length, so a dump right after leaving counts
 bool g_in, g_broken;
@@ -55,6 +71,7 @@ bool g_ore[64];
 ULONGLONG g_busy;                                        // something was pouring
 unsigned g_step;
 bool g_watching;
+int g_mine;                                              // this player's number
 
 uintptr_t base() { return (uintptr_t)ml->game; }
 double counts_from(double full) { return std::max(kLeast, std::min(full * kPart, kMuch)); }       // a fifth of the load, but 5 t is a spill out of any truck
@@ -96,16 +113,16 @@ void poured(uintptr_t site, const float* p) {
     if (!watching(site)) return;
     g_busy = GetTickCount64();
     const List loads = at<List>(site, off::kLoads);
-    int best = -1;
+    int best = -1, next = -1;
     double d1 = 15, d2 = 1e9;
     for (int k = 0; k < (int)g_hauls.size() && k < (int)loads.n && k <= kDirect; k++) {
         const uintptr_t l = load_at(loads, k);
         if (!at<uint8_t>(l, off::kLoadAwake)) continue;
         const double* c = &at<double>(l, off::kLoadPos);
         const double d = std::sqrt((c[0] - p[0]) * (c[0] - p[0]) + (c[1] - p[1]) * (c[1] - p[1]) + (c[2] - p[2]) * (c[2] - p[2]));
-        if (d < d1) { d2 = best < 0 ? 1e9 : d1; d1 = d; best = k; } else d2 = std::min(d2, d);
+        if (d < d1) { d2 = best < 0 ? 1e9 : d1; next = best; d1 = d; best = k; } else if (d < d2) { d2 = d; next = k; }
     }
-    if (best < 0 || d2 < d1 + 2) return;
+    if (best < 0 || (d2 < d1 + 2 && !(g_hauls[best].hauler && next >= 0 && g_hauls[next].hauler))) return;      // truck and trailer: the nearer one
     Lip& l = g_lip[best];
     for (int a = 0; a < 3; a++) {
         l.lo[a] = l.left ? std::min(l.lo[a], p[a]) : p[a];
@@ -151,6 +168,8 @@ void follow(uintptr_t site) {
             Haul& a = g_hauls[from];
             if (ms - a.given_at > 10000) a.given = 0;
             a.given++; a.given_at = ms;
+            a.net[m]++;
+            if (h < (int)g_hauls.size()) g_hauls[h].net[m]--;
         }
         g_origin[i] = (int16_t)h;
     }
@@ -185,33 +204,40 @@ bool on_pour(uintptr_t grains, const float* p, const float* v, uint32_t material
 }
 
 // ---- the tick, four times a second
-Ores ore_in(uintptr_t site, int k, bool own, double* tonnes) {
+double ore_in(uintptr_t site, int k, bool own, double* by) {
     struct { double* m3; uint64_t n, cap; } v = {};
     const List mats = at<List>(site, off::kMaterials);
     const uintptr_t load = load_at(at<List>(site, off::kLoads), k);
     if (own) ((void* (*)(void*, uintptr_t, int))(base() + rva::kLoadVolumes))(&v, site, k);
-    Ores o;
-    *tonnes = 0;
+    double tonnes = 0;
+    memset(by, 0, 64 * sizeof(double));
     for (uint64_t m = 0; m < mats.n && m < 64; m++) {
         if (!g_ore[m]) continue;
         const double m3 = own ? (m < v.n ? v.m3[m] : 0) : ((double (*)(uintptr_t, int))(base() + rva::kColumnVolume))(load + off::kLoadBed, (int)m);
         if (!(m3 > 0.001) || m3 > 1e5) continue;
-        const double t = m3 * at<float>(mats.p + m * off::kMaterialSize, off::kDensity) / 1000;
-        *tonnes += t;
-        if (own) continue;                               // its ores are counted grain by grain
-        if (const std::string n = material_name(site, m); !n.empty()) o[n] = worth(site, m, t);
+        tonnes += by[m] = m3 * at<float>(mats.p + m * off::kMaterialSize, off::kDensity) / 1000;
     }
     if (v.m3) ((void (*)(void*))(base() + rva::kFree))(v.m3);
-    return o;
+    return tonnes;
 }
-// the game's own word first (it lists what has fallen over, for "back on its wheels"), else how the machine stands.
-// The bed is never asked: a raised one leans too
-bool on_side(uintptr_t site, uintptr_t machine, int index) {
+struct Stand { bool side = false, raised = false; };
+// the game's own word first (it lists what has fallen over, for "back on its wheels"), then how the machine stands: over 45
+// degrees sideways or 60 any way. The bed alone only when it is all but upright on edge: the rear of an articulated truck
+// can lie down while its cab stands, but a side dumper leans its bed 60 degrees on purpose
+Stand stand(uintptr_t site, uintptr_t machine, int index, uintptr_t load, bool bed, bool was, bool& level) {
+    Stand r;
     const List fallen = at<List>(site, off::kFallen);
-    if (fallen.p && index >= 0 && (uint64_t)index < fallen.n && at<uint8_t>(fallen.p + index)) return true;
+    r.side = fallen.p && index >= 0 && (uint64_t)index < fallen.n && at<uint8_t>(fallen.p + index);
     alignas(32) float o[24] = {};
     (*(void* (***)(void*, uintptr_t))machine)[off::kPoseSlot / 8](o, machine);
-    return o[5] < 0.5f;                                  // one that never tells says 1: upright
+    r.side |= o[5] < 0.5f || std::abs(o[1]) > (was ? 0.6f : 0.707f);        // one that never tells says upright
+    const float* u = &at<float>(load, off::kLoadUp);
+    const float a = std::hypot(u[0], u[1], u[2]), c = std::hypot(o[4], o[5], o[6]);
+    if (!bed || !(a > 0.9f && a < 1.1f)) return r;
+    level |= u[1] > 0.7f;
+    r.side |= level && u[1] < 0.15f;
+    r.raised = !r.side && c > 0.9f && (u[0] * o[4] + u[1] * o[5] + u[2] * o[6]) / (a * c) < 0.94f;      // 20 degrees
+    return r;
 }
 // the bed the game sells from, not a bucket: asked as the game's own sale does
 bool sells(uintptr_t m, int k) {
@@ -241,90 +267,156 @@ bool at_plant(uintptr_t site, uintptr_t self, const double* c) {
     }
     return false;
 }
-void say(const std::string& name, bool tipped, double tonnes, const std::string& ore) {
+const char* called(char what) { return what == 't' ? "tipped over" : what == 'w' ? "lost on the way" : "dumped"; }
+void say(const std::string& name, char what, double tonnes, const std::string& ore) {
     char t[160];
-    snprintf(t, sizeof t, "%s %s %.0f t of %s", clip(name, 40).c_str(), tipped ? "tipped over and lost" : "dumped", tonnes, ore.empty() ? "ore" : ore_name(ore).c_str());
+    const std::string of = ore.empty() ? "ore" : ore_name(ore);
+    if (what == 'w') snprintf(t, sizeof t, "%s lost %.*f t of %s on the way", clip(name, 40).c_str(), tonnes < 10, tonnes, of.c_str());
+    else snprintf(t, sizeof t, "%s %s %.*f t of %s", clip(name, 40).c_str(), what == 't' ? "tipped over and lost" : "dumped", tonnes < 10, tonnes, of.c_str());
     if (yes("spill messages")) ml->Toast(t);
 }
-void take_back(Board& b, const std::string& id, bool tipped, double tonnes) {
-    for (size_t i = b.spills.size(); i-- > 0;) {
-        const Spill s = b.spills[i];
-        if (s.id != id || s.tipped != tipped || std::abs(s.tonnes - tonnes) > 0.06) continue;
-        for (Row& r : b.rows) {
-            if (r.id != id) continue;
-            int& n = tipped ? r.tips : r.dumps;
-            n = std::max(0, n - 1); r.lost = std::max(0.0, r.lost - s.tonnes); r.lost_worth = std::max(0.0, r.lost_worth - s.worth);
-        }
-        b.spills.erase(b.spills.begin() + i);
-        changed();
-        return;
-    }
-}
-void tell_host(char kind, const std::string& ore, double tonnes, bool tipped) {
+// 'p' a spill, 'q' taken back. minutes 1: tipped over. A host before 1.4 takes ore lost on the way for a dump
+void tell_host(char kind, const std::string& ore, double tonnes, char what, const char* more = "") {
     Act a;
-    a.kind = kind; a.from = g_me; a.name = g_name; a.ore = ore; a.n = (int)std::lround(tonnes * 10); a.minutes = tipped;
+    a.kind = kind; a.from = g_me; a.name = g_name; a.ore = ore; a.n = (int)std::lround(tonnes * 10); a.minutes = what == 't'; a.to = what == 'w' ? "way" : more;
     net_act(a, 0);
 }
+void take_back(Board& b, const std::string& id, char what, double tonnes) { if (take_spill_back(b, id, tonnes, what == 't', what == 'w')) changed(); }
 
-void judge(uintptr_t site, Board& b, Haul& h, bool tell, ULONGLONG ms) {
-    const Pour& q = h.pour;
-    double lost = 0, value = 0, most_t = 0;
+// why nothing was counted, for whoever asks. At most twenty lines a minute
+void refused(const Haul& h, const char* what, double lost, double full, const double* c, const char* why) {
+    static ULONGLONG since;
+    static int n;
+    const ULONGLONG ms = GetTickCount64();
+    if (ms - since > 60000) { if (n > 20) ml->Log(MOD, "%d more lines about spills left out", n - 20); since = ms; n = 0; }
+    if (lost < 0.3 || ++n > 20) return;
+    ml->Log(MOD, "%s: %.1f of %.1f t %s at %.0f, %.0f, not counted: %s", name_of_machine(h.machine).c_str(), lost, full, what, c[0], c[2], why);
+}
+void book(uintptr_t site, Board& b, Haul& h, char what, const double* n, double full, const double* c, const Pour* q, bool tell, ULONGLONG ms) {
+    double lost = 0, value = 0;
     int most = -1;
     for (int m = 0; m < 64; m++) {
-        if (!q.n[m]) continue;
-        const Amount a = worth(site, m, tonnes_of(site, m, q.n[m]));
-        lost += a.tonnes; value += a.value;
-        if (a.tonnes > most_t) { most_t = a.tonnes; most = m; }
+        if (!(n[m] > 0)) continue;
+        lost += n[m]; value += worth(site, m, n[m]).value;
+        if (most < 0 || n[m] > n[most]) most = m;
     }
-    const double c[3] = {q.x / q.all, 0, q.z / q.all};
-    const bool tipped = h.tipped_at && h.tipped_at + 5000 > q.began;
-    const char* why = nullptr;
-    if (lost < counts_from(q.full)) why = "too little";
-    else if (h.given >= q.all && h.given_at + 2000 > q.began) why = "most went into something";
-    else if (h.driver < 0) why = "nobody drove it";
-    else if (!tipped && h.jumped_at && q.began + 1000 >= h.jumped_at && q.began < h.jumped_at + 5000) why = "it was put back on its place";
-    else if (!(why = excused(site, q.picked, c)) && !tipped && at_plant(site, h.machine, c)) why = "at a plant";
-    // a second load on the same heap: they are stocking it
-    if (!why && !tipped)
-        for (Heap& p : g_heaps) {
-            if (p.tipped || flat(p.x, p.z, c) > kReach) continue;
-            if (!p.pile) { if (p.told) tell_host('q', p.ore, p.tonnes, false); else take_back(b, p.id, false, p.tonnes); }
-            p.pile = true; p.until = ms + kHeapLife;
-            why = "a stockpile";
-            if (g_heaps.size() < 40) { Heap next = {c[0], c[2], 0, {}, 1, 0, 0, 0, "", "", false, tell, ms + kHeapLife, true}; g_heaps.push_back(next); }      // piles in a row: the next one is measured from here
-            break;
-        }
-    if (lost >= 1) ml->Log(MOD, "%s: %.1f of %.1f t on the ground at %.0f, %.0f%s: %s", name_of_machine(h.machine).c_str(), lost, q.full, c[0], c[2], tipped ? ", on its side" : "", why ? why : "a spill");
-    if (why) return;
     const Who w = who(site, h.driver);
-    const std::string ore = most < 0 ? "" : material_name(site, most);
+    if (w.id.empty() || most < 0) { refused(h, called(what), lost, full, c, "its driver is not known"); return; }
+    ml->Log(MOD, "%s: %.1f of %.1f t %s at %.0f, %.0f: counted for %s", name_of_machine(h.machine).c_str(), lost, full, called(what), c[0], c[2], w.name.c_str());
+    const std::string ore = material_name(site, most);
     const int tick = at<int>(site, off::kTick);
+    const bool handed = what == 't' && h.fell <= 0 && h.handed_at && ms - h.handed_at < kHanded;       // the game that moved it before may have told of the first part
     lost = std::round(lost * 10) / 10;                   // as the host will hear it, so that it can be taken back
     Heap* same = nullptr;                                // more of the same fall, when it is winched up: one tip-over
-    if (tipped && h.fell > 0) {
-        for (Heap& p : g_heaps) if (p.tipped && p.id == w.id && std::abs(p.tonnes - h.fell) < 0.06) same = &p;
-        if (tell) tell_host('q', ore, h.fell, true); else take_back(b, w.id, true, h.fell);
+    if (what == 't' && h.fell > 0) {
+        for (Heap& p : g_heaps) if (p.what == 't' && p.id == w.id && std::abs(p.tonnes - h.fell) < 0.06) same = &p;
+        if (tell) tell_host('q', ore, h.fell, 't'); else take_back(b, w.id, 't', h.fell);
         lost += h.fell; value += h.fell_worth;
     }
-    if (tipped) { h.fell = lost; h.fell_worth = value; }
-    if (tell) tell_host('p', ore, lost, tipped);
-    else { add_spill(b, w.id, w.name, value, lost, tipped, tick); changed(); }
-    say(w.name, tipped, lost, ore);
-    if (same) { for (int m = 0; m < 64; m++) same->n[m] += q.n[m]; same->all += q.all; same->tonnes = lost; same->until = ms + kHeapLife; return; }
-    Heap p = {c[0], c[2], std::clamp(2 * std::sqrt(q.far2 / q.all), 3.0, 15.0) + 2, {}, q.all, 0, tick, lost, w.id, ore, tipped, tell, ms + kHeapLife};
-    memcpy(p.n, q.n, sizeof p.n);
-    p.fresh = std::any_of(q.picked.begin(), q.picked.end(), [&](const Spot& s) { return flat(s.x, s.z, c) < p.r + 12; });    // the digger reaches it: what it digs there need not be this heap
+    if (what == 't') { h.fell = lost; h.fell_worth = value; }
+    if (tell) tell_host('p', ore, lost, what, handed ? "more" : "");
+    else { if (!handed || !add_to_tip(b, w.id, value, lost, tick, 10800)) add_spill(b, w.id, w.name, value, lost, what == 't', tick, what == 'w'); changed(); }
+    if (what != 't' || h.said <= 0 || lost > h.said * 1.3) { say(w.name, what, lost, ore); if (what == 't') h.said = lost; }
+    if (!q || !q->all) return;                           // nothing was seen landing: no heap to watch
+    if (same) { memcpy(same->n, q->n, sizeof same->n); same->all = q->all; same->tonnes = lost; same->until = ms + kHeapLife; return; }
+    const double x = q->x / q->all, z = q->z / q->all;
+    Heap p = {x, z, std::clamp(2 * std::sqrt(q->far2 / q->all), 3.0, 15.0) + 2, {}, q->all, 0, tick, lost, w.id, ore, what, tell, ms + kHeapLife};
+    memcpy(p.n, q->n, sizeof p.n);
+    p.fresh = std::any_of(q->picked.begin(), q->picked.end(), [&](const Spot& s) { return std::hypot(s.x - x, s.z - z) < p.r + 12; });    // the digger reaches it: what it digs there need not be this heap
     if (g_heaps.size() < 40) g_heaps.push_back(p);       // full: that one is not given back
 }
-// a heap that was loaded again was a stockpile, not a loss. A truck that fell over fell over, whatever becomes of the ore
+double sum_of(const double* v) { double s = 0; for (int m = 0; m < 64; m++) s += v[m]; return s; }
+void look_beside(Haul& h) { h.beside.clear(); for (const Haul& o : g_hauls) h.beside.push_back({o.machine, o.sim, sum_of(o.held)}); }
+// what loads beside it grew since it fell, without being seen to take grains from another
+double grown(const Haul& h, const double* c) {
+    double rose = 0;
+    for (size_t k = 0; k < g_hauls.size() && k < h.beside.size(); k++) {
+        const Haul& o = g_hauls[k];
+        const Beside& was = h.beside[k];
+        if (&o == &h || !o.machine || o.machine != was.machine || o.sim != was.sim || o.station || flat(o.at[0], o.at[2], c) > kReach) continue;
+        if (const double d = sum_of(o.held) - was.held; d > 0.3) rose += d;
+    }
+    return rose;
+}
+// it lies on its side, or did a moment ago: by what is missing. True when that is settled
+bool judge_tip(uintptr_t site, Board& b, Haul& h, bool tell, ULONGLONG ms, bool last) {
+    const Pour& q = h.pour;
+    const double* c = h.over_at;
+    const bool plant = at_plant(site, h.machine, c);     // some may have gone into it: only what is seen on the ground
+    double n[64] = {}, all[64] = {}, lost = 0, missing = 0;
+    for (int m = 0; m < 64; m++) missing += std::max(0.0, h.before[m] - h.held[m]);
+    const double part = plant || missing <= 0 ? 0 : std::max(0.0, 1 - grown(h, c) / missing);
+    for (int m = 0; m < 64; m++) {
+        if (!g_ore[m]) continue;
+        const double ground = q.n[m] ? tonnes_of(site, m, q.n[m]) : 0;
+        n[m] = std::max(ground, (h.before[m] - h.held[m]) * part);
+        n[m] = std::max(0.0, n[m] - h.booked[m]);        // what was in the air last time has landed since: not twice
+        lost += n[m]; all[m] = h.booked[m] + n[m];
+    }
+    if (lost < kTip) { if (last) refused(h, "lost on its side", lost, h.over_t, c, "too little"); return false; }
+    const char* why = nullptr;
+    if (!h.known) why = "nobody drove it for ten minutes";
+    else if (tell && h.driver != g_mine) why = "it lay there already when this player took it over";
+    else if (h.filling) why = "it was being loaded";
+    else if (excused(site, {}, c)) why = "at a selling point";
+    if (why) refused(h, "lost on its side", lost, h.over_t, c, why);
+    else book(site, b, h, 't', n, h.over_t, c, &q, tell, ms);
+    memcpy(h.booked, all, sizeof h.booked);
+    h.moved_at = ms;
+    return true;
+}
+// ore on the ground from one that stands
+void judge(uintptr_t site, Board& b, Haul& h, bool tell, ULONGLONG ms) {
+    const Pour& q = h.pour;
+    double n[64] = {}, lost = 0;
+    for (int m = 0; m < 64; m++) if (q.n[m]) lost += n[m] = tonnes_of(site, m, q.n[m]);
+    const double c[3] = {q.x / q.all, 0, q.z / q.all};
+    const bool raised = h.raised_at && h.raised_at + 5000 > q.began, most = lost >= q.full * kBack;
+    const char what = raised || most ? 'd' : 'w';        // a bed that stays down does not dump
+    const char* why = nullptr;
+    if (h.given >= q.all && h.given_at + 2000 > q.began) why = "most went into something";
+    else if (h.driver < 0 || q.began > h.driver_at + kLeft) why = "nobody drove it";
+    else if (h.jumped_at && q.began + 1000 >= h.jumped_at && q.began < h.jumped_at + 5000) why = "it was put back on its place";
+    else if (!(why = excused(site, q.picked, c)) && at_plant(site, h.machine, c)) why = "at a plant";
+    if (!why && what == 'd' && lost < counts_from(q.full)) why = "too little";
+    if (!why && what == 'w') {
+        for (const Heap& p : g_heaps) if (p.what == 'd' && flat(p.x, p.z, c) < kReach) why = "the rest of a dump";
+        if (!why) {
+            double sum = 0;
+            for (int m = 0; m < 64; m++) sum += h.way[m] += n[m];
+            if (sum < std::max(kWayLeast, std::min(q.full * kWayPart, kWayMuch))) { refused(h, "over the edge", lost, q.full, c, "too little so far, added up until it is loaded again"); return; }
+            book(site, b, h, 'w', h.way, q.full, c, sum < lost + 0.05 ? &q : nullptr, tell, ms);       // from several places: no one heap to watch
+            memset(h.way, 0, sizeof h.way);
+            return;
+        }
+    }
+    // a second load on the same heap: they are stocking it
+    if (!why)
+        for (Heap& p : g_heaps) {
+            if (p.what != 'd' || flat(p.x, p.z, c) > kReach) continue;
+            if (!p.pile) { if (p.told) tell_host('q', p.ore, p.tonnes, 'd'); else take_back(b, p.id, 'd', p.tonnes); }
+            p.pile = true; p.until = ms + kHeapLife;
+            why = "a stockpile";
+            if (g_heaps.size() < 40) { Heap next = {c[0], c[2], 0, {}, 1, 0, 0, 0, "", "", 'd', tell, ms + kHeapLife, true}; g_heaps.push_back(next); }      // piles in a row: the next one is measured from here
+            break;
+        }
+    if (why) refused(h, "on the ground", lost, q.full, c, why);
+    else book(site, b, h, 'd', n, q.full, c, &q, tell, ms);
+}
+// a heap that was loaded again was a stockpile, not a loss. A truck that fell over fell over: it stays, but its ore is not lost
 void heaps(Board& b, ULONGLONG ms) {
     for (size_t i = 0; i < g_heaps.size(); i++) {
         Heap& h = g_heaps[i];
-        const bool back = !h.fresh && !h.tipped && h.back >= h.all * kBack;
+        const bool back = !h.fresh && h.back >= h.all * kBack;
         if (!back && ms < h.until) continue;
         if (back && !h.pile) {
-            ml->Log(MOD, "%.1f t at %.0f, %.0f were picked up again: not a spill", h.tonnes, h.x, h.z);
-            if (h.told) tell_host('q', h.ore, h.tonnes, h.tipped); else take_back(b, h.id, h.tipped, h.tonnes);
+            ml->Log(MOD, "%.1f t at %.0f, %.0f were picked up again: %s", h.tonnes, h.x, h.z, h.what == 't' ? "the tip-over stays, its ore is not lost" : "not a spill");
+            if (h.what != 't') { if (h.told) tell_host('q', h.ore, h.tonnes, h.what); else take_back(b, h.id, h.what, h.tonnes); }
+            else {
+                if (!h.told) { if (tip_ore_back(b, h.id, h.tonnes)) changed(); }
+                else if (net_host_speaks() >= 3) tell_host('q', h.ore, h.tonnes, 't', "ore");       // an older host would take the whole tip-over back
+                for (Haul& o : g_hauls) if (std::abs(o.fell - h.tonnes) < 0.06) o.fell = o.fell_worth = o.said = 0;
+            }
         }
         g_heaps.erase(g_heaps.begin() + i);
         for (int8_t& g : g_heap) if (g == (int)i) g = -1; else if (g > (int)i) g--;
@@ -332,29 +424,36 @@ void heaps(Board& b, ULONGLONG ms) {
     }
 }
 // another player's machine whose own game says nothing. Its bed empties here also while the ore only rolls about in it, so
-// it must still be missing ten seconds later. Dumps are not judged: from here a dump looks like a delivery
-void from_afar(uintptr_t site, Board& b, Haul& h, int k, double tonnes, Ores ores, bool side, bool jumped, ULONGLONG ms) {
-    if (jumped || h.sold) { h.gone_at = 0; h.past.clear(); h.sold = false; }
-    const double top = h.past.empty() ? 0 : *std::max_element(h.past.begin(), h.past.end());
-    if (!side) { h.down = false; h.gone_at = 0; }
-    if (!h.gone_at) {
-        if (tonnes >= top - 0.05) h.ores = std::move(ores);
-        if (side && !h.down && top - tonnes >= counts_from(top)) { h.gone_at = ms; h.before = top; h.down = true; }
-        return;
+// it must still be missing ten seconds later, whether it was set upright meanwhile or not. Dumps are not judged: from here
+// a dump looks like a delivery
+void from_afar(uintptr_t site, Board& b, Haul& h, double top, bool side, bool jumped, bool now, ULONGLONG ms) {
+    if (h.sold) { h.gone_at = 0; h.over = 0; h.down = true; h.past.clear(); return; }
+    if (jumped && !h.gone_at) { h.over = 0; return; }
+    if (side && !h.over) {
+        h.over = ms; h.over_t = top; memcpy(h.over_at, h.at, sizeof h.over_at); look_beside(h);
+        memcpy(h.before, h.held, sizeof h.before);
+        for (const Seen& l : h.past) if (l.tonnes >= top - 0.01) memcpy(h.before, l.held, sizeof h.before);
     }
-    if (ms - h.gone_at < 10000) return;
+    double lost = 0, n[64];
+    for (int m = 0; m < 64; m++) lost += n[m] = std::max(0.0, h.before[m] - h.held[m]);
+    if (!h.gone_at) {
+        if (h.over && !h.down && lost >= kFar) { h.gone_at = ms; h.down = true; }
+        else if (!side) { h.over = 0; h.down = false; }
+        if (!h.gone_at) return;
+    }
+    if (!now && !jumped && ms - h.gone_at < 10000) return;
+    const bool early = jumped && ms - h.gone_at < 2000;  // moved away at once: it may only have rolled about
     h.gone_at = 0;
-    const double lost = h.before - tonnes;
-    if (lost < counts_from(h.before) || h.driver < 0 || excused(site, h.picked, h.at)) return;
-    for (int o = 0; o < (int)g_hauls.size(); o++)        // may have been tipped into it
-        if (o != k && !g_hauls[o].past.empty() && g_hauls[o].tonnes > g_hauls[o].past.front() + 1 && flat(g_hauls[o].at[0], g_hauls[o].at[2], h.at) < kReach) return;
-    double value = 0;
-    std::string most;
-    for (auto& [m, a] : h.ores) { value += a.value; if (most.empty() || a.tonnes > h.ores[most].tonnes) most = m; }
-    const Who w = who(site, h.driver);
-    add_spill(b, w.id, w.name, value * lost / h.before, lost, true, at<int>(site, off::kTick));
-    changed();
-    say(w.name, true, lost, most);
+    const char* why = nullptr;
+    if (lost < kFar) why = "it only rolled about";
+    else if (early) why = "it was put back on its place at once";
+    else if (h.driver < 0) why = "nobody drove it";
+    else if (h.filled_at && h.over - h.filled_at < kFilling && !h.picked.empty() && flat(h.picked.back().x, h.picked.back().z, h.over_at) < g_grace) why = "it was being loaded";
+    else if (excused(site, {}, h.over_at)) why = "at a selling point";
+    if (!why && grown(h, h.over_at) > 1) why = "it went into another load";
+    if (why) refused(h, "lost on its side", std::max(lost, 0.3), h.over_t, h.over_at, why);
+    else book(site, b, h, 't', n, h.over_t, h.over_at, nullptr, false, ms);
+    h.fell = h.fell_worth = h.said = 0;
 }
 }  // namespace
 
@@ -370,29 +469,36 @@ void spill_start() {
 void spill_drop() { g_hauls.clear(); g_heaps.clear(); g_at = 0; g_watching = false; }
 void spill_sold(int load) { if (load >= 0 && load < (int)g_hauls.size()) g_hauls[load].sold = true; }
 
+// does this game count its own player's spills? Else a host must judge from what it sees
+bool spill_counts() { return g_in && !g_broken; }
+
 // on the host: a guest's mod saw its own player lose a load ('p'), or load it again ('q')
 void spill_heard(const Act& a) {
     Board* b = current();
-    if (!b || !g_at || b->kind == Kind::Host || a.from.empty() || a.n < (int)(kLeast * 10) || a.n > 5000 || a.minutes < 0 || a.minutes > 1) return;
+    if (!b || !g_at || b->kind == Kind::Host || a.from.empty() || a.n < (int)(kTip * 10) || a.n > 5000 || a.minutes < 0 || a.minutes > 1) return;
     const double tonnes = a.n / 10.0;
-    if (a.kind == 'q') { take_back(*b, a.from, a.minutes == 1, tonnes); return; }
+    const char what = a.minutes ? 't' : a.to == "way" ? 'w' : 'd';
+    if (a.kind == 'q') { if (what == 't' && a.to == "ore") { if (tip_ore_back(*b, a.from, tonnes)) changed(); } else take_back(*b, a.from, what, tonnes); return; }
     static std::map<std::string, std::pair<ULONGLONG, int>> said;
     auto& [since, n] = said[a.from];
     if (GetTickCount64() - since > 10000) { since = GetTickCount64(); n = 0; }
     if (++n > 3) return;                                 // a truck and its trailer are two
-    ml->Log(MOD, "%s's game tells: %.1f t of %s %s", a.name.c_str(), tonnes, a.ore.c_str(), a.minutes ? "tipped over" : "dumped");
+    ml->Log(MOD, "%s's game tells: %.1f t of %s %s", a.name.c_str(), tonnes, a.ore.c_str(), called(what));
     const List mats = at<List>(g_at, off::kMaterials);
     for (uint64_t m = 0; m < mats.n && m < 64; m++) {
         if (!g_ore[m] || material_name(g_at, m) != a.ore) continue;
-        add_spill(*b, a.from, a.name, worth(g_at, m, tonnes).value, tonnes, a.minutes == 1, at<int>(g_at, off::kTick));
+        const int tick = at<int>(g_at, off::kTick);
+        const double value = worth(g_at, m, tonnes).value;
+        if (what != 't' || a.to != "more" || !add_to_tip(*b, a.from, value, tonnes, tick, 10800)) add_spill(*b, a.from, a.name, value, tonnes, what == 't', tick, what == 'w');
         changed();
-        say(a.name, a.minutes == 1, tonnes, a.ore);
+        say(a.name, what, tonnes, a.ore);
         return;
     }
 }
 
 static void spill_look(uintptr_t site, Board& b, ULONGLONG ms, int me, bool online) {
     if (!g_in || g_broken || at<uint8_t>(site, off::kResim)) return;
+    g_mine = me;
     const bool tell = b.kind == Kind::Host;              // the host keeps the board: it hears of this player's own spills
     const List loads = at<List>(site, off::kLoads), machines = at<List>(site, off::kMachines), sims = at<List>(site, off::kSimulators), trucks = at<List>(site, off::kTrucks), mats = at<List>(site, off::kMaterials);
     static ULONGLONG read_at;
@@ -405,9 +511,9 @@ static void spill_look(uintptr_t site, Board& b, ULONGLONG ms, int me, bool onli
         g_grace = end == t || !std::isfinite(v) ? 12 : std::clamp(v, 0.0, 200.0);
     }
     if (!loads.p || loads.n > 4096 || machines.n > 4096 || mats.n > 64) { spill_drop(); return; }
-    if (g_at == site && g_hauls.size() < loads.n) g_hauls.resize((size_t)loads.n);     // one was delivered: the others go on
-    if (g_at != site || g_hauls.size() != loads.n) {
-        if (g_at != site) g_heaps.clear();
+    if (g_at == site) g_hauls.resize((size_t)loads.n);   // one was delivered or taken away: the others go on
+    else {
+        g_heaps.clear();
         g_at = site;
         g_hauls.assign((size_t)loads.n, {});
         forget_grains();
@@ -427,59 +533,114 @@ static void spill_look(uintptr_t site, Board& b, ULONGLONG ms, int me, bool onli
         const auto i = index.find(m);
         const int sim = i == index.end() ? -1 : !online ? me : (uint64_t)i->second < sims.n ? at<int>(sims.p + (uint64_t)i->second * 4) : -1;
         const double* p = &at<double>(load, off::kLoadPos);
-        if (h.machine == m && h.sim != sim) {                // its driver got out or in: another game moves it from here on. Finish what this one saw
-            Pour& q = h.pour;
-            if ((h.sim < 0 || h.sim == me) && q.began) {
-                if (q.full == 0) { q.full = std::max(h.tonnes, h.past.empty() ? 0 : *std::max_element(h.past.begin(), h.past.end())); q.picked = h.picked; }
-                if (q.full > 0) judge(site, b, h, tell, ms);
-            } else if (h.sim >= 0 && h.sim != me && h.gone_at && !tell && !net_counts(h.sim)) {
-                double left = 0;
-                Ores o = ore_in(site, k, false, &left);
-                h.gone_at = ms - 10000;
-                from_afar(site, b, h, k, left, std::move(o), true, false, ms);
-            }
+        const bool was_own = h.sim < 0 || h.sim == me, own = sim < 0 || sim == me;
+        // it changes hands, is sold or is gone: finish what was seen until then, with the numbers of the last look
+        if (h.machine && (h.machine != m || h.sim != sim || h.sold)) {
+            if (was_own) {
+                if (h.over) judge_tip(site, b, h, tell, ms, true);
+                else if (Pour& q = h.pour; q.began) {
+                    double top = h.tonnes;
+                    for (const Seen& l : h.past) top = std::max(top, l.tonnes);
+                    if (q.full == 0) { q.full = top; q.picked = h.picked; }
+                    if (q.full > 0) judge(site, b, h, tell, ms);
+                }
+            } else if (h.gone_at && !tell && !net_counts(h.sim)) { const bool sold = h.sold; h.sold = false; from_afar(site, b, h, 0, true, false, true, ms); h.sold = sold; }
+            h.pour = {}; h.past.clear(); h.over = h.gone_at = 0; h.down = false;
         }
-        if (h.machine != m || h.sim != sim) { h = {}; h.machine = m; h.sim = sim; h.hauler = i != index.end() && hauls(name_of_machine(m), sells(m, k)); }
+        if (h.machine != m) {
+            h = {}; h.machine = m; h.sim = sim;
+            if (i != index.end()) {
+                const std::string name = name_of_machine(m);
+                h.hauler = hauls(name, sells(m, k));
+                h.tool = !h.hauler && !is_plant(name);
+            }
+        } else if (h.sim != sim) { h.sim = sim; h.handed_at = ms; }        // who drove it and where it was loaded still holds
         h.index = i == index.end() ? -1 : i->second;
         h.station = h.index < 0 || (uint64_t)h.index == at<uint64_t>(site, off::kFeeder);
         for (uint64_t t = 0; t < trucks.n && t < 64; t++) h.station |= at<int>(trucks.p + t * off::kTruckSize, off::kTruckLoad) == k;
-        if (!std::isfinite(p[0]) || !std::isfinite(p[2])) { h.past.clear(); h.pour = {}; continue; }
-        const bool jumped = !h.past.empty() && flat(p[0], p[2], h.at) > kJump, own = sim < 0 || sim == me;
+        if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2])) { h.past.clear(); h.pour = {}; continue; }
+        const bool jumped = !h.past.empty() && flat(p[0], p[2], h.at) > kJump;
         if (jumped) h.jumped_at = ms;
         memcpy(h.at, p, sizeof h.at);
-        if (h.station || (!own && tell)) { h.past.clear(); continue; }
-        double tonnes = 0;
-        Ores ores = ore_in(site, k, own, &tonnes);
-        h.tonnes = tonnes;
-        if (h.hauler) {
-            // who drives it, or drove it a minute ago: people jump out
+        if (h.station) { h.past.clear(); continue; }
+        double tonnes = 0, now[64];
+        if (own || !tell) {
+            tonnes = ore_in(site, k, own, now);
+            h.tonnes = tonnes;
+            for (int m2 = 0; m2 < 64; m2++) h.held[m2] = g_ore[m2] ? now[m2] + (h.net[m2] ? tonnes_of(site, m2, (double)h.net[m2]) : 0) : 0;
+        }
+        if (h.sold) { h.sold = false; h.mark = tonnes; memset(h.way, 0, sizeof h.way); }
+        if (h.hauler || h.tool) {
+            if (jumped && !h.over && !h.gone_at) h.past.clear();        // whatever it held on the other side does not compare
+            double top = 0, high = p[1];
+            for (const Seen& l : h.past) { top = std::max(top, l.tonnes); high = std::max(high, l.y); }
+            Pour& q = h.pour;
+            const Stand s = tonnes >= 0.3 || top >= 0.3 || q.began || h.over || h.gone_at || (tell && !own) ? stand(site, m, h.index, load, h.hauler, h.over != 0, h.level) : Stand{};
+            const bool side = s.side || (own && high - p[1] > 20);       // off a cliff, or off the map
+            if (s.raised) h.raised_at = ms;
+            // who drives it, or drove it last: people jump out. Whoever pulls it up did not tip it over
             int driver = -1;
             if (!own) driver = sim;
             else if (seated && (m == mine || flat(p[0], p[2], my_place) < 12)) driver = me;
-            if (driver >= 0) { h.driver = driver; h.driver_at = ms; } else if (ms - h.driver_at > 60000) h.driver = -1;
-            // where it was loaded; already loaded when first seen counts as loaded there
-            const double top = h.past.empty() ? 0 : *std::max_element(h.past.begin(), h.past.end());
-            Pour& q = h.pour;
-            const bool more = tonnes > top + kLoaded || tonnes > h.mark + 0.5;       // or slowly, by a conveyor
-            if (more) { h.mark = tonnes; h.fell = 0; } else if (tonnes < 0.3) h.mark = 0;
-            const bool side = (tonnes >= 1 || q.began || h.gone_at) && on_side(site, m, h.index);
+            if (driver >= 0 && ((!side && !h.over) || h.driver < 0)) { h.driver = driver; h.driver_at = ms; }
+            if (!own && tell) continue;                  // that player's own game sees to it
+            if (!h.named && tonnes >= 1) { h.named = true; ml->Log(MOD, "%s carries ore: %s", name_of_machine(m).c_str(), h.hauler ? "spills are looked for" : "no bed that sells, only tip-overs are looked for"); }
+            // where it was loaded; already loaded when first seen counts as loaded there, but not as being loaded
+            const bool found = !h.met || h.past.empty();
+            const bool more = !h.over && (found ? tonnes > h.mark + 0.5 : tonnes > top + kLoaded || tonnes > h.mark + 0.5);       // or slowly, by a conveyor
+            if (more) {
+                if (!found && !side) h.filled_at = ms;
+                if (h.mark < 0.3) memset(h.way, 0, sizeof h.way);
+                h.mark = tonnes; if (!side) h.fell = h.fell_worth = h.said = 0;
+            } else if (tonnes < 0.3) h.mark = 0;
             if (more && q.began && !side) { q.picked.push_back({p[0], p[2]}); q.full = std::max(q.full, tonnes); }     // a little rolls off while it is loaded
-            if (more && (!q.began || !side) && !h.gone_at && std::none_of(h.picked.begin(), h.picked.end(), [&](const Spot& s) { return flat(s.x, s.z, p) < 3; })) {
+            if (more && !side && !h.gone_at && !(found && !h.picked.empty())) {
+                std::erase_if(h.picked, [&](const Spot& o) { return flat(o.x, o.z, p) < 3; });        // the last one stands for now
                 h.picked.push_back({p[0], p[2]});
                 if (h.picked.size() > 40) h.picked.erase(h.picked.begin());
             }
-            if (side) h.tipped_at = ms;
-            if (!own) { if (!net_counts(sim)) from_afar(site, b, h, k, tonnes, std::move(ores), side, jumped, ms); }
+            h.met = true;
+            if (!own) { if (!net_counts(sim)) from_afar(site, b, h, std::max(top, tonnes), side, jumped, false, ms); }
             else {
-                loaded |= tonnes >= 1 || q.began;
+                loaded |= tonnes >= 1 || q.began || h.over;
                 if (at<uint8_t>(load, off::kLoadAwake)) g_busy = ms;
-                if (q.began && q.full == 0) { q.full = std::max(top, tonnes); q.picked = h.picked; }
-                if (q.began && (ms - q.last > (tonnes < 0.3 ? kQuiet : kPortions) || ms - q.began > kLongest)) { if (q.full > 0) judge(site, b, h, tell, ms); q = {}; h.mark = tonnes; }
+                if (side && !h.over && (top >= 0.3 || tonnes >= 0.3)) {
+                    memcpy(h.before, h.held, sizeof h.before);
+                    h.over_t = tonnes;
+                    const bool dumping = q.began && q.began + 5000 < ms;       // that was before it fell
+                    if (dumping) { if (q.full == 0) { q.full = std::max(top, tonnes); q.picked = h.picked; } judge(site, b, h, tell, ms); q = {}; }
+                    else for (const Seen& l : h.past) if (l.tonnes > h.over_t) { h.over_t = l.tonnes; memcpy(h.before, l.held, sizeof h.before); }
+                    h.over = h.moved_at = ms; h.gone = 0;
+                    memcpy(h.over_at, h.at, sizeof h.over_at);
+                    look_beside(h);
+                    memset(h.booked, 0, sizeof h.booked);
+                    h.known = h.driver >= 0 && ms - h.driver_at <= kParked;
+                    h.filling = h.filled_at && ms - h.filled_at < kFilling && !h.picked.empty() && flat(h.picked.back().x, h.picked.back().z, h.over_at) < g_grace;
+                    ml->Log(MOD, "%s is on its side or falling with %.1f t at %.0f, %.0f, driver %d", name_of_machine(m).c_str(), h.over_t, p[0], p[2], h.driver);
+                }
+                if (h.over) {
+                    if (side) h.upright_at = ms;
+                    double gone = 0;
+                    for (int m2 = 0; m2 < 64; m2++) gone += std::max(0.0, h.before[m2] - h.held[m2]);
+                    if (std::abs(gone - h.gone) > 0.05) { h.gone = gone; h.moved_at = ms; }
+                    const bool quiet = ms - h.moved_at > kTipQuiet && ms - q.last > kTipQuiet, up = ms - h.upright_at > 5000;
+                    if (quiet || ms - h.over > kTipLongest) {
+                        const bool done = (h.gone >= kTip || q.all) && judge_tip(site, b, h, tell, ms, up && quiet);
+                        if (done && !up) h.over = ms;
+                    }
+                    if (up && quiet) { h.over = 0; q = {}; h.mark = tonnes; h.past.clear(); }
+                } else if (h.tool) q = {};
+                else {
+                    if (q.began && q.full == 0) { q.full = std::max(top, tonnes); q.picked = h.picked; }
+                    if (q.began && (ms - q.last > (tonnes < 0.3 ? kQuiet : kPortions) || ms - q.began > kLongest)) { if (q.full > 0) judge(site, b, h, tell, ms); q = {}; h.mark = tonnes; }
+                }
             }
-            if (tonnes >= 0.3 || q.began || h.gone_at) h.loaded_at = ms;
+            if (tonnes >= 0.3 || q.began || h.gone_at || h.over) h.loaded_at = ms;
             else if (ms - h.loaded_at > 10000) h.picked.clear();          // not at once: the last of it may still be in the air
         }
-        h.past.push_back(tonnes);
+        Seen l;
+        l.y = p[1]; l.tonnes = tonnes; memcpy(l.held, h.held, sizeof l.held);
+        h.past.push_back(l);
         if (h.past.size() > 16) h.past.pop_front();
     }
     heaps(b, ms);

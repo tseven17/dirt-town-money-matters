@@ -1,4 +1,4 @@
-MONEY MATTERS 1.3
+MONEY MATTERS 1.4
 A scoreboard for Dirt Town: who made the most from delivering.
 
 INSTALL
@@ -50,11 +50,15 @@ Falling off the map always brings you back, and so does a rescue task's machine.
 Guests without version 1.2 or newer and the loader's own spawner (F10) are not held to it. Loading a save starts the price again; leaving someone's game and coming back does not.
 
 ORE THAT NEVER ARRIVES
-It also counts loads that are lost on the way: "tipped over" when the truck lies on its side, "dumped" when ore is tipped out on the way. It counts from a fifth of the load, at least 2 t; 5 t always counts.
+It also counts ore that is lost, in three ways.
+Tipped over: the truck lies on its side, rolls over or falls, and at least half a tonne is gone. What counts is what the bed held before, less what is left and what went into another load. A loader or dozer that falls over with ore counts too.
+Dumped: the bed was raised, or most of the load came out, in the wrong place. It counts from a fifth of the load, at least 2 t; 5 t always counts.
+Over the edge: ore that falls off with the bed down. It is added up until the truck is loaded again and counts from a tenth of the load, at least 1 t; 3 t always counts.
 "This game" lists who lost what under "Lost on the way".
-Not counted: what falls within 12 m of where the truck was loaded ("loading area" changes that), at a selling point, near a crusher, conveyor or the load-out, into another truck, or anything that is only soil or gravel.
-A stockpile is no loss either: a second load on the same heap, or a heap that is loaded up again, takes it back.
-A truck that tipped over stays counted, also when the ore is picked up. More ore sliding out while it is pulled up is the same tip-over.
+Not counted as dumped or over the edge: what falls within 12 m of where the truck was loaded ("loading area" changes that), at a selling point, near a crusher, conveyor or the load-out, into another truck, or anything that is only soil or gravel. A tip-over is only left out at a selling point, or when the truck was knocked over within 20 seconds of being loaded.
+A parked truck that falls over within ten minutes counts for whoever drove it last.
+A stockpile is no loss either: a second load dumped on the same heap, or a heap that is loaded up again, takes it back.
+A truck that tipped over stays counted, but ore that is picked up again is no longer lost. More ore sliding out while it is pulled up is the same tip-over.
 The board shows the total, each card who lost what, and a note tells everyone ("spill messages = false" stops it for you).
 Each player's own game sees its own spills best. Of a guest without this mod, or with 1.0, the host only counts trucks that tip over, and the board says who has the older one. So everyone should have the same version.
 The game's logs say nothing about spills from before the mod.

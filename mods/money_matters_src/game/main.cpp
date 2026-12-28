@@ -798,9 +798,10 @@ void got_host(Store& msg, uint64_t host, const std::string& host_name) {
     if (uid != g_uid && !find_board(g_store, uid) && ++g_host_boards > 5) return;       // no host has that many games in one session
     if (const Board* had = uid == g_uid ? current() : nullptr; had && yes("spill messages"))
         for (const Row& r : msg.boards[0].rows) for (const Row& o : had->rows)
-            if (o.id == r.id && r.id != g_me && r.tips + r.dumps > o.tips + o.dumps && r.lost > o.lost) {
+            if (o.id == r.id && r.id != g_me && r.tips + r.dumps + r.ways > o.tips + o.dumps + o.ways && r.lost > o.lost) {
                 char t[128];
-                snprintf(t, sizeof t, "%s %s %.0f t of ore", clip(r.name, 40).c_str(), r.tips > o.tips ? "tipped over and lost" : "dumped", r.lost - o.lost);
+                const double d = r.lost - o.lost;
+                snprintf(t, sizeof t, "%s %s %.*f t of ore%s", clip(r.name, 40).c_str(), r.tips > o.tips ? "tipped over and lost" : r.ways > o.ways ? "lost" : "dumped", d < 10, d, r.tips <= o.tips && r.ways > o.ways ? " on the way" : "");
                 ml->Toast(t);
             }
     if (!take_host_board(g_store, msg.boards[0], host_name, std::to_string(host))) return;
@@ -857,7 +858,7 @@ std::string net_text(bool guest, unsigned* version) {
             if (const uint64_t id = net_heard(p) ? net_player(p) : 0)    // not the card of someone who came without the mod
                 if (auto it = g_store.profiles.find(std::to_string(id)); it != g_store.profiles.end()) { it->second.ping = net_ping(p); ps.push_back(&it->second); }
     Store more;
-    more.version = kSpeaks;
+    more.version = spill_counts() ? kSpeaks : 1;           // else the host must not wait for word of its spills
     if (guest) { more.own = g_own; if (pay_available()) { more.pay.game = "guest"; more.pay.on = pay_on(); } } else { more.pay = pay_list(g_pay_mine && pay_available()); more.contest = contest(); more.lock = g_lock_mine; more.respawn = g_respawn_mine; more.upgrades = g_ups_mine; }
     return fit_message(guest ? nullptr : current(), ps, &more, kMostMessage - 1024);
 }

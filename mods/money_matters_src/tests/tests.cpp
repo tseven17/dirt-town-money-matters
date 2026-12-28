@@ -239,6 +239,16 @@ static void after_review() {
     add_spill(*w, "n:Bo", "Bo", 9000, 15, true, 100); add_spill(*w, "n:Bo", "Bo", 600, 3, false, 200); add_spill(*w, "n:Bo", "Bo", NAN, 3, false, 200);
     rename_id(*w, "n:Bo", "2");
     CHECK(read_store(write_store(q), t) && t.boards[0].rows[0].tips == 1 && t.boards[0].rows[0].dumps == 1 && near_(t.boards[0].rows[0].lost, 18) && t.boards[0].spills.size() == 2);
+    {   // ore lost on the way: its own count, in files and messages; files from before read as they did
+        Store n, r; Board& nb = start_game(n, "w", "Valley", 0, 1, "w1"); add_spill(nb, "n:Bo", "Bo", 100, 2, false, 10, true); add_spill(nb, "n:Bo", "Bo", 900, 8, true, 20);
+        CHECK(add_to_tip(nb, "n:Bo", 100, 1, 30, 50) && !add_to_tip(nb, "n:Bo", 100, 1, 90, 50) && nb.rows[0].tips == 1 && near_(nb.rows[0].lost, 11));
+        CHECK(read_store(write_store(n), r) && r.boards[0].rows[0].ways == 1 && r.boards[0].rows[0].dumps == 0 && r.boards[0].spills[0].way && !r.boards[0].spills[1].way && overall(r)[0].ways == 1);
+        CHECK(read_message(write_message(&nb, {}, nullptr), r) && r.boards[0].rows[0].ways == 1);
+        CHECK(tip_ore_back(nb, "n:Bo", 9) && nb.rows[0].tips == 1 && near_(nb.rows[0].lost, 2) && take_spill_back(nb, "n:Bo", 2, false, true) && nb.rows[0].ways == 0 && near_(nb.rows[0].lost, 0));
+        std::string old = write_store(n); size_t at = old.find("\nR"), end = old.find('\n', at + 1), tab = old.rfind('\t', end); old.erase(tab, end - tab);      // as 1.3 wrote it
+        CHECK(read_store(old, r) && r.boards[0].rows[0].tips == 1 && r.boards[0].rows[0].ways == 0);
+        CHECK(hauls("mj_dt10", true) && !hauls("mj_grader", false) && hauls("cat_d400", true) && !hauls("cat_d9", false));
+    }
     CHECK(near_(start_game(t, "v", "Valley", 150, 2, "x").rows[0].lost, 15) && t.boards[0].rows[0].dumps == 0 && overall(t)[0].tips == 1);
     CHECK(hauls("delivered_belaz75710_2", false) && hauls("kenworth_w900", true) && !hauls("gh_94h", false) && hauls("mammoth", false) && hauls("man_tgs_kipper", false) && !hauls("excavator_2", true) && !hauls("loader", true) && !hauls("cat988_native", true));
     CHECK(is_plant("tr300") && is_plant("cone_crusher_2") && !is_plant("haul_truck_1"));

@@ -12,8 +12,8 @@ namespace mm {
 
 struct Amount { double value = 0, tonnes = 0; };
 using Ores = std::map<std::string, Amount>;              // by the game's name for the material; empty when nobody knows
-struct Row { std::string id, name; double money = 0, tonnes = 0; Ores ores; int loads = 0; double best = 0; int tips = 0, dumps = 0; double lost = 0, lost_worth = 0; };    // lost: tonnes that never arrived
-struct Spill { int tick = 0; std::string id; double worth = 0, tonnes = 0; bool tipped = false; };
+struct Row { std::string id, name; double money = 0, tonnes = 0; Ores ores; int loads = 0; double best = 0; int tips = 0, dumps = 0; double lost = 0, lost_worth = 0; int ways = 0; };    // lost: tonnes that never arrived; ways: ore that fell off on the way
+struct Spill { int tick = 0; std::string id; double worth = 0, tonnes = 0; bool tipped = false, way = false; };      // neither: dumped
 struct Sale { int tick = 0; std::string id; double money = 0, tonnes = 0; Ores ores; };
 struct Fed { double value = 0, tonnes = 0; Ores ores; }; // what a player has put in the hopper and no truck has sold yet
 
@@ -86,7 +86,7 @@ struct Contest {
 struct Act { char kind = 0; std::string from, name, to, to_name, ore; int n = 0, minutes = 0; };
 inline constexpr const char* kPhrases[] = {"Nice load!", "Race you!", "Need a hand?", "Good game!"};
 
-inline constexpr int kSpeaks = 2;                        // what this version tells the others: 2 has spills
+inline constexpr int kSpeaks = 3;                        // what this version tells the others: 2 has spills, 3 also ore lost on the way and ore picked up after a tip-over
 struct Store {
     std::vector<Board> boards; std::map<std::string, Profile> profiles;
     std::string replayed;                                // the newest of the game's logs whose sales are in here
@@ -115,7 +115,10 @@ std::string clip(const std::string&, size_t bytes);      // never through the mi
 std::vector<Sale> add_sale(Board&, const std::string& id, const std::string& name, double money, double tonnes, int tick, long long now, const Ores& ores = {});
 void add_fed(Board&, const std::string& id, const std::string& name, double value, double tonnes, const Ores& ores = {});
 std::vector<Sale> add_truck(Board&, double money, double tonnes, int tick, long long now, const Ores& ores = {});    // split by who filled the hopper
-void add_spill(Board&, const std::string& id, const std::string& name, double worth, double tonnes, bool tipped, int tick);
+void add_spill(Board&, const std::string& id, const std::string& name, double worth, double tonnes, bool tipped, int tick, bool way = false);
+bool add_to_tip(Board&, const std::string& id, double worth, double tonnes, int tick, int within);      // more of that player's last tip-over, when it is that recent
+bool take_spill_back(Board&, const std::string& id, double tonnes, bool tipped, bool way = false);
+bool tip_ore_back(Board&, const std::string& id, double tonnes);                          // it was picked up: the tip-over stays, its ore is not lost
 bool hauls(const std::string& machine, bool sells);      // carries loads somewhere, rather than digging or pushing: by its name, else as the game says (its bed can sell)
 bool is_plant(const std::string& machine);               // takes ore that no bed then shows
 bool name_ores(Board&, Sale& told);                                                // a booked sale's ores became known; false: no such sale. told is cut to what was sold

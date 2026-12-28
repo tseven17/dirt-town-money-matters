@@ -32,6 +32,7 @@ void net_tick(uintptr_t site, bool online, bool guest);
 uint64_t net_player(int player);                         // a player's Steam id, 0 unknown
 bool net_heard(int player);                              // on the host: their mod has spoken in this session
 bool net_counts(int player);                             // on the host: their mod tells of spills
+int net_host_speaks();                                   // as a guest: the kSpeaks of the host's mod, 0 not known
 bool net_pays(int player);                               // on the host: their mod knows that only who delivers is paid
 bool net_host_silent();                                  // as a guest: the host's mod was there and stopped. True once
 bool net_host_has_mod();
@@ -92,6 +93,7 @@ void spill_heard(const Act&);                            // on the host: a guest
 void spill_tick(uintptr_t site, Board&, ULONGLONG ms, int me, bool online);
 void spill_sold(int load);
 void spill_drop();
+bool spill_counts();                                     // this game's own spills are being followed
 Who who(uintptr_t site, int player);
 Amount worth(uintptr_t site, uint64_t material, double tonnes);
 std::string material_name(uintptr_t site, uint64_t material);

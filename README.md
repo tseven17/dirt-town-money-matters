@@ -1,4 +1,4 @@
-# Money Matters 1.3
+# Money Matters 1.4
 
 A mod for the game Dirt Town, by T7. A scoreboard for you and your friends: who made the most from delivering, per save and overall, with player cards, badges to earn and what your hours went into.
 

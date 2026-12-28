@@ -148,7 +148,7 @@ void rows(const std::vector<Row>& v) {
             std::string s = std::to_string(r.loads) + (r.loads == 1 ? " load" : " loads") + (r.best > 0 ? ", the biggest " + money_text(r.best) : "");
             const auto o = ore_lines(r.ores);
             if (!o.empty()) s += ", mostly " + o[0].name;
-            if (r.tips + r.dumps) s += "\nLost " + fmt("%.0f t", r.lost) + " worth " + money_text(r.lost_worth) + ": tipped over " + std::to_string(r.tips) + "x, dumped " + std::to_string(r.dumps) + "x";
+            if (r.tips + r.dumps + r.ways) s += "\nLost " + fmt("%.0f t", r.lost) + " worth " + money_text(r.lost_worth) + ": tipped over " + std::to_string(r.tips) + "x, dumped " + std::to_string(r.dumps) + "x, over the edge " + std::to_string(r.ways) + "x";
             tip((s + ". Click for the operator's card").c_str());
         }
         medal(dl, ImVec2(p.x + 16 * k, p.y + 18 * k), (13 + 2 * (float)glide("o" + r.id, over, 0, 16)) * k, r.money > 0.5 ? i + 1 : 0);
@@ -236,17 +236,17 @@ std::vector<Row> playing() {
     }
     return v;
 }
-// ore that was tipped out or dumped on the way, by who lost it
+// ore that was tipped out, dumped or dropped on the way, by who lost it
 void lost(const Board& b, bool live) {
     std::vector<Row> v;
-    for (auto& r : b.rows) if (r.tips + r.dumps) v.push_back(r);
+    for (auto& r : b.rows) if (r.tips + r.dumps + r.ways) v.push_back(r);
     if (v.empty() && !live) return;
     std::stable_sort(v.begin(), v.end(), [](const Row& a, const Row& c) { return a.lost > c.lost; });
     paper::Sub("Lost on the way");
-    if (v.empty()) paper::Note("Nothing yet. Ore dumped or tipped out of a truck shows here.");
+    if (v.empty()) paper::Note("Nothing yet. Ore that is dumped, falls off a truck or is lost in a tip-over shows here.");
     for (int i = 0; i < (int)v.size() && i < 8; i++) {
         const Row& r = v[i];
-        line(3000 + i, r.name + (r.dumps ? ", dumped " + std::to_string(r.dumps) + "x" : "") + (r.tips ? ", tipped over " + std::to_string(r.tips) + "x" : ""), fmt("%.0f t, ", r.lost) + money_text(r.lost_worth), false, false);
+        line(3000 + i, r.name + (r.dumps ? ", dumped " + std::to_string(r.dumps) + "x" : "") + (r.tips ? ", tipped over " + std::to_string(r.tips) + "x" : "") + (r.ways ? ", over the edge " + std::to_string(r.ways) + "x" : ""), fmt("%.0f t, ", r.lost) + money_text(r.lost_worth), false, false);
     }
     if (!live || g_view.old.empty()) return;
     std::string who;
@@ -429,7 +429,7 @@ void profile(const std::string& id) {
         box(ImVec2(a.x + 2 * (w + gap), a.y), w, h, "BIGGEST LOAD", std::max(all.best, p.best_sale) > 0 ? money_text(std::max(all.best, p.best_sale)) : "-");
         a.y += h + gap;
         box(a, w, h, "TIPPED OVER", std::to_string(all.tips));
-        box(ImVec2(a.x + w + gap, a.y), w, h, "DUMPED", std::to_string(all.dumps));
+        box(ImVec2(a.x + w + gap, a.y), w, h, "OTHER SPILLS", std::to_string(all.dumps + all.ways));
         box(ImVec2(a.x + 2 * (w + gap), a.y), w, h, "ORE LOST", all.lost > 0 ? fmt("%.0f t", all.lost) : "-");
         ImGui::Dummy(ImVec2(full, 2 * h + gap + 2 * k));
         paper::Sub("Delivered in all games");

@@ -101,9 +101,9 @@ void receive(uintptr_t site, bool guest, ULONGLONG ms) {
         if ((p->took += text.size()) > 2 * kMost || !read_message(text, s)) continue;     // nobody has that much to say
         if (!p->heard) ml->Log(MOD, "player %d has Money Matters too", p->player);
         p->heard = ms;
-        p->version = std::max(p->version, s.version);
+        if (s.version) p->version = s.version;
         if (s.acts.empty()) { p->pays = !s.pay.game.empty(); p->held = s.pay.on ? ms : 0; }        // a cheer says nothing about it
-        for (const Act& a : s.acts) if (a.kind == 'p' || a.kind == 'q') p->version = std::max(p->version, kSpeaks);
+        for (const Act& a : s.acts) if (a.kind == 'p' || a.kind == 'q') p->version = std::max(p->version, 2);
         if (!guest) { if (site) got_guest(s, from); continue; }
         g_host_at = ms;
         std::string host = "the host";
@@ -123,8 +123,12 @@ bool net_heard(int player) {
     return false;
 }
 bool net_counts(int player) {
-    for (const Peer& p : g_peers) if (p.player == player) return p.version >= kSpeaks;
+    for (const Peer& p : g_peers) if (p.player == player) return p.version >= 2;
     return false;
+}
+int net_host_speaks() {
+    for (const Peer& p : g_peers) if (p.player == 0) return p.version;
+    return 0;
 }
 bool net_pays(int player) {
     for (const Peer& p : g_peers) if (p.player == player) return p.pays && GetTickCount64() - p.heard < 30000;

@@ -188,7 +188,7 @@ std::vector<Earned> give_awards(Profile& p, long long now) {
 
 void watch_clean(Deeds& d, Board& b, const std::string& me) {
     int loads = 0, spills = 0;
-    for (const Row& r : b.rows) if (r.id == me) { loads = r.loads; spills = r.tips + r.dumps; }
+    for (const Row& r : b.rows) if (r.id == me) { loads = r.loads; spills = r.tips + r.dumps + r.ways; }
     auto& c = b.clean;
     if (c.loads < 0) { c = {loads, spills, 0}; return; } // what happened there before is not known
     if (spills > c.spills) { c.was = d.run; d.run = 0; }
