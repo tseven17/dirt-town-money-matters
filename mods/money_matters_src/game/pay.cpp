@@ -1,12 +1,10 @@
 // Only who delivers is paid. The game gives every player a crew share of every sale: each player's own game works it out, in
 // two calls of one function, and adds it to that player's account. With the host's rule on, the seller's game takes the whole
 // sale there and every other game takes nothing. The host books the load-out's trucks and is the only one who knows who
-// filled them: it takes nothing there either, splits the money, and tells each guest their sum. Ore that is not for a job can bring less: core/desk.cpp says how much.
+// filled them: it takes nothing there either, splits the money, and tells each guest their sum.
 #include "mm.h"
 #include "plain.h"
 #include "pay.h"
-#include "upgrades.h"
-#include "work.h"
 #include <ctime>
 #include <random>
 #include <utility>
@@ -19,7 +17,6 @@ ShareFn g_share[2];
 bool g_ready, g_rule;
 const char* g_why = "not started";
 Share g_next = Share::Game;
-double g_part = 1;                                       // of this player's own sale: paid at once; the desk knows of the rest
 PayList g_list;                                          // on the host
 PayTaken g_taken;                                        // as a guest; kept, so that a rejoin takes what came in between
 // On the host. A guest whose own game pays a crew share (no mod, or it is off) must not have the money of a truck in the sum
@@ -40,7 +37,7 @@ template <int K> double on_share(double total, int crew, const void* table) {
         g_if_off += game;                                // paid all the same: who leaves again at once has nothing missing
         return game;
     }
-    return g_share[K](total, g_next == Share::All ? 1 : crew, table) * (K == 0 ? g_part : 1);
+    return g_share[K](total, g_next == Share::All ? 1 : crew, table);
 }
 }  // namespace
 
@@ -63,7 +60,7 @@ Share pay_share(uintptr_t site, bool own, bool truck, int crew, bool others) {
     if (g_unsure && g_ready && !g_off && crew > 1) return own && truck ? Share::Game : Share::Hold;
     return share_of(pay_on() && !g_off, own, truck, crew, others);
 }
-void pay_next(Share s, double part) { g_next = s; g_part = part >= 0 && part <= 1 ? part : 1; }
+void pay_next(Share s) { g_next = s; }
 
 void pay_unsure(bool unsure, bool on) {
     if (g_unsure && !unsure) { g_late += on ? g_if_on - g_if_off : 0; g_if_on = g_if_off = 0; }
@@ -96,8 +93,8 @@ void pay_truck(const std::vector<Sale>& parts, const std::string& me) {
         };
         if (!s.id.empty()) { give(s.id, s.money); continue; }
         // nobody can be named for this part: everyone who is here, alike
-        if (all.empty()) give(me, work_nobodys(s.money, me));
-        for (const Who& w : all) give(w.id, work_nobodys(s.money / (double)all.size(), w.id));
+        if (all.empty()) give(me, s.money);
+        for (const Who& w : all) give(w.id, s.money / (double)all.size());
     }
     changed();
 }
@@ -128,7 +125,6 @@ void pay_rename(const std::string& from, const std::string& to) {
 PayList pay_list(bool on) { PayList l = g_list; l.on = on; return l; }
 void pay_account(bool saved) {
     if (saved ? g_taken.saved() : g_taken.lost()) changed();
-    work_account(saved);                                 // what jobs paid is kept in their own file
 }
 bool pay_heard(const PayList& l, const std::string& me) {
     const double d = g_taken.due(l, me, g_ready && account_watched());

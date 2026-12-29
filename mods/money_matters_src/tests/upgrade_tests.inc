@@ -1,6 +1,6 @@
 // Upgrades. In tests.cpp: #include "upgrade_tests.inc" above main, upgrade_rules(); next to the other groups, and
 // upgrade_exe(g); at the end of exe().
-#include "../core/upgrade_rules.cpp"
+#include "upgrade_rules.h"
 #include "../game/upgrades.h"
 
 static void upgrade_rules() {

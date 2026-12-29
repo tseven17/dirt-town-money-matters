@@ -1,10 +1,11 @@
-"""Build and test Money Matters (loader DLL mod). Run: python -I mods/money_matters_src/build.py [test] [pictures=<folder>]
+"""Build and test Money Matters (loader DLL mod). Run: python -I mods/money_matters_src/build.py [test | pair] [pictures=<folder>]
 With pictures the panel's pages are drawn outside the game into that folder. Older releases' zips stay.
 Objects and the test exe go to a temp dir. Needs MSVC and the installed game (read only, for the tests)."""
 import pathlib, re, shutil, subprocess, sys, tempfile, zipfile
 SRC = pathlib.Path(__file__).resolve().parent
 OUT = SRC.parent / "money_matters"
 TYPES = SRC.parent / "vehicle_search_src/core"            # its rules for what type a machine is
+KEYS = SRC.parent / "shared/t7_keys"
 LOADER = SRC.parents[1] / "vendor/DirtTownModLoader"
 VC = r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
 EXE = r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town\dirttown.exe"
@@ -16,28 +17,30 @@ SHOTS = next((pathlib.Path(a[9:]).resolve() for a in sys.argv if a.startswith("p
 for f in [*SRC.glob("core/*"), *SRC.glob("game/*")]:     # see core/plain.h
     if f.name != "plain.h" and (bad := re.search(r"\b(s?n?printf|strto[df]|ato[fF]|sto[df]|sscanf|strftime|\w*stream)\b *[(>]", f.read_text())): sys.exit(f"{f.name}: use core/plain.h, not {bad[1]}")
 with tempfile.TemporaryDirectory() as t:
-    cl = f'cl /nologo /O2 /Gw /MT /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /W3 /I "{SRC}\\core" /I "{SRC}\\game" /I "{TYPES}"'
-    core = " ".join(f'"{SRC}\\core\\{f}.cpp"' for f in ("scores", "activity", "awards", "machine_types", "jobs", "desk")) + f' "{TYPES}\\types.cpp"'
+    cl = f'cl /nologo /O2 /Gw /MT /guard:cf /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /W3 /I "{SRC}\\core" /I "{SRC}\\game" /I "{TYPES}" /I "{KEYS}"'
+    core = " ".join(f'"{SRC}\\core\\{f}.cpp"' for f in ("scores", "activity", "awards", "machine_types", "upgrade_rules")) + f' "{TYPES}\\types.cpp"'
     ui = f'/I "{LOADER}\\sdk" /I "{IM}" /DIMGUI_USER_CONFIG="\\"imgui_parts.h\\""'
     im = " ".join(f'"{IM}\\{f}.cpp"' for f in ("imgui", "imgui_draw", "imgui_tables", "imgui_widgets"))
-    dll = f'rc /nologo /fo version.res "{SRC}\\mod\\version.rc" || exit /b 1\n{cl} /Brepro /experimental:deterministic /pathmap:"{t}"=src\\build\\obj /pathmap:"{SRC.parents[1]}"=src /DNDEBUG {ui} "{SRC}\\game\\*.cpp" "{SRC}\\core\\*.cpp" "{TYPES}\\types.cpp" {im} version.res /LD /Fe:money_matters.dll /link /Brepro /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib ucrt.lib user32.lib || exit /b 1\n'        # as in build.bat, which says what they are for: both must give the same file
+    dll = f'rc /nologo /fo version.res "{SRC}\\mod\\version.rc" || exit /b 1\n{cl} /Brepro /experimental:deterministic /pathmap:"{t}"=src\\build\\obj /pathmap:"{SRC.parents[1]}"=src /DNDEBUG {ui} "{SRC}\\game\\*.cpp" "{SRC}\\core\\*.cpp" "{TYPES}\\types.cpp" {im} version.res /LD /Fe:money_matters.dll /link /Brepro /guard:cf /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib ucrt.lib user32.lib || exit /b 1\n'        # as in the public repo's build.bat, which says what they are for: both must give the same file
     shots = f'"{SHOTS}"' if SHOTS else ""
     if SHOTS: SHOTS.mkdir(parents=True, exist_ok=True)
-    pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} "{SRC}\\core\\upgrade_rules.cpp" {im} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n')
+    pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} {im} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n')
+    pair = (f'mkdir pair\n{cl.replace(" /guard:cf", "")} /Fopair\\ {ui.replace("imgui_parts.h", "../../sdk/imconfig_game.h")} /DIMGUI_DISABLE_DEBUG_TOOLS /I "{TYPES}\\..\\game" "{SRC}\\tests\\pair_test.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\game\\catalog.cpp" "{SRC}\\core\\lock_rules.cpp" {core} "{TYPES}\\..\\game\\bar.cpp" "{TYPES}\\favourites.cpp" "{TYPES}\\match.cpp" {im} /Fe:pair\\pair.exe /link user32.lib || exit /b 1\n'
+            f'.\\pair\\pair.exe "{EXE}" money_matters || exit /b 1\n.\\pair\\pair.exe "{EXE}" vehicle_search || exit /b 1\n')      # with the other mod of the same pages, in both load orders
     load = f'{cl} "{SRC}\\tests\\load_dll.cpp" /Fe:load_dll.exe || exit /b 1\n.\\load_dll.exe money_matters.dll || exit /b 1\n'
     bat = pathlib.Path(t, "b.bat")
     bat.write_text(f'@echo off\ncall "{VC}" >nul 2>nul\ncd /d "{t}"\n'
                    f'{cl} "{SRC}\\tests\\tests.cpp" {core} /Fe:tests.exe || exit /b 1\n'
                    f'.\\tests.exe "{EXE}" || exit /b 1\n'
-                   f'{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\spill_sim.cpp" {core} /Fe:sim.exe || exit /b 1\n'
-                   f'.\\sim.exe || exit /b 1\n'
-                   f'mkdir ups\n{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\upgrade_sim.cpp" "{SRC}\\game\\upgrades.cpp" "{SRC}\\core\\upgrade_rules.cpp" /Fe:ups\\ups.exe /link user32.lib || exit /b 1\n'
-                   f'"%CD%\\ups\\ups.exe" || exit /b 1\n'
+                   f'mkdir lock\n{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\lock_sim.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\core\\lock_rules.cpp" {core} /Folock\\ /Fe:lock.exe /link user32.lib || exit /b 1\n.\\lock.exe || exit /b 1\n'
                    f'{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\respawn_sim.cpp" "{SRC}\\game\\respawn.cpp" /Fe:respawn.exe || exit /b 1\n.\\respawn.exe || exit /b 1\n'
                    f'{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\pay_sim.cpp" "{SRC}\\game\\pay.cpp" /Fe:pay.exe || exit /b 1\n.\\pay.exe || exit /b 1\n'
-                   f'{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\work_sim.cpp" "{SRC}\\game\\work.cpp" {core} /Fe:work.exe || exit /b 1\n.\\work.exe || exit /b 1\n' + pages + ("" if "test" in sys.argv else dll + load))
+                   f'mkdir ups\n{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\upgrade_sim.cpp" "{SRC}\\game\\upgrades.cpp" "{SRC}\\core\\upgrade_rules.cpp" /Foups\\ /Fe:ups\\ups.exe /link user32.lib || exit /b 1\n'
+                   f'"%CD%\\ups\\ups.exe" || exit /b 1\n'
+                   + pages + pair + ("" if "test" in sys.argv else dll + load))
+    if "pair" in sys.argv: bat.write_text(f'@echo off\ncall "{VC}" >nul 2>nul\ncd /d "{t}"\n' + pair)      # that test alone
     if subprocess.run(["cmd", "/c", str(bat)]).returncode: sys.exit("build failed")
-    if "test" in sys.argv: sys.exit()
+    if {"test", "pair"} & {*sys.argv}: sys.exit()
     shutil.rmtree(OUT, ignore_errors=True)
     (OUT / "docs").mkdir(parents=True)
     shutil.copy2(pathlib.Path(t, "money_matters.dll"), OUT)
@@ -46,5 +49,8 @@ with tempfile.TemporaryDirectory() as t:
 ZIP = OUT.parent / f"money_matters_{version}.zip"        # the release: unpack into <game>/mods
 with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
     for f in sorted(OUT.rglob("*")):
-        if f.is_file(): z.write(f, f"{OUT.name}/{f.relative_to(OUT).as_posix()}")
+        if not f.is_file(): continue
+        i = zipfile.ZipInfo(f"{OUT.name}/{f.relative_to(OUT).as_posix()}", (2026, 1, 1, 0, 0, 0))      # one date for all: the same source gives the same zip
+        i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+        z.writestr(i, f.read_bytes())
 print("built", OUT, ZIP)

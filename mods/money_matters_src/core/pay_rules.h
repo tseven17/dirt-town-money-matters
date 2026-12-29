@@ -8,7 +8,7 @@
 #include <utility>
 
 namespace mm {
-// The host says what each player has earned from load-out trucks, or jobs, since its game began: a sum, not a payment, so a message
+// The host says what each player has earned from load-out trucks since its game began: a sum, not a payment, so a message
 // that comes twice or not at all changes nothing. Each guest pays itself what is new.
 // A sum can go back when the host's file does (a crash, a full disk, a copy put back). So each start of the host's game is a run with a
 // higher number, and says with which sums it began: a guest who was paid further than that goes on from there. Within a run

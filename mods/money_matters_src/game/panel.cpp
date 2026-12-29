@@ -10,7 +10,6 @@
 #include "awards.h"
 #include "machine_types.h"
 #include "plain.h"
-#include "work.h"
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -20,7 +19,7 @@
 
 namespace mm {
 namespace {
-enum class Page { Now, Work, Company, Records, Upgrades };
+enum class Page { Now, Contest, Records, Upgrades };
 bool g_open;
 Page g_page;
 int g_card;                                              // the open side of a player's card
@@ -151,7 +150,6 @@ void rows(const std::vector<Row>& v) {
             std::string s = std::to_string(r.loads) + (r.loads == 1 ? " load" : " loads") + (r.best > 0 ? ", the biggest " + money_text(r.best) : "");
             const auto o = ore_lines(r.ores);
             if (!o.empty()) s += ", mostly " + o[0].name;
-            if (r.tips + r.dumps + r.ways) s += "\nLost " + fmt("%.0f t", r.lost) + " worth " + money_text(r.lost_worth) + ": tipped over " + std::to_string(r.tips) + "x, dumped " + std::to_string(r.dumps) + "x, over the edge " + std::to_string(r.ways) + "x";
             tip((s + ". Click for the operator's card").c_str());
         }
         medal(dl, ImVec2(p.x + 16 * k, p.y + 18 * k), (13 + 2 * (float)glide("o" + r.id, over, 0, 16)) * k, r.money > 0.5 ? i + 1 : 0);
@@ -239,23 +237,6 @@ std::vector<Row> playing() {
     }
     return v;
 }
-// ore that was tipped out, dumped or dropped on the way, by who lost it
-void lost(const Board& b, bool live) {
-    std::vector<Row> v;
-    for (auto& r : b.rows) if (r.tips + r.dumps + r.ways) v.push_back(r);
-    if (v.empty() && !live) return;
-    std::stable_sort(v.begin(), v.end(), [](const Row& a, const Row& c) { return a.lost > c.lost; });
-    paper::Sub("Lost on the way");
-    if (v.empty()) paper::Note("Nothing yet. Ore that is dumped, falls off a truck or is lost in a tip-over shows here.");
-    for (int i = 0; i < (int)v.size() && i < 8; i++) {
-        const Row& r = v[i];
-        line(3000 + i, r.name + (r.dumps ? ", dumped " + std::to_string(r.dumps) + "x" : "") + (r.tips ? ", tipped over " + std::to_string(r.tips) + "x" : "") + (r.ways ? ", over the edge " + std::to_string(r.ways) + "x" : ""), fmt("%.0f t, ", r.lost) + money_text(r.lost_worth), false, false);
-    }
-    if (!live || g_view.old.empty()) return;
-    std::string who;
-    for (auto& n : g_view.old) who += (who.empty() ? "" : ", ") + clip(n, 30);
-    paper::Note((who + (g_view.old.size() == 1 ? " has" : " have") + " an older Money Matters: what they dump is not seen until they update.").c_str());
-}
 void board(const Board& b, bool live = false) {
     if (live) {
         rows(playing());
@@ -266,7 +247,6 @@ void board(const Board& b, bool live = false) {
         paper::Sub("What was delivered");
         ores(ores_of(b), &b);
     }
-    lost(b, live);
 }
 // alone there is still someone to beat: yourself
 void best_game(double mine) {
@@ -334,8 +314,7 @@ void stamp(const char* over, const std::string& text, const std::string& under) 
     ImGui::Dummy(ImVec2(full, 83 * k));
 }
 
-#include "panel_card.inc"      // badges, hours and upgrades on a player's card; the note that a badge was earned
-#include "panel_work.inc"      // jobs and companies
+#include "panel_card.inc"      // badges and hours on a player's card; the note that a badge was earned
 
 // theirs against yours: a bar that leans to who has more
 void versus(const char* what, double mine, double theirs, const std::string& m, const std::string& t) {
@@ -351,21 +330,6 @@ void versus(const char* what, double mine, double theirs, const std::string& m, 
     dl->AddRectFilled(ImVec2(p.x, y), ImVec2(p.x + mid, y + 7 * k), paper::kRed);
     dl->AddRectFilled(ImVec2(p.x + mid, y), ImVec2(p.x + full, y + 7 * k), paper::Col(paper::kInk, 0.72f));
     dl->AddRectFilled(ImVec2(p.x + full * 0.5f - 1 * k, y - 2 * k), ImVec2(p.x + full * 0.5f + 1 * k, y + 9 * k), paper::kPaper);
-}
-// the Steam picture, clipped to the card like a pass photo
-bool face(ImVec2 a, float size, const std::string& id) {
-    const uint32_t* px = steam_face(id);
-    if (!px) return false;
-    const float k = paper::S(), d = size / 32;
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(ImVec2(a.x - 2 * k, a.y - 2 * k), ImVec2(a.x + size + 2 * k, a.y + size + 2 * k), IM_COL32(250, 248, 240, 255));
-    for (int y = 0; y < 32; y++)
-        for (int x = 0, e; x < 32; x = e) {
-            for (e = x + 1; e < 32 && px[y * 32 + e] == px[y * 32 + x]; e++) {}
-            dl->AddRectFilled(ImVec2(a.x + x * d, a.y + y * d), ImVec2(a.x + e * d, a.y + (y + 1) * d), px[y * 32 + x] | 0xFF000000);
-        }
-    paper::Frame(dl, ImVec2(a.x - 2 * k, a.y - 2 * k), ImVec2(a.x + size + 2 * k, a.y + size + 2 * k), paper::Px(1.5f), paper::kInk);
-    return true;
 }
 void cheers(const std::string& id, const std::string& name) {
     if (id == g_view.me || !g_view.online.count(id)) return;
@@ -391,12 +355,10 @@ void profile(const std::string& id) {
     const std::string trade = trade_word(p);
     ImVec2 a = ImGui::GetCursorScreenPos();
     // name, title and trade, and how far the next title is
-    const bool photo = face(ImVec2(a.x + 3 * k, a.y + 4 * k), 44 * k, id);
-    if (place && photo) medal(dl, ImVec2(a.x + 47 * k, a.y + 45 * k), 10 * k, place);
-    else if (place) medal(dl, ImVec2(a.x + 21 * k, a.y + 25 * k), 19 * k, place);
-    const float x = a.x + (photo ? 62 : place ? 50 : 0) * k;
+    if (place) medal(dl, ImVec2(a.x + 21 * k, a.y + 25 * k), 19 * k, place);
+    const float x = a.x + (place ? 50 : 0) * k;
     { paper::Font f(paper::fBlack, 25); dl->AddText(ImVec2(x, a.y + 2 * k), paper::kInk, cut(all.name.empty() ? p.name : all.name, a.x + full - x).c_str()); }
-    ImGui::Dummy(ImVec2(full, (photo ? 55 : 50) * k));
+    ImGui::Dummy(ImVec2(full, 50 * k));
     if (p.hours > 0) {
         const Title t = title_of(p.hours);
         std::string s = t.name;
@@ -412,7 +374,6 @@ void profile(const std::string& id) {
     }
     {
         std::string s = !g_view.online.count(id) ? "Not in this game" : p.driving.empty() ? (g_view.modded.count(id) && !p.machines.empty() ? "On foot now" : "Playing now") : "Now in: " + p.driving;
-        if (p.level) s += ", Steam level " + std::to_string(p.level);
         if (p.ping && g_view.online.count(id)) s += ", ping " + std::to_string(p.ping) + " ms";
         paper::Note(s.c_str());
     }
@@ -431,11 +392,7 @@ void profile(const std::string& id) {
         box(a, w, h, "LOADS", std::to_string((int)glide("p1", loads, 0, 6)));
         box(ImVec2(a.x + w + gap, a.y), w, h, "AVERAGE LOAD", loads ? money_text(p.money / loads) : "-");
         box(ImVec2(a.x + 2 * (w + gap), a.y), w, h, "BIGGEST LOAD", std::max(all.best, p.best_sale) > 0 ? money_text(std::max(all.best, p.best_sale)) : "-");
-        a.y += h + gap;
-        box(a, w, h, "TIPPED OVER", std::to_string(all.tips));
-        box(ImVec2(a.x + w + gap, a.y), w, h, "OTHER SPILLS", std::to_string(all.dumps + all.ways));
-        box(ImVec2(a.x + 2 * (w + gap), a.y), w, h, "ORE LOST", all.lost > 0 ? fmt("%.0f t", all.lost) : "-");
-        ImGui::Dummy(ImVec2(full, 2 * h + gap + 2 * k));
+        ImGui::Dummy(ImVec2(full, h + 2 * k));
         paper::Sub("Delivered in all games");
         ores(all.ores, nullptr);
         if (id == g_view.me) return;
@@ -460,7 +417,7 @@ void profile(const std::string& id) {
         const float w = std::floor((full - 2 * gap) / 3), h = 41 * k;
         auto dash = [](double v) { return v > 0 ? money_text(v) : std::string("-"); };
         const std::pair<const char*, std::string> cells[] = {
-            {"EARNED", money_text(glide("p1", p.money, 0, 6))}, {"THIS GAME", money_text(glide("p2", here, 0, 6))}, id == g_view.me || p.account > 0 ? std::pair<const char*, std::string>{"IN THE BANK", p.account > 0 ? money_text(glide("p3", p.account, 0, 6)) : "-"} : std::pair<const char*, std::string>{"DELIVERIES", std::to_string(std::max(all.loads, p.loads))},
+            {"EARNED", money_text(glide("p1", p.money, 0, 6))}, {"THIS GAME", money_text(glide("p2", here, 0, 6))}, id == g_view.me ? std::pair<const char*, std::string>{"IN THE BANK", p.account > 0 ? money_text(glide("p3", p.account, 0, 6)) : "-"} : std::pair<const char*, std::string>{"DELIVERIES", std::to_string(std::max(all.loads, p.loads))},
             {"BEST GAME", dash(p.best_game)}, {"BEST DELIVERY", dash(p.best_sale)}, {"DELIVERED", fmt("%.0f t", glide("p4", all.tonnes, 0, 6))},
             {"CONTESTS WON", std::to_string(p.wins)}, {"CHEERS RECEIVED", std::to_string(p.cheers)}, {"GAMES WITH SALES", p.games ? std::to_string(p.games) : "-"}};
         for (int i = 0; i < 9; i++) box(ImVec2(a.x + (i % 3) * (w + gap), a.y + (i / 3) * (h + gap)), w, h, cells[i].first, cells[i].second);
@@ -561,6 +518,48 @@ void contest_page() {
     paper::Note("Everyone in the game takes part, and what they deliver from now on counts. The winner gets it on their card. Alone it is you against the clock.");
 }
 
+void lock_lines() {                                       // the host's rule: modded vehicles are bought in the station's SHOP
+    const char* why = nullptr;
+    if (!lock_available(&why)) { if (g_view.lock) paper::Note((std::string("Modded vehicles are free for now: ") + why + ".").c_str()); return; }
+    if (!is_guest() && paper::Button(g_view.lock ? "Modded vehicles: buy first" : "Modded vehicles: free", ImVec2(0, 0), g_view.lock)) {
+        if (!ml->SetSetting(MOD, "buy modded vehicles", g_view.lock ? "false" : "true")) ml->Toast("The settings file cannot be written");
+        g_view_at = 0;
+    }
+    if (!g_view.lock) return;
+    auto price = [](int p) { return p > 0 ? money_text(p) : std::string("free"); };
+    const Prices& p = g_view.prices;
+    paper::Note(("Buy modded ones in the station's SHOP tab, once each. Vehicles: " + price(p.vehicle) + ", trailers: " + price(p.trailer) + ", attachments: " + price(p.attachment) + ".").c_str());
+}
+void pay_lines() {                                        // the host's rule: who gets the money
+    const char* why = nullptr;
+    if (!pay_available(&why)) { if (g_view.pay) paper::Note((std::string("Everyone is paid for every delivery: ") + (why ? why : "the rule is off") + ".").c_str()); return; }
+    if (is_guest()) { if (g_view.pay) paper::Note("Only who delivers is paid. A load-out truck pays whoever filled it."); return; }
+    if (paper::Button(g_view.pay ? "Pay: who delivers" : "Pay: the whole crew", ImVec2(0, 0), g_view.pay)) {
+        if (!ml->SetSetting(MOD, "only who delivers is paid", g_view.pay ? "false" : "true")) ml->Toast("The settings file cannot be written");
+        g_view_at = 0;
+    }
+    if (!g_view.pay || g_view.shared.empty()) return;
+    std::string t = "Still paid a share of everything, until they have Money Matters 1.2 or newer: ";
+    for (size_t i = 0; i < g_view.shared.size(); i++) t += (i ? ", " : "") + clip(g_view.shared[i], 40);
+    paper::Note((t + ".").c_str());
+}
+void respawn_lines() {                                   // the host's rule for Backspace and the station's RESPAWN
+    const RespawnRule& r = g_view.respawn;
+    const char* why = nullptr;
+    const bool works = respawn_available(&why);
+    if (!works) { if (r.mode) paper::Note((std::string("Teleporting is as the game has it: ") + (why ? why : "the rule is off") + ".").c_str()); return; }
+    static const char* const says[] = {"Teleporting: allowed", "Teleporting: at a cost", "Teleporting: no vehicles", "Teleporting: off"};
+    if (!is_guest() && paper::Button(says[r.mode], ImVec2(0, 0), r.mode != 0)) {
+        if (!ml->SetSetting(MOD, "teleporting", tele_word((r.mode + 1) % 4))) ml->Toast("The settings file cannot be written");
+        g_view_at = 0;
+    }
+    std::string t;
+    if (r.mode == kTeleNoVehicles) t = "Vehicles cannot be respawned with Backspace or from the station while they stand away from it. On foot you can.";
+    else if (r.mode == kTeleOff) t = "Nobody can respawn with Backspace, and the station cannot fetch or send back what stands away from it. Falling off the map still brings you back.";
+    else if (r.mode == kTelePaid) t = "Respawning a vehicle from away costs money, and it is sent back only from near the station.";
+    if (r.mode == kTelePaid && r.cost > 0) t += " Your next one: " + money_text(respawn_next()) + (r.climb > 0 ? ", and more each time." : ".");
+    if (!t.empty()) paper::Note(t.c_str());
+}
 void upgrades_page() {
     paper::Sub("Better machines");
     const char* why = nullptr;
@@ -600,42 +599,6 @@ void upgrades_page() {
         ImGui::PopID();
     }
 }
-void paid_line() {                                       // the board counts worth: say so where less was paid
-    const double less = cut_of(g_view.jobs, g_view.me);
-    if (!g_view.jobs_on || less < 1) return;
-    line(1997, "Paid to you so far", money_text(std::max(0.0, my_money() - less)), false, false);
-    paper::Note((money_text(less) + " less than the worth on this board, for ore that was not for a job. Jobs on the Work page pay in full" + (is_guest() ? "; the host sets the percent for other ore." : "; you can change the percent for other ore there.")).c_str());
-}
-void pay_lines() {                                        // the host's rule: who gets the money
-    const char* why = nullptr;
-    if (!pay_available(&why)) { if (g_view.pay) paper::Note((std::string("Everyone is paid for every delivery: ") + (why ? why : "the rule is off") + ".").c_str()); return; }
-    if (is_guest()) { if (g_view.pay) paper::Note("Only who delivers is paid. A load-out truck pays whoever filled it."); return; }
-    if (paper::Button(g_view.pay ? "Pay: who delivers" : "Pay: the whole crew", ImVec2(0, 0), g_view.pay)) {
-        if (!ml->SetSetting(MOD, "only who delivers is paid", g_view.pay ? "false" : "true")) ml->Toast("The settings file cannot be written");
-        g_view_at = 0;
-    }
-    if (!g_view.pay || g_view.shared.empty()) return;
-    std::string t = "Still paid a share of everything, until they have Money Matters 1.2 or newer: ";
-    for (size_t i = 0; i < g_view.shared.size(); i++) t += (i ? ", " : "") + clip(g_view.shared[i], 40);
-    paper::Note((t + ".").c_str());
-}
-void respawn_lines() {                                   // the host's rule for Backspace and the station's RESPAWN
-    const RespawnRule& r = g_view.respawn;
-    const char* why = nullptr;
-    const bool works = respawn_available(&why);
-    if (!works) { if (r.mode) paper::Note((std::string("Teleporting is as the game has it: ") + (why ? why : "the rule is off") + ".").c_str()); return; }
-    static const char* const says[] = {"Teleporting: allowed", "Teleporting: at a cost", "Teleporting: no vehicles", "Teleporting: off"};
-    if (!is_guest() && paper::Button(says[r.mode], ImVec2(0, 0), r.mode != 0)) {
-        if (!ml->SetSetting(MOD, "teleporting", tele_word((r.mode + 1) % 4))) ml->Toast("The settings file cannot be written");
-        g_view_at = 0;
-    }
-    std::string t;
-    if (r.mode == kTeleNoVehicles) t = "Vehicles cannot be respawned with Backspace or from the station while they stand away from it. On foot you can.";
-    else if (r.mode == kTeleOff) t = "Nobody can respawn with Backspace, and the station cannot fetch or send back what stands away from it. Falling off the map still brings you back.";
-    else if (r.mode == kTelePaid) t = "Respawning a vehicle from away costs money.";
-    if (r.mode && r.cost > 0) t += " Ordering a second one of a kind costs too. Your next: " + money_text(respawn_next()) + (r.climb > 0 ? ", and more each time." : ".");
-    if (!t.empty()) paper::Note(t.c_str());
-}
 bool g_earlier;                                          // the Records page shows earlier games, else everyone over all games
 void earlier() {
     const Board* b = nullptr;
@@ -667,7 +630,7 @@ void earlier() {
 void opened() {
     ImGui::Dummy(ImVec2(0, 7 * paper::S()));               // room under the clip
     if (paper::Title("MONEY MATTERS", "Make it small")) g_open = false;
-    static const char* const tabs[] = {"This game", "Work", "Company", "Records", "Upgrades"};
+    static const char* const tabs[] = {"This game", "Contest", "Records", "Upgrades"};
     const int hit = paper::ButtonRow(tabs, g_who.empty() ? (int)g_page : -1, 10);
     if (hit >= 0) { g_page = (Page)hit; g_board.clear(); g_who.clear(); turn(); }
     ImGui::Dummy(ImVec2(0, 3 * paper::S()));
@@ -680,20 +643,12 @@ void opened() {
         badge_strip();
         paper::Sub(clip(g_view.now.map, 60).c_str());
         board(g_view.now, true);
-        paid_line();
         if (g_view.now.rows.size() <= 1 && my_money() > 0.5) best_game(my_money());   // nothing earned here yet: only this game's $0
         if (g_view.no_host_mod) paper::Note("The host has no Money Matters: this board starts when you join, and nobody is named for the load-out's trucks.");
-        const char* why = nullptr;
-        if (!lock_available(&why)) { if (g_view.lock) paper::Note((std::string("Modded vehicles are free: ") + (why ? why : "the lock is off") + ".").c_str()); }
-        else if (is_guest()) { if (g_view.lock) paper::Note("The host wants modded vehicles bought in the shop before you can order them."); }
-        else if (paper::Button(g_view.lock ? "Modded vehicles: buy first" : "Modded vehicles: free", ImVec2(0, 0), g_view.lock)) {
-            if (!ml->SetSetting(MOD, "buy modded vehicles", g_view.lock ? "false" : "true")) ml->Toast("The settings file cannot be written");
-            g_view_at = 0;
-        }
+        lock_lines();
         pay_lines();
         respawn_lines();
-    } else if (g_page == Page::Work) work_page();
-    else if (g_page == Page::Company) company_page();
+    } else if (g_page == Page::Contest) contest_page();
     else if (g_page == Page::Upgrades) upgrades_page();
     else {
         static const char* const sides[] = {"All games", "Earlier games"};
@@ -777,10 +732,9 @@ void small() {
         { paper::Font f(paper::fMonoBold, 13); w = ImGui::CalcTextSize(left.c_str()).x; dl->AddText(ImVec2(a.x + s.x - w - 6 * k, p.y + 3.5f * k), c.left < 60 ? kGold : paper::kPaper, left.c_str()); }
         { paper::Font f(paper::fBlack, 12); dl->AddText(ImVec2(a.x + 8 * k, p.y + 3 * k), paper::kPaper, cut(t, s.x - w - 20 * k).c_str()); }
     }
-    strips += job_strips(ImVec2(a.x, a.y + h + strips), s.x);
     if (strips > 0) ImGui::Dummy(ImVec2(1, std::max(1.0f, strips - ImGui::GetStyle().ItemSpacing.y)));
     CURSORINFO mouse = {sizeof mouse};                   // while the game has the mouse, a click digs and does not mean this
-    if (over && ImGui::IsMouseClicked(0) && GetCursorInfo(&mouse) && (mouse.flags & CURSOR_SHOWING)) { g_open = true; turn(); }
+    if (over && ImGui::IsMouseClicked(0) && GetCursorInfo(&mouse) && (mouse.flags & CURSOR_SHOWING)) { g_open = true; g_view_at = 0; turn(); }
 }
 
 void draw() {
@@ -822,7 +776,7 @@ void draw() {
     ImGui::PopStyleVar(3);
 }
 bool guarded_draw(bool panel) {
-    __try { if (panel) draw(); draw_pop(); draw_slip(); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    __try { if (panel) draw(); draw_pop(); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
 }  // namespace
 
@@ -831,7 +785,6 @@ void badge_pop(const std::vector<Earned>& made, bool first) {
     if (first || made.size() > 3) g_pops.push_back({-1, (int)made.size(), first});
     else for (auto& e : made) g_pops.push_back({e.kind, e.step, false});
 }
-void job_pop(const Task& t, double mine) { std::lock_guard<std::recursive_mutex> l(g_lock); if (g_slips.size() < 4) g_slips.push_back({t, mine}); }
 static ULONGLONG g_frame_at;
 static bool g_freed;
 void panel_rest() {
@@ -849,7 +802,7 @@ void panel_frame(uintptr_t site) {
     if (key || (ms - g_view_at >= 250 && (shown || g_open))) {
         g_view_at = ms;
         const Board was = g_view.now;
-        fill_view(g_view);
+        fill_view(g_view, g_open != key);                // a key opens it now, or closes it
         g_moving = yes("animations");
         char key_name[48] = "";
         ml->KeyName(MOD, "open key", key_name, sizeof key_name);
@@ -883,7 +836,7 @@ void panel_frame(uintptr_t site) {
     }
     if (g_freed != g_open) { g_freed = g_open; ml->FreeMouse(MOD, g_open); }
     bool pops;
-    { std::lock_guard<std::recursive_mutex> l(g_lock); pops = !g_pops.empty() || !g_slips.empty(); if (pops) g_moving = yes("animations"); }
+    { std::lock_guard<std::recursive_mutex> l(g_lock); pops = !g_pops.empty(); if (pops) g_moving = yes("animations"); }
     const bool panel = g_view.ready && (shown || g_open);
     if (!site || !ui || (!panel && !pops)) return;
     paper::Begin(g);

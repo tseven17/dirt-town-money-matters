@@ -190,24 +190,15 @@ static void after_review() {
     { Store k = g; trim_store(k, "9me", "h0"); CHECK(find_board(k, "h0") && k.boards.size() == 401); }       // the one in use stays
     trim_store(g, "9me");
     CHECK(find_board(g, "mine") && g.boards.size() == 401 && g.profiles.size() == 400 && g.profiles.count("9me") && find_board(g, "h899") && !find_board(g, "h1"));
-    // ore that never arrived: counted, written down, taken back by a load, moved to the Steam id
+    // ore that never arrived, as versions before 2.0 counted it
     Store q; Board* w = &start_game(q, "v", "Valley", -1, 1, "w");
-    add_spill(*w, "n:Bo", "Bo", 9000, 15, true, 100); add_spill(*w, "n:Bo", "Bo", 600, 3, false, 200); add_spill(*w, "n:Bo", "Bo", NAN, 3, false, 200);
-    rename_id(*w, "n:Bo", "2");
-    CHECK(read_store(write_store(q), t) && t.boards[0].rows[0].tips == 1 && t.boards[0].rows[0].dumps == 1 && near_(t.boards[0].rows[0].lost, 18) && t.boards[0].spills.size() == 2);
-    {   // ore lost on the way: its own count, in files and messages; files from before read as they did
-        Store n, r; Board& nb = start_game(n, "w", "Valley", 0, 1, "w1"); add_spill(nb, "n:Bo", "Bo", 100, 2, false, 10, true); add_spill(nb, "n:Bo", "Bo", 900, 8, true, 20);
-        CHECK(add_to_tip(nb, "n:Bo", 100, 1, 30, 50) && !add_to_tip(nb, "n:Bo", 100, 1, 90, 50) && nb.rows[0].tips == 1 && near_(nb.rows[0].lost, 11));
-        CHECK(read_store(write_store(n), r) && r.boards[0].rows[0].ways == 1 && r.boards[0].rows[0].dumps == 0 && r.boards[0].spills[0].way && !r.boards[0].spills[1].way && overall(r)[0].ways == 1);
-        CHECK(read_message(write_message(&nb, {}, nullptr), r) && r.boards[0].rows[0].ways == 1);
-        CHECK(tip_ore_back(nb, "n:Bo", 9) && nb.rows[0].tips == 1 && near_(nb.rows[0].lost, 2) && take_spill_back(nb, "n:Bo", 2, false, true) && nb.rows[0].ways == 0 && near_(nb.rows[0].lost, 0));
-        std::string old = write_store(n); size_t at = old.find("\nR"), end = old.find('\n', at + 1), tab = old.rfind('\t', end); old.erase(tab, end - tab);      // as 1.3 wrote it
-        CHECK(read_store(old, r) && r.boards[0].rows[0].tips == 1 && r.boards[0].rows[0].ways == 0);
-        CHECK(hauls("mj_dt10", true) && !hauls("mj_grader", false) && hauls("cat_d400", true) && !hauls("cat_d9", false));
+    add_sale(*w, "n:Bo", "Bo", 5, 1, 1, 1); rename_id(*w, "n:Bo", "2");
+    {   // 1.x's figures of ore that never arrived stay in the file, also the oldest of them, and go nowhere else
+        Row& r = w->rows[0]; r.tips = 1; r.dumps = 2; r.lost = 18; r.lost_worth = 9600; r.ways = 3;
+        const std::string f = write_store(q); CHECK(read_store(f, t) && t.boards[0].rows[0].tips == 1 && t.boards[0].rows[0].dumps == 2 && near_(t.boards[0].rows[0].lost, 18) && t.boards[0].rows[0].ways == 3 && write_store(t) == f);
+        std::string old = f; const size_t at = old.find("\nR"), end = old.find('\n', at + 1), tab = old.rfind('\t', end); old.erase(tab, end - tab);      // as 1.3 wrote it
+        CHECK(read_store(old, t) && t.boards[0].rows[0].tips == 1 && t.boards[0].rows[0].ways == 0);
     }
-    CHECK(near_(start_game(t, "v", "Valley", 150, 2, "x").rows[0].lost, 15) && t.boards[0].rows[0].dumps == 0 && overall(t)[0].tips == 1);
-    CHECK(hauls("delivered_belaz75710_2", false) && hauls("kenworth_w900", true) && !hauls("gh_94h", false) && hauls("mammoth", false) && hauls("man_tgs_kipper", false) && !hauls("excavator_2", true) && !hauls("loader", true) && !hauls("cat988_native", true));
-    CHECK(is_plant("tr300") && is_plant("cone_crusher_2") && !is_plant("haul_truck_1"));
     // long save paths, letters cut whole, a message of nothing but line ends
     Store p; start_game(p, std::string(600, 'x'), "V", -1, 1, "p").loose_money = 5;
     CHECK(read_store(write_store(p), t) && t.boards[0].save.size() == 600);
@@ -216,6 +207,7 @@ static void after_review() {
 
 static uint32_t rel(const uint8_t* g, uint32_t site) { int32_t r; memcpy(&r, g + site + 1, 4); return site + 5 + r; }
 #include "lock_tests.inc"
+#include "account_tests.inc"
 #include "upgrade_tests.inc"
 #include "respawn_tests.inc"
 #include "pay_tests.inc"
@@ -223,8 +215,7 @@ static void exe(const char* path) {
     auto g = (const uint8_t*)LoadLibraryExA(path, nullptr, DONT_RESOLVE_DLL_REFERENCES);
     if (!g) { fails++; printf("cannot map the exe (%lu)\n", GetLastError()); return; }
     using namespace rva;
-    for (auto [site, target] : {std::pair{kSellPoint, kBookSale}, {kSellTruck, kBookSale}, {kPeerSaleCall, kPeerSale}, {kNetCalls[0], kNetPass}, {kNetCalls[1], kNetPass},
-                                {kHarvestCall, kHarvest}, {kLandCalls[0], kRemoveGrain}, {kLandCalls[1], kRemoveGrain}, {kPourCall, kSpawnGrain}})
+    for (auto [site, target] : {std::pair{kSellPoint, kBookSale}, {kSellTruck, kBookSale}, {kPeerSaleCall, kPeerSale}, {kNetCalls[0], kNetPass}, {kNetCalls[1], kNetPass}})
         if (g[site] != 0xE8 || rel(g, site) != target) { fails++; printf("FAIL call %X\n", site); }
     auto has = [&](uint32_t at, std::initializer_list<int> want) {
         int i = 0;
@@ -237,15 +228,13 @@ static void exe(const char* path) {
     lock_exe(g);
     respawn_exe(g);
     pay_exe(g);
+    account_exe(g);
     upgrade_exe(g);
     has(0x1168D0E, {0x41, 0x8B, 0x97, 0xE4, 0x2B, 0, 0});            // the tick it was loaded at
     has(0xFCF2E5, {0x49, 0x8B, 0x96, 0x78, 0x5C, 0, 0});             // the site's title
     has(0xF5716E, {0x48, 0x8B, 0x81, 0x30, 0x63, 1, 0});             // the crew's count
     has(0x1009CE0, {0x48, 0x8B, 0x91, 0x98, 0x59, 1, 0});            // the feeder
     has(0x11D689E, {0x48, 0x8B, 0x81, 0x60, 0x57, 1, 0});            // the machines
-    has(0xF1BBFD, {0x49, 0x8B, 0x8E, 0x60, 0x67, 2, 0});             // which load each grain lies in
-    has(0xF1BFE6, {0x49, 0x03, 0x9E, 0x90, 0x4F, 0, 0});             // the grains
-    has(0xDB33E8, {0x48, 0x8B, 0x8B, 0xC8, 0x0F, 0, 0});             // what has fallen over
     {   // the logbook as the game itself counts in it, and how a wheel meets the ground: a plain one, a roller's drum
         using namespace act_at;
         auto disp = [&](uint32_t at, uint32_t want) { if (*(const uint32_t*)(g + at) != want) { fails++; printf("FAIL offset at %X\n", at); } };
@@ -260,17 +249,14 @@ static void exe(const char* path) {
 
 #include "activity_tests.inc"
 #include "award_tests.inc"
-#include "desk.h"
-#include "jobs_tests.inc"
-#include "desk_tests.inc"
 #include "review_tests.inc"
 static void one_game() {                                 // the scores file is one game's at a time, and free again after it
     const std::wstring p = (std::filesystem::temp_directory_path() / ("mm_test_" + std::to_string(GetCurrentProcessId()) + ".lock")).wstring();
     HANDLE a = nullptr, b = nullptr;
     CHECK(hold_alone(p, a) && a && hold_alone(p, a) && !hold_alone(p, b) && !b);
     CloseHandle(a);
-    CHECK(!std::filesystem::exists(p) && hold_alone(p, b) && b);
-    CloseHandle(b);
+    CHECK(hold_alone(p, b) && b);                        // the empty file stays, only who has it open counts
+    CloseHandle(b); DeleteFileW(p.c_str());
     CHECK(hold_alone(L"C:\\no such folder\\x.lock", a = nullptr) && !a);        // no folder: nobody else can have it
 }
 static void files() {                                    // read_file.h
@@ -294,8 +280,12 @@ static void files() {                                    // read_file.h
 }
 #include "old_files_tests.inc"
 static void all() {
-    games(); trucks(); text(); names(); old_files(); ores(); after_review(); second_review(); lock_rules(); upgrade_rules(); respawn_rules(); pay_rules(); activity(); awards(); jobs_tests(); desk_tests(); review_tests();
+    games(); trucks(); text(); names(); old_files(); ores(); after_review(); second_review(); lock_rules(); upgrade_rules(); respawn_rules(); pay_rules(); activity(); awards(); review_tests();
     { Store a, b; a.upgrades = 10; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.upgrades == 10); a.upgrades = 0; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.upgrades == 0); }
+    {   // the price of a modded vehicle; a host before 2.0 says none
+        Store a, b; a.lock = true; a.price = 40000; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.lock && b.price == 40000 && b.trailer == 0);
+        a.trailer = 7; a.tool = 5; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.trailer == 7 && b.tool == 5 && read_message("MoneyMatters 1\nV\t1\t9\n", b) && b.price == 9 && b.trailer < 0 && b.tool < 0);
+        a.price = 0; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.price == 0 && read_message("MoneyMatters 1\nV\t1\nU\t10\n", b) && b.lock && b.price < 0 && b.upgrades == 10); }
 }
 int main(int argc, char** argv) {
     all(); one_game(); files();

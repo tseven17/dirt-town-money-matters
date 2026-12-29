@@ -9,10 +9,12 @@ static void respawn_rules() {
     CHECK(sane({9, -5, 999, -1}) == (RespawnRule{3, 0, 300, 0}));
     for (int why : {2, 3}) for (int mode = 0; mode < 4; mode++) CHECK(!key_refused(mode, why, true) && !key_refused(mode, why, false));     // off the map: always
     CHECK(!key_refused(0, 1, true) && !key_refused(1, 1, true) && key_refused(2, 1, true) && !key_refused(2, 1, false) && key_refused(3, 1, true) && key_refused(3, 1, false));
-    Move m{true, false, true, false};
+    Move m{.moves = true, .field = true};
     CHECK(!move_refused(0, m) && !move_refused(1, m) && move_refused(2, m) && move_refused(3, m));
-    m.task = true; CHECK(!move_refused(3, m));
-    CHECK(!move_refused(3, {true, false, false, false}) && move_refused(3, {true, true, false, false}) && !move_refused(3, {false, true, true, false}));
+    m.back = true; CHECK(!move_refused(0, m) && move_refused(1, m) && move_refused(3, m));      // for money it comes from anywhere, but is not sent back from there: ordering it anew would cost nothing
+    m.task = true; CHECK(!move_refused(1, m) && !move_refused(3, m));
+    CHECK(!move_refused(1, {.moves = true, .back = true, .station = true}));
+    CHECK(!move_refused(3, {.moves = true}) && move_refused(3, {.moves = true, .station = true}) && !move_refused(3, {.station = true, .field = true}));
     Climb c; c.paid(); c.paid(); CHECK(c.steps == 2);
     for (int i = 0; i < 1199; i++) c.play(r, 1);
     CHECK(c.steps == 2); c.play(r, 1); CHECK(c.steps == 1); c.play({1, 500, 50, 0}, 1e9); CHECK(c.steps == 1);
@@ -30,7 +32,7 @@ static void respawn_exe(const uint8_t* g) {
     has(0x978A1E, {0xC7, 0x84, 0x24, 0xDC, 0x0A, 0, 0, 2});
     has(0x974FDA, {0x83, 0xBC, 0x24, 0xDC, 0x0A, 0, 0, 1});          // 1 the player asked
     has(0x12BC0E3, {0x83, 0xFB, 0x03});                              // the window's cancel: 2, or 3 when the station is lost
-    call(0xD5A884, kAway); call(0xD5A806, kClass); call(0xD5A81C, kTaskHolds); call(0xFA72C6, kCharge);
+    call(0xD5A884, kAway); call(0xD5A806, kClass); call(0xD5A81C, kTaskHolds);
     has(0xD7785E, {0x80, 0xBC, 0x24, 0x22, 1, 0, 0, 0});             // request + 0x42: to the station
     has(0x13616D5, {0xC6, 0x84, 0x24, 0x82, 2, 0, 0, 1});            // RESPAWN sets it
     has(0x1361873, {0xC6, 0x84, 0x24, 0x80, 2, 0, 0, 0});            // DESPAWN: bring is 0

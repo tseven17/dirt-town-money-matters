@@ -1,7 +1,7 @@
 # Money Matters: a scoreboard of who made how much from delivering. Goes to <game>\mods\money_matters\.
 name = "Money Matters"
-version = "1.6"
-description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with jobs with deadlines and bonuses, your own company, player cards and badges to earn."
+version = "2.0"
+description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with contests, player cards and badges to earn, and rules for the host: who is paid, bought vehicles, teleporting."
 loader = "4.0"
 game = ["8bc760ee0dcf"]
 enabled = true
@@ -34,29 +34,29 @@ default = "true"
 help = "A slip on the screen when you earn a badge, one line to the others in your session, and theirs to you. false: badges still count and show on the cards."
 
 [[setting]]
-name = "spill messages"
-default = "true"
-help = "A note when someone tips a truck over, dumps ore or loses it on the way. false only counts it."
-
-[[setting]]
-name = "loading area"
-default = "12"
-help = "For the host: ore lost within this many metres of where the truck was loaded does not count (0 to 200). 12 is about a truck's length."
-
-[[setting]]
 name = "buy modded vehicles"
 default = "false"
-help = "When you host: true means modded vehicles have to be bought in the shop before the station brings them. false: they are free. The big scoreboard has a button for it."
+help = "When you host: true means each player buys a modded vehicle, trailer or attachment once, in the SHOP tab of the station, before the station brings it. The other tabs show only what they have. false: all of them are free. The big scoreboard has a button for it."
+
+[[setting]]
+name = "modded vehicle price"
+default = "75000"
+help = "When you host and modded vehicles have to be bought: what each of them costs (0 to 100000000; 0 is free)."
+
+[[setting]]
+name = "modded trailer price"
+default = "30000"
+help = "The same for each modded trailer (0 to 100000000; 0 is free)."
+
+[[setting]]
+name = "modded attachment price"
+default = "10000"
+help = "The same for each modded attachment (0 to 100000000; 0 is free)."
 
 [[setting]]
 name = "share profile"
 default = "true"
-help = "Lets friends in your session see your card: hours per machine, personal bests, ores, badges, upgrade levels, what your hours went into and the machine you are in. false sends only your name, score, all-games total, deliveries, contests won and cheers and, in a game with jobs, your sales for them and your clicks."
-
-[[setting]]
-name = "share bank balance"
-default = "false"
-help = "true also shows the others in your session what you have in the bank, on your card. false: only you see it."
+help = "Lets friends in your session see your card: hours per machine, personal bests, ores, badges, upgrade levels, what your hours went into and the machine you are in. false sends only your name, score, all-games total, deliveries, contests won and cheers."
 
 [[setting]]
 name = "upgrades"
@@ -76,12 +76,12 @@ help = "When you host: true = the player who sells a load gets all of its money,
 [[setting]]
 name = "teleporting"
 default = "allowed"
-help = "When you host, for everyone: allowed = respawning as the game has it. paid = it works, but costs more each time. no vehicles = no respawning in a vehicle, and the station does not fetch or send back what stands away from it. off = the same, and no Backspace on foot either. Falling off the map always brings you back. The big scoreboard has a button for it."
+help = "When you host, for everyone: allowed = respawning as the game has it. paid = it works, but costs more each time, and a vehicle is sent back only from near the station. no vehicles = no respawning in a vehicle, and the station does not fetch or send back what stands away from it. off = the same, and no Backspace on foot either. Falling off the map always brings you back. The big scoreboard has a button for it."
 
 [[setting]]
 name = "respawn cost"
 default = "500"
-help = "When you host and teleporting is not allowed: what a player pays for the first respawn from away, and for ordering a second vehicle of a kind (0 to 1000000; 0 is free). The first of each kind is free."
+help = "When you host and teleporting is not allowed: what a player pays for the first respawn from away (0 to 1000000; 0 is free)."
 
 [[setting]]
 name = "respawn cost climb"
@@ -92,33 +92,3 @@ help = "When you host: how much more each next one costs, in percent (0 to 300).
 name = "respawn cost cools"
 default = "20"
 help = "When you host: minutes of play without a respawn that take the price one step down again (0 to 600; 0 is never)."
-
-[[setting]]
-name = "contracts"
-default = "true"
-help = "When you host: true = a job board with random jobs that pay a bonus, and companies. false = no jobs, and every sale is paid in full. The Work page has buttons for this and the next three."
-
-[[setting]]
-name = "pay outside jobs"
-default = "50"
-help = "When you host: what ore brings that is not for a job, in percent of its worth (0 to 100). 100 is the game's own pay. It holds for players with Money Matters 1.5 or newer; all others are paid in full by their own game."
-
-[[setting]]
-name = "job board size"
-default = "6"
-help = "When you host: how many jobs the board offers at a time (3 to 10). A company of level 3 or more brings extra places."
-
-[[setting]]
-name = "job deadlines"
-default = "true"
-help = "When you host: true = some jobs have to be done in time and bring more for it. false = no job has a time limit, and all bring the smaller bonus. The clock only runs while your save runs."
-
-[[setting]]
-name = "company names"
-default = "true"
-help = "Shows the names that players gave their companies. false shows plain Company 1, Company 2 instead. Only on your screen."
-
-[[setting]]
-name = "job messages"
-default = "true"
-help = "A note and a receipt when a job is taken, finished or fails, and when a sale paid less because it was not for a job. false only shows them on the Work page."

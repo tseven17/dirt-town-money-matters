@@ -6,13 +6,10 @@ namespace mm {
 const MLApi* ml; bool g_off; static std::vector<Who> here{{"H", "Host"}, {"G", "Guest"}, {"X", "Third"}};
 std::vector<Who> present() { return here; }
 void changed() {}
-static double nobody = 1;
 static std::map<std::string, unsigned long long> held; static bool watched = true;
 unsigned long long net_held(const std::string& id) { return held[id]; }
 bool account_watched() { return watched; }
-static int told_; void work_account(bool saved) { told_ += saved ? 1 : 100; }
 std::string money_text(double v) { return "$" + std::to_string((long long)v); }
-double work_nobodys(double money, const std::string& id) { return id == "X" ? money : money * nobody; }
 }
 using namespace mm; using namespace pay_at;
 static int fails;
@@ -38,9 +35,6 @@ int main() {
     pay_set(true);
     CHECK(sale(1200, true, false) == 1200 && sale(1200, false, false) == 0 && sale(1200, true, true) == 0);
     at<uint64_t>(site, kCrewCount) = 0; CHECK(sale(1200, true, false, 1) == 1200 && sale(1200, true, true, 1) == 1200); at<uint64_t>(site, kCrewCount) = 3;      // alone
-    // ore outside a job: only a part of this player's own sale is paid now, never of what others are to do with it
-    at<uint64_t>(site, kCrewCount) = 0; { const Share s = pay_share(site, true, false, 1); pay_next(s, 0.5); CHECK(own(1200, 1, nullptr) == 600 && peer(1200, 1, nullptr) == 1200); pay_next(Share::Game); CHECK(own(1200, 1, nullptr) == 1200); pay_next(s, 7); CHECK(own(1200, 1, nullptr) == 1200); pay_next(Share::Game); }
-    at<uint64_t>(site, kCrewCount) = 3; pay_next(Share::All, 0.5); CHECK(own(1200, 3, nullptr) == 600); pay_next(Share::None, 0.5); CHECK(own(1200, 3, nullptr) == 0); pay_next(Share::Game);
     // the host splits a truck: 300 its own, 600 the guest's, 300 nobody's
     pay_new_game(); money = 0; unsigned long long now_ = 1000; auto pass = [&](unsigned long long t) { now_ += t; pay_present(here, now_); };
     pass(0); held["G"] = held["X"] = 999;
@@ -66,7 +60,7 @@ int main() {
     // as a guest
     money = 0; pay_heard({"z", true, {}}, "G"); pay_heard({"z", true, {{"G", 250}}}, "G"); pay_heard({"z", true, {{"G", 250}}}, "G"); pay_tick(site); CHECK(money == 250);
     pay_account(false); pay_heard({"z", true, {{"G", 250}}}, "G"); pay_tick(site); CHECK(money == 500);        // the game closed before it wrote the account
-    pay_account(true); pay_account(false); pay_heard({"z", true, {{"G", 250}}}, "G"); pay_tick(site); CHECK(money == 500 && told_ == 201);
+    pay_account(true); pay_account(false); pay_heard({"z", true, {{"G", 250}}}, "G"); pay_tick(site); CHECK(money == 500);
     // where its saving cannot be hooked: paid at once, and never again
     watched = false; CHECK(pay_heard({"z", true, {{"G", 300}}}, "G")); pay_tick(site); pay_account(false); CHECK(!pay_heard({"z", true, {{"G", 300}}}, "G")); pay_tick(site); CHECK(money == 550); watched = true;
     // a guest whose host has not spoken yet: what is sure at once, the rest when it is known
@@ -85,7 +79,7 @@ int main() {
       PayTaken g; g.sums["old G"] = 90; g.runs["old G"] = one.run; CHECK(g.due(two, "G") == 0); held["G"] = now_ + 1000; pay_grown(); pay_truck({part("G", 25)}, "H"); pay_present({{"G", "Guest"}}, now_ += 100); CHECK(pay_grown() && !pay_grown() && g.due(pay_list(true), "G") == 25); }
     at<uint64_t>(site, kCrewCount) = 3;
     g_off = true; CHECK(sale(1200, true, false) == 700 && sale(1200, false, false) == 700);
-    g_off = false; nobody = 0.5; here = {{"H", "Host"}, {"X", "Third"}}; pay_new_game(); money = 0; pay_truck({part("", 200)}, "H"); pay_tick(site); CHECK(money == 50);      // unnamed ore is not for a job either
+    g_off = false; here = {{"H", "Host"}, {"X", "Third"}}; pay_new_game(); money = 0; pay_truck({part("", 200)}, "H"); pay_tick(site); CHECK(money == 100);      // unnamed ore is shared alike
     printf(fails ? "%d FAILED\n" : "pay sim passed\n", fails);
     return fails != 0;
 }

@@ -1,5 +1,5 @@
-// The purchase lock for modded vehicles: what one costs, who has bought what, whether an order may go. No game or
-// Windows in here. The hooks are game/lock.cpp (another name than this file's: both make an .obj in one folder).
+// The purchase lock for modded vehicles, trailers and attachments: who has bought what, whether an order may go. No game or Windows in here. What
+// asks is game/lock.cpp (another name than this file's: both make an .obj in one folder).
 #pragma once
 #include <cstdint>
 #include <set>
@@ -7,14 +7,12 @@
 #include <vector>
 
 namespace mm {
-struct ItemFile { std::string id, file; };               // file: relative to the mod's folder
-std::vector<ItemFile> items_of(const std::string& mod_toml);      // the [[item]] list; only plain paths inside the folder
-
-struct Stats { double tonnes = 0, kw = 0; bool engine = false, cut = false, grade = false, bed = false, tracked = false; };
-bool item_stats(const std::string& item_toml, Stats& out);        // false: it has no mass, so it gets no price
-double lock_price(const Stats&);                         // 8,000 to 100,000,000, two figures
-std::string lock_tagline(const Stats&);                  // "26 t, 447 kW, tracked, digs"
-
+// What the host asks for each modded item, by kind. 0: that kind need not be bought
+struct Prices {
+    int vehicle = 75000, trailer = 30000, attachment = 10000;
+    int of(int kind) const { return kind == 0 ? vehicle : kind == 1 ? attachment : kind == 2 ? trailer : 0; }      // the game's kinds; a pipe is never ours
+    bool operator==(const Prices&) const = default;
+};
 // The record of what a player bought: an id a line, # comments. Lines are only ever added.
 std::set<std::string> read_unlocks(const std::string& text);
 std::string add_unlocks(std::string text, const std::set<std::string>& ids, bool unsaved);  // unsaved: the game has not written the account since
@@ -41,10 +39,10 @@ struct Order {
     bool on = false;                                     // the host's switch
     bool bring = false;                                  // not a send back
     bool here = true;                                    // it calls a machine that is on the map already
-    bool priced = false;                                 // a modded vehicle that the shop sells because of us
+    bool modded = false;                                 // a modded item that has to be bought
     bool known = false;                                  // the game's owned list and our record could both be read
     bool owned = false;                                  // in either of them
 };
 bool may_order(const Order&);
-std::string refusal(const std::string& name, double price);       // fits the loader's toast (127 bytes)
+std::string refusal(const std::string& name, double price);    // fits the loader's toast (127 bytes)
 }  // namespace mm

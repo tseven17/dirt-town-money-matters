@@ -122,7 +122,6 @@ static void activity() {
         CHECK(parts_of(w, 0.5).size() == 2 && about(parts_of(w, 0.5)[0].share, 2 / 3.0, 1e-9) && parts_of(Work(), 0).empty() && parts_of(Work(), 5).size() == 1 && parts_of(w, 1.5001).size() == 2);
         Work x = w; x.add(w); CHECK(about(x.all[0].s, 7200, 1e-6) && about(x.by[0]["a"].t, 10, 1e-6));
     }
-    CHECK(!file_matters("tandemwalze", "Tandem Roller", 0) && !file_matters("man_dump", "MAN dump truck", 0) && file_matters("mj_wp25", "MJ WP25", 0) && !file_matters("mj_wp25", "MJ WP25", 2));      // whose own file is read, and whose is not
     // the classes, on the machines of the user's own logbook that the old word lists put in the wrong place
     struct { const char *id, *name; int want; } k[] = {{"tandemwalze", "Tandem Roller", 5}, {"compactor", "Compactor", 5}, {"mj_wp25", "MJ WP25", -1}, {"excavator", "Excavator", 0}, {"motorgrader_160m", "Motor Grader 160M", 4}, {"dozer", "Crawler dozer", 2},
         {"hauler", "Hauler", 3}, {"feeder", "Feeder", 7}, {"bagger288", "Bagger 288", 8}, {"dirtbike", "Dirtbike", 11}, {"large_loader", "Large loader", 1}, {"cz_line_striper", "Line Striper", 6}};

@@ -17,8 +17,8 @@ cd /d "%ROOT%build\obj"
 rc /nologo /fo version.res "%SRC%\mod\version.rc" || exit /b 1
 rem Brepro, deterministic, pathmap: the same source gives the same file. EHa: a fault in the mod lets go of its locks and is caught.
 rem Gw, OPT:REF, OPT:ICF: code and data nothing uses is left out, functions that are the same are kept once.
-rem MT without libucrt.lib, with ucrt.lib: the C++ runtime is in the DLL, the C runtime is the one of Windows 10 and 11, which the game uses too.
-cl /nologo /Brepro /experimental:deterministic /pathmap:"%ROOT:~0,-1%"=src /O2 /Gw /MT /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /W3 /DNDEBUG /I "%SRC%\core" /I "%SRC%\game" /I "%TYPES%" /I "%LOADER%\sdk" /I "%IM%" /DIMGUI_USER_CONFIG="\"imgui_parts.h\"" "%SRC%\game\*.cpp" "%SRC%\core\*.cpp" "%TYPES%\types.cpp" "%IM%\imgui.cpp" "%IM%\imgui_draw.cpp" "%IM%\imgui_tables.cpp" "%IM%\imgui_widgets.cpp" version.res /LD /Fe:"%OUT%\money_matters.dll" /link /Brepro /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib ucrt.lib user32.lib || exit /b 1
+rem guard:cf: Windows checks each jump through a pointer. MT without libucrt.lib, with ucrt.lib: the C++ runtime is in the DLL, the C runtime is the one of Windows 10 and 11, which the game uses too.
+cl /nologo /Brepro /experimental:deterministic /pathmap:"%ROOT:~0,-1%"=src /O2 /Gw /MT /guard:cf /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /W3 /DNDEBUG /I "%SRC%\core" /I "%SRC%\game" /I "%TYPES%" /I "%ROOT%mods\shared\t7_keys" /I "%LOADER%\sdk" /I "%IM%" /DIMGUI_USER_CONFIG="\"imgui_parts.h\"" "%SRC%\game\*.cpp" "%SRC%\core\*.cpp" "%TYPES%\types.cpp" "%IM%\imgui.cpp" "%IM%\imgui_draw.cpp" "%IM%\imgui_tables.cpp" "%IM%\imgui_widgets.cpp" version.res /LD /Fe:"%OUT%\money_matters.dll" /link /Brepro /guard:cf /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib ucrt.lib user32.lib || exit /b 1
 del /q "%OUT%\*.lib" "%OUT%\*.exp" 2>nul
 copy /y "%SRC%\mod\mod.toml" "%OUT%" >nul
 copy /y "%SRC%\mod\README.txt" "%OUT%" >nul

@@ -95,7 +95,7 @@ void show_act(const Act& a) {
 }
 void host_act(Act a, uint64_t from) {
     const ULONGLONG ms = GetTickCount64();
-    if (a.kind == 'p' || a.kind == 'q') { if (from) spill_heard(a); return; }
+    if (a.kind == 'p' || a.kind == 'q') return;          // versions before 2.0 tell of spills
     if (a.kind == 'a') {                                 // at most one in five seconds, so that nobody can fill a screen with them
         static std::map<std::string, ULONGLONG> said;
         ULONGLONG& last = said[a.from];

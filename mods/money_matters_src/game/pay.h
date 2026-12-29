@@ -11,7 +11,7 @@ bool pay_on();
 bool pay_available(const char** why = nullptr);
 Share pay_share(uintptr_t site, bool own, bool truck, int crew, bool others = false);          // for the sale that is about to be booked. others: share_of's
 void pay_unsure(bool unsure, bool on);                   // as a guest: the host has not said yet what holds. When it has: whether the rule is on
-void pay_next(Share, double part = 1);                   // around the game's booking. part: how much of it to pay now, when ore outside a job is worth less
+void pay_next(Share);                                    // around the game's booking
 void pay_new_game(const PayList& had = {});              // on the host: a loaded game goes on with its sums, as a new run
 void pay_present(const std::vector<Who>&, unsigned long long ms);           // on the host, every tick: who is here
 bool pay_settle();                                       // on the host, before the file is written for the last time. true: there is something new

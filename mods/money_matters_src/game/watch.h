@@ -2,7 +2,9 @@
 #pragma once
 #include "scores.h"
 #include <stdint.h>
+#include <map>
 #include <string>
+#include <vector>
 
 namespace mm {
 void activity_tick(uintptr_t site, int player, unsigned long long ms, Work& all, Work* here);       // every tick; looks a few times a second. Only reads
@@ -11,7 +13,10 @@ Job activity_now();
 bool read_live_logbook(uintptr_t site, std::vector<Machine>& out);      // the logbook as it stands now; its file is only as new as the last save. false: not there
 std::string shown_name(const std::string& id);           // by the game's list of machines, "" when it has no such
 int machine_kind(const std::string& id);                 // 0 vehicle, 1 attachment, 2 trailer, 3 pipe, -1 unknown
-int machine_class(const std::string& id, bool read = true);             // -1 unknown; read false: only if that needs no file
+int machine_class(const std::string& id);                // -1 unknown
+struct Item { std::string id; int kind = 0; bool modded = false; };
+const std::vector<Item>& known_items();                  // every vehicle, attachment and trailer there is, in the game's order. Good until the mods are loaded again
+bool modded_item(const std::string& id);                 // one of them that came with a mod
 
 // dirttown.exe build 8bc760ee0dcf. How each was found: RE_NOTES.md, "The logbook and what a machine does"
 namespace act_at {

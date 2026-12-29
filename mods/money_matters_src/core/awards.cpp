@@ -42,7 +42,7 @@ const std::vector<AwardKind>& award_kinds() {
         {"cheering", Together, "Good sport", "Cheer others on # times", 'n', {1, 10, 50}},
         {"wins", Contests, "Champion", "Win # contests against others", 'n', {1, 5, 25}},
         {"races", Contests, "Contender", "Deliver in # contests", 'n', {1, 10, 50}},
-        {"clean", Clean, "Not a crumb", "Deliver # loads in a row without losing one", 'n', {10, 30, 100}},
+        {"clean", Clean, "Not a crumb", "Deliver # loads in a row without losing one", 'n', {10, 30, 100}, true},
         {"upright", Clean, "Shiny side up", "Spend # in machines without one being recovered", 'h', {2, 10, 40}},
         {"levels", Upgrades, "Workshop regular", "Buy # upgrade levels", 'n', {1, 15, 50}},
         {"tuned", Upgrades, "Finely tuned", "Bring one upgrade to level #", 'n', {3, 6, 10}},
@@ -52,13 +52,13 @@ const std::vector<AwardKind>& award_kinds() {
         {"games", Explore, "New ground", "Deliver in # different saves or sessions", 'n', {3, 10, 30}},
         {"driven", Explore, "Road trip", "Drive # in machines", 'k', {10, 100, 1000}},
         {"walked", Explore, "Boots on the ground", "Walk #", 'k', {1, 5, 25}},
-        {"jobs", Jobs, "Signed and sealed", "Finish # jobs", 'n', {1, 10, 50}},
-        {"bonus", Jobs, "Extra on top", "Earn # in job bonuses", '$', {1e4, 1e5, 1e6}},
-        {"rush", Jobs, "Against the clock", "Finish # rush jobs in time", 'n', {1, 10, 30}},
-        {"tidy", Jobs, "Clean sheet", "Finish # clean runs", 'n', {1, 5, 20}},
-        {"joint", Jobs, "Many hands", "Finish # jobs for a company", 'n', {1, 10, 50}},
-        {"name", Jobs, "A good name", "Reach level # with your own jobs", 'n', {2, 5, 8}},
-        {"firm", Jobs, "Going concern", "Be in a company of level #", 'n', {2, 5, 8}},
+        {"jobs", Jobs, "Signed and sealed", "Finish # jobs", 'n', {1, 10, 50}, true},
+        {"bonus", Jobs, "Extra on top", "Earn # in job bonuses", '$', {1e4, 1e5, 1e6}, true},
+        {"rush", Jobs, "Against the clock", "Finish # rush jobs in time", 'n', {1, 10, 30}, true},
+        {"tidy", Jobs, "Clean sheet", "Finish # clean runs", 'n', {1, 5, 20}, true},
+        {"joint", Jobs, "Many hands", "Finish # jobs for a company", 'n', {1, 10, 50}, true},
+        {"name", Jobs, "A good name", "Reach level # with your own jobs", 'n', {2, 5, 8}, true},
+        {"firm", Jobs, "Going concern", "Be in a company of level #", 'n', {2, 5, 8}, true},
     };
     return v;
 }
@@ -101,15 +101,7 @@ double award_figure(const Profile& p, int kind) {
     if (id == "cheering") return p.deeds.cheering;
     if (id == "wins") return p.wins;
     if (id == "races") return p.deeds.races;
-    if (id == "clean") return p.deeds.run_best;
     if (id == "upright") return p.deeds.upright_best;
-    if (id == "jobs") return p.jobs.done;
-    if (id == "bonus") return p.jobs.bonus;
-    if (id == "rush") return p.jobs.rush;
-    if (id == "tidy") return p.jobs.clean;
-    if (id == "joint") return p.jobs.together;
-    if (id == "name") return p.jobs.level;
-    if (id == "firm") return p.jobs.firm;
     int all = 0, most = 0, least = 100;
     for (int l : p.ups) { all += l; most = std::max(most, l); least = std::min(least, l); }
     if (id == "levels") return all;
@@ -163,7 +155,8 @@ std::vector<Badge> badges_of(const Profile& p, bool own) {
             const int s = std::clamp(a->second.step, 0, k.steps());
             if (s >= b.step) { b.step = s; if (s) b.when = a->second.when[s - 1]; }
         }
-        if (b.step < k.steps()) {
+        if (k.past && !b.step) continue;
+        if (b.step < k.steps() && !k.past) {
             const double from = b.step ? k.at[b.step - 1] : 0;
             b.next = k.at[b.step];
             b.part = std::clamp((b.figure - from) / (b.next - from), 0.0, 0.999);
@@ -201,17 +194,6 @@ std::vector<Earned> give_awards(Profile& p, long long now) {
     return made;
 }
 
-void watch_clean(Deeds& d, Board& b, const std::string& me) {
-    int loads = 0, spills = 0;
-    for (const Row& r : b.rows) if (r.id == me) { loads = r.loads; spills = r.tips + r.dumps + r.ways; }
-    auto& c = b.clean;
-    if (c.loads < 0) { c = {loads, spills, 0}; return; } // what happened there before is not known
-    if (spills > c.spills) { c.was = d.run; d.run = 0; }
-    else if (spills < c.spills && c.was > d.run) { d.run += c.was; c.was = 0; }        // it was a stockpile after all
-    d.run = std::max(0, d.run + loads - c.loads);        // less when a save from before was loaded
-    d.run_best = std::max(d.run_best, d.run);
-    c.loads = loads; c.spills = spills;
-}
 void watch_upright(Deeds& d, double hours, int recoveries) {
     if (d.recoveries < 0 || recoveries != d.recoveries || hours < d.upright_from) { d.recoveries = recoveries; d.upright_from = hours; }
     d.upright_best = std::max(d.upright_best, hours - d.upright_from);

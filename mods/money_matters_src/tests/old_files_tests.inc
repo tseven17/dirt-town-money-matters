@@ -15,6 +15,14 @@ static void old_files() {
     swap("aa03\t\t", "aa03\tC:/p/saves/stonefall.save\t"); swap("\tC:/p/saves/stonefall.save\t0\t0", "\t\t0\t0");
     swap("aa02\tC:/p/saves/valley.2.save\t", "aa02\t\t"); swap("\t\tC:/p/saves/valley.2.save\t0\t0", "\t\t\t0\t0"); swap("aa04\t\t", "aa04\tC:/p/saves/valley.2.save\t");
     swap("E\tg1\n", "E\tg1\t0\n");                                                 // 1.5 numbers the starts of the host's game
+    // 2.0 writes no spills one by one (P), no Steam level (0 in its place) and no place in a run of loads (a board's last three)
+    { std::string out; for (size_t at = 0; at < want.size();) { const size_t end = want.find('\n', at) + 1; std::string l = want.substr(at, end - at); at = end;
+        if (l.starts_with("P\t")) continue;
+        auto tab = [&](int n) { size_t i = 0; while (n--) i = l.find('\t', i + 1); return i; };
+        if (l.starts_with("B\t")) l.erase(tab(13), l.size() - 1 - tab(13));
+        if (l.starts_with("F\t")) l.replace(tab(14) + 1, tab(15) - tab(14) - 1, "0");
+        out += l; }
+      want = out; }
     Store s, again;
     CHECK(read_store(was, s));
     const std::string now = write_store(s);

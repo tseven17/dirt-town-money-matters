@@ -26,7 +26,7 @@ struct Link { uint32_t handle; int player; };
 Link g_seen[16];
 int g_nseen;
 ULONGLONG g_seen_at;
-struct Peer { int player; uint64_t id; Ident who; ULONGLONG heard, held; int ping, version; bool pays; size_t took; ULONGLONG took_at; };   // took: bytes read lately
+struct Peer { int player; uint64_t id; Ident who; ULONGLONG heard, held; int ping; bool pays; size_t took; ULONGLONG took_at; };   // took: bytes read lately
 std::vector<Peer> g_peers;
 ULONGLONG g_peers_at, g_send_at, g_full_at, g_joined_at, g_host_at;
 unsigned g_sent;
@@ -69,7 +69,7 @@ void refresh_peers(ULONGLONG ms) {
             p.player = g_seen[i].player;
             p.id = g_api.get(info);                      // the other end, first in the struct
             if (!p.id) continue;
-            if (Peer* had = peer(p.id)) { p.heard = had->heard; p.version = had->version; p.pays = had->pays; p.held = had->held; p.took = had->took; p.took_at = had->took_at; }
+            if (Peer* had = peer(p.id)) { p.heard = had->heard; p.pays = had->pays; p.held = had->held; p.took = had->took; p.took_at = had->took_at; }
             alignas(8) int live[128] = {};               // SteamNetConnectionRealTimeStatus_t: state, ping
             if (g_api.live(g_api.sockets, g_seen[i].handle, live, 0, nullptr) == 1 && live[1] > 0 && live[1] < 10000) p.ping = live[1];
             g_api.clear(&p.who); g_api.set(&p.who, p.id);
@@ -101,15 +101,13 @@ void receive(uintptr_t site, bool guest, ULONGLONG ms) {
         if ((p->took += text.size()) > 2 * kMost || !read_message(text, s)) continue;     // nobody has that much to say
         if (!p->heard) ml->Log(MOD, "player %d has Money Matters too", p->player);
         p->heard = ms;
-        if (s.version) p->version = s.version;
         if (s.acts.empty()) { p->pays = !s.pay.game.empty(); p->held = s.pay.on ? ms : 0; }        // a cheer says nothing about it
-        for (const Act& a : s.acts) if (a.kind == 'p' || a.kind == 'q') p->version = std::max(p->version, 2);
-        if (!guest) { if (site) got_guest(s, from, text); continue; }
+        if (!guest) { if (site) got_guest(s, from); continue; }
         g_host_at = ms;
         std::string host = "the host";
         const List c = at<List>(site, off::kCrew);
         for (uint64_t k = 0; k < c.n && k < 32; k++) if (at<int>(c.p + k * off::kCrewSize) == 0) host = str(c.p + k * off::kCrewSize + 8);
-        got_host(s, from, host, text);
+        got_host(s, from, host);
     }
 }
 }  // namespace
@@ -121,14 +119,6 @@ uint64_t net_player(int player) {
 bool net_heard(int player) {
     for (const Peer& p : g_peers) if (p.player == player) return p.heard != 0;
     return false;
-}
-bool net_counts(int player) {
-    for (const Peer& p : g_peers) if (p.player == player) return p.version >= 2;
-    return false;
-}
-int net_host_speaks() {
-    for (const Peer& p : g_peers) if (p.player == 0) return p.version;
-    return 0;
 }
 bool net_pays(int player) {
     for (const Peer& p : g_peers) if (p.player == player) return p.pays && GetTickCount64() - p.heard < 30000;
@@ -174,13 +164,14 @@ void net_tick(uintptr_t site, bool online, bool guest) {
     receive(site, guest, ms);
     if (ms < g_send_at) return;
     unsigned version = 0;
-    const std::string text = net_text(guest, &version);
+    if (!net_ready(guest, &version)) return;             // in a moment
     // at most twice a second, big ones less, and only on news, else every 5 s; every 30 s to a host that never answered
     const bool due = ms >= g_full_at, news = version != g_sent;
     g_send_at = ms + 500;
     if (!due && !(news && (!guest || g_host_at))) return;
     if (due) g_full_at = ms + (guest && !g_host_at && ms - g_joined_at > 60000 ? 30000 : 5000);
     g_sent = version;
+    const std::string text = net_text(guest);
     g_send_at = ms + send_pause(text.size());            // a host with many full cards would go over what a player's game takes in, and cheers would be lost with it
     for (Peer& p : g_peers)
         if (guest ? p.player == 0 : p.heard && ms - p.heard < 60000)

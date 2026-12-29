@@ -38,9 +38,14 @@ inline bool key_refused(int mode, int why, bool seated) { return why == 1 && (mo
 // the station board's RESPAWN and DESPAWN
 struct Move {
     bool moves = false;                                  // brings a machine on the map to the station, or sends it back
+    bool back = false;                                   // sends it back
     bool station = false, field = false, task = false;   // it is a forward station; it stands away from the one at hand; a rescue task holds it
 };
-inline bool move_refused(int mode, const Move& m) { return mode >= kTeleNoVehicles && m.moves && !m.task && (m.station || m.field); }
+// At a cost: what stands away comes for the fee. Sending it back and ordering it again would be a way around that
+inline bool move_refused(int mode, const Move& m) {
+    if (m.task) return false;
+    return mode == kTelePaid ? m.back && m.field : mode >= kTeleNoVehicles && m.moves && (m.station || m.field);
+}
 
 struct Climb {                                           // how far this player's price has climbed
     int steps = 0;

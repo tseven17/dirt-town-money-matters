@@ -1,196 +1,197 @@
-// The host's switch "modded vehicles have to be bought". While it is on, every modded vehicle and trailer is for sale in
-// the game's own shop, at a price from its weight and power, and the station's board does not bring one that this
-// player has not bought. Each player's own game does this for its own orders. Off: the shop's list is the game's own
-// again and orders go straight through. In any doubt an order goes through.
+// The host's switch "modded vehicles have to be bought", which holds for modded trailers and attachments too. While it is on,
+// the station's tabs list only the modded ones this player has bought, the game's own SHOP sells the others at the host's
+// prices, and an order brings nothing else. The game's own button, checks and money do the buying. Each player's own game does
+// this for its own player. The game's list of what is for sale is never changed: the board is handed a longer copy. In any
+// doubt everything is as the game has it. What was bought stands in a file of our own as well.
 #include "mm.h"
 #include "lock.h"
 #include "respawn.h"
-#include "upgrades.h"
-#include "../core/lock_rules.h"
+#include "watch.h"
 #include "read_file.h"
 #include <cstring>
+#include <utility>
 
 namespace mm {
 namespace {
 using namespace lock_at;
-uintptr_t at_game(uint32_t rva) { return (uintptr_t)ml->game + rva; }
+template <class F> F fn(uint32_t rva) { return (F)((uintptr_t)ml->game + rva); }
 
-bool g_board;                                            // the board's hook is in: respawn.cpp uses it too
-bool g_on, g_ready;                                      // the switch; both hooks are in
-const char* g_why = "not started";
-using OrderFn = uint64_t (*)(uintptr_t site, uintptr_t request);
-using BuyFn = uint64_t (*)(uintptr_t site, uintptr_t row);
-OrderFn g_order;
-BuyFn g_buy;
+bool g_on, g_board, g_ready, g_broken;                   // the switch; the order button is hooked, respawn.cpp uses that too; everything is; after a fault
+Prices g_prices;
+struct ShopRow { Text id; char a[16]; Text tagline; char b[16]; float price; uint32_t c; };              // a text's letters may lie elsewhere: nobody writes to a row
+static_assert(sizeof(ShopRow) == 0x48);
+struct Rows { ShopRow* p; uint64_t n, room; };           // the game's vector on this build
+using RowFn = uint64_t (*)(uintptr_t site, uintptr_t row);
+using ShopFn = Rows* (*)();
+using SayFn = const char* (*)(const char* english);
+RowFn g_order, g_buy, g_listed[2];
+ShopFn g_shop[2];
+SayFn g_none[2];
 
-void put_back();
 void lock_fault(const char* where, unsigned long code) { // only the lock goes off, not the scoreboard
-    if (!g_ready) return;
-    g_ready = false;
-    put_back();                                          // else the shop goes on selling what is free now
-    g_why = "it switched itself off after a fault";
+    if (g_broken) return;
+    g_broken = true;
     ml->Log(MOD, "lock: fault 0x%08lX in %s: modded vehicles are free until the next start", code, where);
 }
 
-// ---- what this player has bought: the game's own list, and a file next to it
+// ---- the record of what this player bought
 Unlocks g_mine;
 uintptr_t g_lock_site;
 int g_lock_loaded;
 ULONGLONG g_file_at;
-void record() {                                          // reads it once, writes what was bought since
-    if (g_me.empty() || g_mine.idle() || GetTickCount64() < g_file_at) return;
-    g_file_at = GetTickCount64() + 5000;
+bool write_record() {                                    // reads it, writes what was bought since
     const std::wstring path = own_file(L"money_matters_unlocks_", g_me);
     std::string text;
-    if (!read_file(path, text) && !is_missing(path)) return;       // there, but held by someone: again later
+    if (!read_file(path, text) && !is_missing(path)) return false;    // there, but held by someone: again later
     std::vector<std::string> gone;
     const std::string now = g_mine.next(text, account_watched(), gone);
-    if (now != text && !write_file(path, now)) return;
+    if (now != text && !write_file(path, now)) return false;
     g_mine.written(now);
-    for (auto& id : gone) ml->Log(MOD, "lock: %s has to be bought again, the game closed before it saved that it was paid", id.c_str());
+    for (auto& id : gone) ml->Log(MOD, "lock: %s does not count, the game closed before it saved the account", id.c_str());
+    return true;
 }
-
-// ---- the shop's list with the modded vehicles behind the game's own rows
-struct Rows { uintptr_t p; uint64_t n, room; };          // the game's vector on this build
-struct Ware { std::string name, tagline; double price; };
-std::map<std::string, Ware> g_wares;                     // by row: what is for sale because of us
-Rows g_theirs, g_ours;                                   // the list as it was, and with ours; ours.p 0: not made yet
-uint64_t g_age;                                          // of the mods g_ours was made from
-struct Todo { std::string id, name; std::wstring folder; };
-std::vector<Todo> g_todo;                                // still to be priced, a few a tick
-bool g_making;
-int g_made;
-
-Rows& shop() { return *((Rows* (*)())at_game(kShop))(); }
-uint64_t mods_age() { return at<uint64_t>(at_game(kModsAge)); }
-
-std::wstring wide(const std::string& s) {
-    std::wstring w(s.size(), 0);
-    w.resize(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), (int)w.size()));
-    return w;
+void record() {
+    if (g_me.empty() || g_mine.idle() || GetTickCount64() < g_file_at) return;
+    g_file_at = GetTickCount64() + 5000;
+    write_record();
 }
-std::wstring g_folder;                                   // the mod whose items were read last
-std::vector<ItemFile> g_items;
-// every vehicle and trailer that came with a mod and is not in the shop already
-void look_for_wares() {
-    g_folder.clear(); g_items.clear();                   // the mods may have been changed
-    g_todo.clear();
-    g_wares.clear();
-    struct { uintptr_t p; uint64_t n; } cat = {};
-    ((void* (*)(void*))at_game(kCatalog))(&cat);
-    const uintptr_t mods = at<uintptr_t>(at_game(kMods));
-    if (!mods || !cat.p || cat.n < kStock || cat.n > 20000) return;
-    std::set<std::string> taken;
-    const Rows& s = shop();
-    for (uint64_t i = 0; i < s.n; i++) taken.insert(str(s.p + i * kShopRow));
-    std::map<std::string, std::string> shown;
-    for (uint64_t i = 0; i < cat.n; i++) {
-        const uintptr_t r = cat.p + i * kCatalogRow;
-        const char *id = at<const char*>(r), *name = at<const char*>(r, kShown);
-        const uint8_t kind = at<uint8_t>(r, kKind);
-        if (!id) continue;
-        if (i < kStock || (kind != 0 && kind != 2)) taken.insert(id);
-        else shown[id] = name && *name ? name : id;
-    }
-    std::map<std::string, std::wstring> folders;
-    const List list = at<List>(mods), items = at<List>(mods, kItems);
-    for (uint64_t i = 0; i < list.n; i++) folders[str(list.p + i * kMod)] = wide(str(list.p + i * kMod + kModPath));
-    for (uint64_t i = 0; i < items.n; i++) {
-        const std::string id = str(items.p + i * kItem), mod = str(items.p + i * kItem + kItemMod);
-        if (id.empty() || taken.count(id) || !shown.count(id) || !folders.count(mod) || folders[mod].empty()) continue;
-        taken.insert(id);
-        g_todo.push_back({id, shown[id], folders[mod]});
-    }
-}
-void price(const Todo& t) {                              // no readable weight: it stays free
-    std::string text;
-    if (g_folder != t.folder) { g_folder = t.folder; g_items.clear(); if (read_file(g_folder + L"\\mod.toml", text)) g_items = items_of(text); }
-    Stats s;
-    for (auto& i : g_items)
-        if (i.id == t.id && read_file(g_folder + L"\\" + wide(i.file), text) && item_stats(text, s)) { g_wares[t.id] = {t.name, lock_tagline(s), lock_price(s)}; return; }
-}
-void* game_new(size_t n) { return ((void* (*)(size_t))at_game(kNew))(n); }       // the game frees the list when it closes
-void put_text(uintptr_t to, const std::string& s) {      // a std::string as the game has them
-    char* p = (char*)to + 16;
-    if (s.size() > 15) { p = (char*)game_new(s.size() + 1); at<uint64_t>(to, 16) = s.size(); }
-    memcpy(p, s.c_str(), s.size() + 1);
-    at<char*>(to) = p;
-    at<uint64_t>(to, 8) = s.size();
-}
-void make_list() {
-    const Rows old = shop();
-    const uint64_t n = old.n + g_wares.size();
-    const uintptr_t p = (uintptr_t)game_new(n * kShopRow);
-    memset((void*)p, 0, n * kShopRow);
-    memcpy((void*)p, (void*)old.p, old.n * kShopRow);
-    for (uint64_t i = 0; i < old.n; i++)
-        for (uint32_t o : {0u, kTagline}) {              // a short text lies inside its row, so it moved with it
-            const uintptr_t to = p + i * kShopRow + o;
-            if (at<uintptr_t>(to) == old.p + i * kShopRow + o + 16) at<uintptr_t>(to) = to + 16;
-        }
-    uintptr_t row = p + old.n * kShopRow;
-    for (auto& [id, w] : g_wares) {
-        put_text(row, id);
-        put_text(row + kTagline, w.tagline);
-        at<float>(row, kPrice) = (float)w.price;
-        row += kShopRow;
-    }
-    g_theirs = old;
-    g_ours = {p, n, n};
-    ml->Log(MOD, "lock: %zu modded vehicles are for sale", g_wares.size());
-}
-void show(const Rows& from, const Rows& to) {            // with the prices as they are now, should another mod change its own
-    for (uint64_t i = 0; i < g_theirs.n; i++) at<float>(to.p + i * kShopRow, kPrice) = at<float>(from.p + i * kShopRow, kPrice);
-    shop() = to;
-}
-void put_back() {
-    __try { if (g_ours.p && shop().p == g_ours.p) show(g_ours, g_theirs); }
-    __except (EXCEPTION_EXECUTE_HANDLER) {}
-}
-void list() {
-    if (!g_on && !g_ours.p) { g_making = false; return; }                // never switched on: the game's list was not even looked at
-    const bool in = g_ours.p && shop().p == g_ours.p;
-    if (!g_on) { if (in) show(g_ours, g_theirs); g_making = false; return; }
-    if (in && g_age == mods_age()) return;
-    if (in) show(g_ours, g_theirs);                      // the mods were loaded again
-    if (g_ours.p && (g_age != mods_age() || shop().p != g_theirs.p || shop().n != g_theirs.n)) g_ours = {};     // the old one is left alone: it is small
-    if (g_ours.p) { show(g_theirs, g_ours); return; }
-    if (!g_making) {
-        if (g_made >= 20) {                              // something keeps changing the shop: leave it
-            g_ready = false; g_why = "the shop's list kept changing";
-            ml->Log(MOD, "lock: %s: modded vehicles are free until the next start", g_why);
-            return;
-        }
-        g_made++;
-        g_age = mods_age();
-        look_for_wares();
-        g_making = true;
-    }
-    if (g_age != mods_age()) { g_making = false; return; }
-    for (int i = 0; i < 4 && !g_todo.empty(); i++) { price(g_todo.back()); g_todo.pop_back(); }
-    if (!g_todo.empty()) return;
-    g_making = false;
-    make_list();
-    show(g_theirs, g_ours);
-}
-
-// ---- the hooks
-bool refused(uintptr_t site, uintptr_t request) {
-    Order o;
-    o.on = g_on;
-    o.bring = at<uint8_t>(request, kBring) != 0;
-    const std::string id = str(request);
-    const auto w = g_wares.find(id);
-    o.priced = w != g_wares.end() && g_ours.p && shop().p == g_ours.p;
-    if (!o.on || !o.bring || !o.priced) return false;
-    o.here = at<int>(request, kMachine) >= 0 ||
-             (!at<uint8_t>(request, kFresh) && ((int (*)(uintptr_t, int, uintptr_t))at_game(kMine))(site, at<int>(site, kPlayer), request) >= 0);
-    o.known = g_mine.known;
+bool real(uintptr_t site) { return at<uint8_t>(site, off::kReal) && !at<uint8_t>(site, off::kEditor); }
+bool in_set(uintptr_t site, const std::string& id) {
     const uintptr_t set = site + kOwned;
-    o.owned = g_mine.bought.count(id) || ((uintptr_t (*)(uintptr_t, const char*, uint64_t))at_game(kFind))(set, id.data(), id.size()) != set + 8;
-    if (may_order(o)) return false;
-    ml->Log(MOD, "lock: %s not ordered, it is not bought yet (%.0f)", id.c_str(), w->second.price);
-    ml->Toast(refusal(w->second.name, w->second.price).c_str());
+    return fn<uintptr_t (*)(uintptr_t, const char*, uint64_t)>(kFind)(set, id.data(), id.size()) != set + 8;
+}
+
+// ---- what has to be bought: every modded item of a kind that has a price
+bool working() { return g_on && g_ready && !g_broken && !g_off; }
+bool holds(uintptr_t site) { return working() && site && g_mine.known && real(site); }                   // not in the editor's test drive
+bool ware(const std::string& id) { return modded_item(id) && g_prices.of(machine_kind(id)) > 0; }
+bool to_buy(uintptr_t site, const std::string& id) { return ware(id) && !g_mine.bought.count(id) && !in_set(site, id); }
+
+// ---- the station's tabs: a modded item that is not bought is like one of the game's that is not found yet. One that this player has on the map stays
+bool unbought(uintptr_t site, uintptr_t row) {
+    std::lock_guard<std::recursive_mutex> l(g_lock);
+    return holds(site) && to_buy(site, str(row));
+}
+bool unbought_safe(uintptr_t site, uintptr_t row) {
+    __try { return unbought(site, row); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("a row", GetExceptionCode()); return false; }
+}
+template <int I> uint64_t on_listed(uintptr_t site, uintptr_t row) {
+    const uint64_t yes = g_listed[I](site, row);
+    return (uint8_t)yes && working() && unbought_safe(site, row) ? 0 : yes;
+}
+// a tab with nothing in it: say where the modded ones are, unless another mod has its own line there
+const char* none_line(int tool, const char* english, const char* line) {
+    std::lock_guard<std::recursive_mutex> l(g_lock);
+    const char* plain = fn<SayFn>(kTranslate)(english);
+    if (!line || !plain || strcmp(line, plain) || !holds(g_lock_site)) return line;
+    for (const Item& i : known_items()) if ((i.kind == 1) == (tool == 1) && to_buy(g_lock_site, i.id)) return "Nothing bought or found yet. Modded ones are for sale in the SHOP tab.";
+    return line;
+}
+const char* none_safe(int tool, const char* english, const char* line) {
+    __try { return none_line(tool, english, line); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("an empty tab", GetExceptionCode()); return line; }
+}
+template <int I> const char* on_none(const char* english) {
+    const char* line = g_none[I](english);
+    return working() ? none_safe(I, english, line) : line;
+}
+
+// ---- the shop: the game's rows and ours behind them, made anew for every frame that shows it
+std::vector<ShopRow> g_rows;
+std::vector<std::string> g_ids;
+Rows g_shelf, g_shelf_of;                                // what the board was handed last, and the game's list it was made from
+Rows* shelf(Rows* theirs) {
+    std::lock_guard<std::recursive_mutex> l(g_lock);
+    g_shelf = {};
+    if (!holds(g_lock_site) || !theirs || !theirs->p || theirs->n > 5000) return theirs;
+    g_rows.assign(theirs->p, theirs->p + theirs->n);     // their letters stay where they are
+    std::set<std::string> sold;                          // the game or another mod sells it already: not twice
+    for (const ShopRow& r : g_rows) sold.insert(str((uintptr_t)&r.id));
+    g_ids.clear();
+    std::vector<int> kinds;
+    for (const Item& i : known_items()) if (i.modded && !sold.count(i.id) && to_buy(g_lock_site, i.id)) { g_ids.push_back(i.id); kinds.push_back(i.kind); }
+    static const char* const says[] = {"Modded vehicle", "Modded attachment", "Modded trailer"};
+    for (size_t i = 0; i < g_ids.size(); i++) {
+        ShopRow r = {};
+        r.id = {g_ids[i].c_str(), g_ids[i].size()};
+        r.tagline = {says[kinds[i]], strlen(says[kinds[i]])};
+        r.price = (float)g_prices.of(kinds[i]);
+        g_rows.push_back(r);
+    }
+    g_shelf = {g_rows.data(), g_rows.size(), g_rows.size()};
+    g_shelf_of = *theirs;
+    return &g_shelf;
+}
+Rows* shelf_safe(Rows* theirs) {
+    __try { return shelf(theirs); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("the shop's list", GetExceptionCode()); return theirs; }
+}
+Rows* on_shop() {
+    Rows* theirs = g_shop[0]();
+    return working() ? shelf_safe(theirs) : theirs;
+}
+bool g_buying;                                           // the game looks a row up for more than the shop: only a purchase finds ours, all else is as it was
+Rows* on_find() {
+    Rows* theirs = g_shop[1]();
+    return g_buying && g_shelf.p && theirs && theirs->p == g_shelf_of.p && theirs->n == g_shelf_of.n ? &g_shelf : theirs;
+}
+void bought(uintptr_t row) {                             // the next tick writes it down
+    std::lock_guard<std::recursive_mutex> l(g_lock);
+    const std::string id = str(row);
+    g_mine.bought.insert(id); g_mine.unsaved.insert(id);
+    g_file_at = 0;
+    ml->Log(MOD, "lock: %s bought", id.c_str());
+}
+void bought_safe(uintptr_t row) {
+    __try { bought(row); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("a purchase", GetExceptionCode()); }
+}
+uint64_t on_buy(uintptr_t site, uintptr_t row) {
+    g_buying = working() && unbought_safe(site, row);
+    const uint64_t done = g_buy(site, row);              // the game takes the money, puts it among what is owned and says so
+    if (std::exchange(g_buying, false) && (uint8_t)done) bought_safe(row);
+    return done;
+}
+
+// ---- an order: the machine, and the attachment it is to come with
+std::string default_tool(const std::string& id) {        // what a machine always comes with is part of it
+    struct { uint64_t n; const char* p; } row{id.size(), id.data()};
+    struct { char* p; uint64_t n; char in[16]; } said = {};
+    fn<void* (*)(void*, void*, void*)>(kDefaultTool)(&said, &row, fn<void* (*)()>(kRegistry)());
+    const std::string tool = str((uintptr_t)&said);
+    if (said.p && said.p != said.in) fn<void (*)(void*)>(rva::kFree)(said.p);
+    return tool;
+}
+int mine(uintptr_t site, uintptr_t row) { return fn<int (*)(uintptr_t, int, uintptr_t)>(kMine)(site, at<int>(site, kPlayer), row); }
+std::string worn_by(uintptr_t site, int machine) {
+    const int tool = fn<int (*)(uintptr_t, int)>(kWorn)(site, machine);
+    return tool < 0 ? "" : str(fn<uintptr_t (*)(uintptr_t, uint64_t)>(kRowOf)(site, (uint64_t)tool));
+}
+double price_now(const std::string& id) {                // as the shop has it
+    const Rows* r = fn<ShopFn>(kShop)();
+    for (uint64_t i = 0; r && r->p && i < r->n && i < 5000; i++) if (str((uintptr_t)&r->p[i].id) == id) return r->p[i].price;
+    return g_prices.of(machine_kind(id));
+}
+bool refused(uintptr_t site, uintptr_t request) {
+    std::lock_guard<std::recursive_mutex> l(g_lock);
+    const std::string id = str(request), tool = str(request + kWearing);
+    const bool fresh = at<uint8_t>(request, kFresh) != 0;
+    int machine = at<int>(request, kMachine);            // one of the player's own on the map, -1: a new one comes
+    if (machine < 0 && !fresh) machine = mine(site, request);
+    Order o;
+    o.on = holds(site);
+    o.bring = at<uint8_t>(request, kBring) != 0;
+    o.known = g_mine.known;
+    auto stays_away = [&](const std::string& item, auto here) {
+        o.modded = !item.empty() && ware(item);
+        if (!o.on || !o.bring || !o.modded) return false;
+        o.owned = !to_buy(site, item);
+        o.here = !o.owned && here();
+        return !may_order(o);
+    };
+    const bool tool_away = stays_away(tool, [&] { return tool == default_tool(id) || (!fresh && mine(site, request + kWearing) >= 0) || (machine >= 0 && worn_by(site, machine) == tool); });
+    const bool away = stays_away(id, [&] { return machine >= 0; });
+    if (!away && !tool_away) return false;
+    const std::string& item = away ? id : tool;
+    ml->Log(MOD, "lock: %s not ordered, %s is not bought yet", id.c_str(), item.c_str());
+    ml->Toast(refusal(shown_name(item), price_now(item)).c_str());
     return true;
 }
 bool refused_safe(uintptr_t site, uintptr_t request) {
@@ -199,64 +200,55 @@ bool refused_safe(uintptr_t site, uintptr_t request) {
 }
 uint64_t on_order(uintptr_t site, uintptr_t request) {
     if (!g_off && respawn_refuses(site, request)) return 0;
-    if (g_on && g_ready && !g_off && refused_safe(site, request)) return 0;
-    if (!g_off) respawn_ordered(site, request);
+    if (working() && refused_safe(site, request)) return 0;
     return g_order(site, request);
 }
-void bought(uintptr_t row) {
-    const std::string id = str(row);
-    if (!g_wares.count(id)) return;
-    g_mine.bought.insert(id);
-    g_mine.unsaved.insert(id);
-    g_file_at = 0;
-    ml->Log(MOD, "lock: %s bought", id.c_str());
+void begin(uintptr_t site) {                             // a game begins with the account as it is in the file
+    const int loaded = at<int>(site, off::kLoadedTick);
+    if (site == g_lock_site && (is_guest() || loaded == g_lock_loaded)) return;
+    g_lock_site = site; g_lock_loaded = loaded;
+    g_mine.begin(account_watched()); g_file_at = 0;
 }
-void bought_safe(uintptr_t row) {
-    __try { bought(row); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("a purchase", GetExceptionCode()); }
+void tick(uintptr_t site) { begin(site); record(); }
+int count(uintptr_t site) {                              // a std::set: how many are in it stands behind its head
+    const uint64_t n = at<uint64_t>(site, kOwned + 0x28);
+    if (n >= 5000) return 0;
+    int more = 0;                                        // bought, but not on the game's list
+    for (const std::string& id : g_mine.bought) more += !in_set(site, id);
+    return (int)n + more;
 }
-uint64_t on_buy(uintptr_t site, uintptr_t row) {
-    const uint64_t done = g_buy(site, row);              // the game takes the money and lists the vehicle as owned
-    if ((uint8_t)done && g_ready) bought_safe(row);
-    return done;
-}
-void tick() { record(); list(); }
 }  // namespace
 
 void lock_start() {
-    g_board = ml->HookCall(MOD, kOrderCall, kOrder, (void*)&on_order, (void**)&g_order) != 0;
-    if (!ml->HookCall(MOD, kBuyCall, kBuy, (void*)&on_buy, (void**)&g_buy)) g_why = "the shop's button could not be hooked";
-    else if (!g_board) g_why = "the station board's button could not be hooked";
-    else g_ready = true;
-    if (!g_ready) ml->Log(MOD, "lock: %s: modded vehicles stay free", g_why);
+    auto in = [](uint32_t call, uint32_t to, auto mine, auto& theirs) { return ml->HookCall(MOD, call, to, (void*)mine, (void**)&theirs) != 0; };
+    g_board = in(kOrderCall, kOrder, &on_order, g_order);
+    g_ready = g_board && in(kBuyCall, kBuy, &on_buy, g_buy) && in(kShopCalls[0], kShop, &on_shop, g_shop[0]) && in(kShopCalls[1], kShop, &on_find, g_shop[1]) &&
+              in(kListedCalls[0], kListed, &on_listed<0>, g_listed[0]) && in(kListedCalls[1], kListed, &on_listed<1>, g_listed[1]) &&
+              in(kNoneCalls[0], kTranslate, &on_none<0>, g_none[0]) && in(kNoneCalls[1], kTranslate, &on_none<1>, g_none[1]);
+    if (!g_ready) ml->Log(MOD, "lock: the station could not be hooked: modded vehicles stay free");
 }
 void lock_tick(uintptr_t site) {
-    if (!site || !g_ready) return;
-    if (const int loaded = at<int>(site, off::kLoadedTick); site != g_lock_site || (!is_guest() && loaded != g_lock_loaded)) {
-        g_lock_site = site; g_lock_loaded = loaded;      // a game begins with the account as it is in the file
-        g_mine.begin(account_watched()); g_file_at = 0;
-    }
-    __try { tick(); }
-    __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("the shop's list", GetExceptionCode()); }
+    if (!site) { g_lock_site = 0; return; }              // the menu: that game's memory is not looked at any more
+    if (g_broken) return;
+    __try { tick(site); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("the tick", GetExceptionCode()); }
 }
-int owned_count(uintptr_t site) {                        // a std::set: how many are in it stands behind its head
-    __try { const uint64_t n = at<uint64_t>(site, kOwned + 0x28); return n < 5000 ? (int)n : 0; }
-    __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+int owned_count(uintptr_t site) {
+    __try { return count(site); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
 void lock_saved() {
     if (!g_mine.account()) return;
     g_file_at = 0;
     record();
 }
-void lock_stop() { put_back(); }
 bool lock_board_hooked() { return g_board; }
-void lock_set(bool on) {
-    if (on == g_on) return;
-    g_on = on;
-    ml->Log(MOD, "lock: modded vehicles %s", on ? "have to be bought" : "are free");
+void lock_set(bool on, const Prices& p) {
+    if (on == g_on && p == g_prices) return;
+    g_on = on; g_prices = p;
+    if (on) ml->Log(MOD, "lock: modded items have to be bought: vehicles %d, trailers %d, attachments %d", p.vehicle, p.trailer, p.attachment); else ml->Log(MOD, "lock: modded vehicles are free");
 }
 bool lock_available(const char** why) {
-    if (why) *why = g_ready ? "" : g_why;
-    return g_ready;
+    if (why) *why = !g_ready ? "the station could not be hooked" : g_broken ? "the rule switched itself off after a fault" : "";
+    return g_ready && !g_broken;
 }
 }  // namespace mm

@@ -13,6 +13,7 @@ struct AwardKind {
     const char *name, *how;                              // how: "Earn # delivering", # is the step's figure
     char unit;                                           // $ money, t tonnes, h hours, k kilometres, n a number
     double at[3];                                        // 0: there is no such step
+    bool past = false;                                   // from before 2.0: only who has it sees it
     int steps() const { return at[1] > 0 ? 3 : 1; }
 };
 const std::vector<AwardKind>& award_kinds();
@@ -34,8 +35,7 @@ struct Earned { int kind, step; };
 // writes down what is new. first: this player's badges were never worked out before, so nobody knows since when
 std::vector<Earned> give_awards(Profile&, long long now);
 
-// how loads and hours went without a mishap, from the figures as they change
-void watch_clean(Deeds&, Board&, const std::string& me);
+// how hours went without a mishap, from the figures as they change
 void watch_upright(Deeds&, double hours, int recoveries);
 void count_company(const Store&, const std::string& me, Deeds&);       // who this player was in a game with
 }  // namespace mm

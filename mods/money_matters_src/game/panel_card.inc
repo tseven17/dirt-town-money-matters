@@ -1,4 +1,4 @@
-// Part of panel.cpp, inside its namespace: badges with their emblems, what the hours went into, the upgrade levels, and the
+// Part of panel.cpp, inside its namespace: badges with their emblems, what the hours went into, and the
 // slip that comes down when this player has earned a badge. Everything is drawn: there are no pictures in the mod.
 
 constexpr ImU32 kCream = IM_COL32(255, 250, 235, 255);
@@ -206,8 +206,9 @@ void badge_page(const Profile& p, bool own) {
     const auto next = next_goals(all);
     const float k = paper::S(), full = ImGui::GetContentRegionAvail().x;
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    if (g_badge < 0 || g_badge >= (int)all.size()) g_badge = !best.empty() ? best[0].kind : !next.empty() ? next[0].kind : 0;
-    const Badge& b = all[g_badge];
+    if (g_badge < 0 || g_badge >= (int)award_kinds().size()) g_badge = !best.empty() ? best[0].kind : !next.empty() ? next[0].kind : 0;
+    const auto at = std::find_if(all.begin(), all.end(), [](const Badge& e) { return e.kind == g_badge; });       // those from before 2.0 are only there for who has them
+    const Badge& b = at == all.end() ? all[0] : *at;
     const AwardKind& kind = award_kinds()[b.kind];
     ImVec2 a = ImGui::GetCursorScreenPos();
     const float h = 96 * k, x = a.x + 88 * k;
@@ -215,7 +216,7 @@ void badge_page(const Profile& p, bool own) {
     emblem(dl, ImVec2(a.x + 44 * k, a.y + h * 0.5f), 36 * k, b, 1, false);
     { paper::Font f(paper::fBlack, 20); dl->AddText(ImVec2(x, a.y + 6 * k), paper::kInk, cut(kind.name, full - 94 * k).c_str()); }
     float y = a.y + 30 * k;
-    for (int s = 1; s <= kind.steps(); s++, y += 15 * k) {
+    for (int s = 1; s <= (kind.past ? b.step : kind.steps()); s++, y += 15 * k) {
         const bool have = b.step >= s;
         paper::Font f(have ? paper::fBold : paper::fLabel, 13);
         const auto it = p.awards.find(kind.id);
@@ -232,14 +233,15 @@ void badge_page(const Profile& p, bool own) {
     }
     ImGui::Dummy(ImVec2(full, h + 1 * k));
     int steps = 0, most = 0;
-    for (auto& e : all) { steps += e.step; most += award_kinds()[e.kind].steps(); }
+    for (auto& e : all) { steps += e.step; most += award_kinds()[e.kind].past ? e.step : award_kinds()[e.kind].steps(); }
     line(1998, "Badges earned", std::to_string(earned(all)) + " of " + std::to_string(all.size()) + ", " + std::to_string(steps) + " of " + std::to_string(most) + " steps", true, false);
     // the groups, two side by side where they fit: seven to a line
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     const float each = full / 7, r = 20 * k, tall = 2 * r + 22 * k;
     static const int lines[][2] = {{0, 1}, {2, 6}, {3, 7}, {4, -1}, {5, -1}, {8, -1}, {9, -1}, {10, -1}};
     int n = 0;
-    auto group = [&](int g, float left, float top) {
+    auto group = [&](int g, float left, float top) {         // one of whose badges none is there has no heading either
+        if (std::none_of(all.begin(), all.end(), [&](const Badge& e) { return (int)award_kinds()[e.kind].group == g; })) return 0;
         { paper::Font f(paper::fBold, 11.5f); std::string t = group_name(g); for (char& c : t) if (c >= 'a' && c <= 'z') c -= 32; dl->AddText(ImVec2(left + 4 * k, top + 2 * k), paper::kMuted, t.c_str()); }
         int i = 0;
         for (auto& e : all) {
@@ -255,8 +257,8 @@ void badge_page(const Profile& p, bool own) {
     for (auto& l : lines) {
         a = ImGui::GetCursorScreenPos();
         const int had = group(l[0], a.x, a.y);
-        if (l[1] >= 0) group(l[1], a.x + each * std::max(had, 4), a.y);
-        ImGui::Dummy(ImVec2(full, tall));
+        const int more = l[1] >= 0 ? group(l[1], a.x + each * std::max(had, 4), a.y) : 0;
+        if (had + more) ImGui::Dummy(ImVec2(full, tall));
     }
     ImGui::PopStyleVar();
     if (!own) paper::Note("Greyed ones are not earned yet, or their card does not say.");
