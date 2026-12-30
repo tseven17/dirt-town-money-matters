@@ -16,9 +16,7 @@ Nothing is downloaded during the build. All code it needs is in this repository.
 
 ## Check that the released file is this source
 
-The same source and the same compiler give the same file, byte for byte. `build.bat` prints the SHA-256 of the DLL it made. For version 2.0, built with the MSVC 14.52.37025 tools, `money_matters.dll` is:
-
-`d3f1fabbca947a18d001bfc8b33e8d37427f4fe97c239dba1dfde8580cc8a108`
+The same source and the same compiler give the same file, byte for byte: `build.bat` prints the SHA-256 of both DLLs. For the released version, built with the MSVC 14.52.37025 tools, it is `866e071b594d8c0eebe6b2c8448d2de22cfed1392431c2708249c0eef2a3c9fc`. For `money_matters_staging5.dll`: `7b9942c2c81db79a11f8f71760e07dde46626266b7209a90350d8b8d48d31b22`.
 
 Another version of the compiler gives another file. `certutil -hashfile money_matters.dll SHA256` shows the number of the DLL you downloaded.
 
