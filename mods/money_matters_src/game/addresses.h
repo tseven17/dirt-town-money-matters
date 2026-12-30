@@ -1,10 +1,14 @@
 // Game addresses for dirttown.exe build 8bc760ee0dcf (public 0.2.0, Steam 27535554). How each was found: RE_NOTES.md.
 // Another build needs all of them again; tests.cpp checks the call sites and several of the offsets on the real file.
+// The beta branch staging5 has the same names in addresses_staging5.h, those of lock.h, pay.h, respawn.h, upgrades.h and watch.h too.
 #pragma once
+#include "builds.h"
 #include <stdint.h>
 
+#ifdef T7_STAGING5
+#include "addresses_staging5.h"
+#else
 namespace mm {
-inline constexpr const char* kBuild = "8bc760ee0dcf";
 namespace rva {
 inline constexpr uint32_t kSellPoint = 0xFAACC0, kSellTruck = 0x1007B59, kBookSale = 0xF57140;   // (site, Sale*, name, load, rocks)
 inline constexpr uint32_t kPeerSaleCall = 0xC25843, kPeerSale = 0xFAA130;   // (site, player, tonnes, total, crew, net id, rocks)
@@ -25,10 +29,12 @@ inline constexpr uint32_t kLoadVolumes = 0xF585C0;       // {double* m3; n; cap}
 struct SalePart { uint32_t material, unused; double tonnes; };
 static_assert(sizeof(SalePart) == 16);
 namespace off {
+// on staging5 some of these lie in objects of their own, by pointer from the site. Here they are in the site: see box() in mm.h
+inline constexpr uint32_t kAccountBox = 0, kFeedBox = 0, kShopBox = 0, kStartBox = 0;
 inline constexpr uint32_t kReal = 0x2BE0, kEditor = 0x10740;            // bytes: 1 in a game, 0 in the editor's test drive; 1 on the editor's own site
 inline constexpr uint32_t kAccount = 0x114D0;            // double: this player's money
 inline constexpr uint32_t kAwaited = 0x15B10;            // float: a delivery's price that is still to be charged
-inline constexpr uint32_t kLoadedTick = 0x2BE4, kTitle = 0x5C78, kTick = 0x174BC, kResim = 0x163BA;
+inline constexpr uint32_t kLoadedTick = 0x2BE4, kTitle = 0x5C78, kSlot = 0x5DC0, kTick = 0x174BC, kResim = 0x163BA;
 inline constexpr uint32_t kMaterials = 0x31B8, kMaterialSize = 0x178, kDensity = 0xC0, kPrice = 0xC4;
 inline constexpr uint32_t kMachines = 0x15760, kSimulators = 0x15C18, kCrew = 0x16328, kCrewSize = 40;
 inline constexpr uint32_t kFeederOn = 0x15990, kFeeder = 0x15998, kTrucks = 0x159A0, kTruckSize = 0xF0, kTruckLoad = 0x48;
@@ -38,3 +44,4 @@ inline constexpr uint32_t kPosSlot = 0xF0, kWalkers = 0x15690;
 inline constexpr uint32_t kPeers = 0x1460, kPeerSlot = 8, kPeerGone = 0x6A, kLinkHandle = 8;
 }  // namespace off
 }  // namespace mm
+#endif

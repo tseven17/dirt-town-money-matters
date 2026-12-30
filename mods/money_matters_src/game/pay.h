@@ -1,6 +1,7 @@
 // Only who delivers is paid (game/pay.cpp), and its game addresses.
 #pragma once
 #include "../core/scores.h"
+#include "addresses.h"
 #include <stdint.h>
 
 namespace mm {
@@ -26,10 +27,12 @@ bool pay_heard(const PayList&, const std::string& me);   // as a guest. true: th
 bool pay_grown();                                        // on the host: a guest's sum went up since the last look
 bool pay_tick(uintptr_t site);                           // puts what is due in the account. true: it did
 
+#ifndef T7_STAGING5                                      // those of staging5: addresses_staging5.h
 // dirttown.exe build 8bc760ee0dcf; tests/pay_tests.inc checks them on the file
 namespace pay_at {
 inline constexpr uint32_t kOwnCall = 0xF571A7, kPeerCall = 0xFAA34C, kShare = 0x72CB10;      // double (double total, int crew, floats* [pay] crew)
 inline constexpr uint32_t kCrewCount = 0x16330;          // on the site: u64, 0 alone
 inline constexpr uint32_t kMoney = 0x114D0, kEarned = 0x114E0;              // on the site: doubles, this player's account and what sales brought this session
 }  // namespace pay_at
+#endif
 }  // namespace mm

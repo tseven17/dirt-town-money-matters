@@ -1,6 +1,7 @@
 // pay.cpp: a host and two guests, one of them without the mod, on a made-up game that books sales as the real one does
 #include "mm.h"
 #include "pay.h"
+#include "boxes.h"
 #include <cstdarg>
 namespace mm {
 const MLApi* ml; bool g_off; static std::vector<Who> here{{"H", "Host"}, {"G", "Guest"}, {"X", "Third"}};
@@ -14,12 +15,12 @@ std::string money_text(double v) { return "$" + std::to_string((long long)v); }
 using namespace mm; using namespace pay_at;
 static int fails;
 #define CHECK(x) do { if (!(x)) { fails++; printf("FAIL %d: %s\n", __LINE__, #x); } } while (0)
-static uint8_t site_[0x20000]; static uintptr_t site = (uintptr_t)site_;
+static uint8_t site_[0x20000]; static uintptr_t site = (uintptr_t)site_; static const bool boxes_ = make_boxes(site);
 static double (*own)(double, int, const void*), (*peer)(double, int, const void*);
 static double game_share(double t, int n, const void*) { static const double c[] = {1, 1.5, 1.75, 2}; return t * c[std::min(n, 4) - 1] / n; }
 static int hook(const char*, uint32_t s, uint32_t, void* f, void** o) { (s == kOwnCall ? own : peer) = (double (*)(double, int, const void*))f; *o = (void*)&game_share; return 1; }
 static void lg(const char*, const char* f, ...) { va_list a; va_start(a, f); printf("   "); vprintf(f, a); puts(""); va_end(a); }
-static double& money = at<double>((uintptr_t)site_, kMoney);
+static double& money = at<double>(box((uintptr_t)site_, off::kAccountBox), kMoney);
 static double sale(double total, bool mine, bool truck, int crew = 3) {           // what it brings this player right away
     const double was = money;
     pay_next(pay_share(site, mine, truck, crew));
@@ -41,7 +42,7 @@ int main() {
     PayTaken guest; CHECK(guest.due(pay_list(true), "G") == 0);
     auto part = [](const char* id, double m) { Sale s; s.id = id; s.money = m; return s; };
     pay_truck({part("H", 300), part("G", 600), part("", 300), part("", 0)}, "H"); pay_tick(site); pay_tick(site);
-    CHECK(money == 400 && at<double>(site, kEarned) == 400);
+    CHECK(money == 400 && at<double>(box(site, off::kAccountBox), kEarned) == 400);
     pass(100); CHECK(pay_list(true).sums.empty()); held["G"] = held["X"] = now_; pass(100);      // only once they have said that they hold their share back
     PayList l = pay_list(true); CHECK(l.sums["G"] == 700 && l.sums["X"] == 100 && !l.sums.count("H"));
     CHECK(guest.due(l, "G") == 700 && guest.due(l, "G") == 0);

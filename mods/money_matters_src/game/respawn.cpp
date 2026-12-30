@@ -45,7 +45,7 @@ uintptr_t machine(uintptr_t site, long long n) {
     const List l = at<List>(site, off::kMachines);
     return l.p && n >= 0 && (uint64_t)n < l.n ? at<uintptr_t>(l.p + n * 8) : 0;
 }
-std::string row_of(uintptr_t site, long long n) { return machine(site, n) ? str(fn<uintptr_t (*)(uintptr_t, uint64_t)>(kClass)(site, n)) : ""; }
+std::string row_of(uintptr_t site, long long n) { return machine(site, n) ? row_text(fn<uintptr_t (*)(uintptr_t, uint64_t)>(kClass)(site, n)) : ""; }
 int target(uintptr_t site, uintptr_t request) {          // the machine on the map an order is about, -1 a new one
     if (const int m = at<int>(request, lock_at::kMachine); m >= 0) return m;
     if (at<uint8_t>(request, lock_at::kFresh)) return -1;
@@ -102,16 +102,16 @@ void tick(uintptr_t site, int player, ULONGLONG ms) {
     const double passed = last && ms > last ? std::min<double>((double)(ms - last), 250) / 1000 : 0;       // a pause does not cool it
     last = ms;
     if (!site) { put_away(); g_at = 0; g_our_fee = -1; return; }        // that site's memory is gone
-    const int loaded = at<int>(site, off::kLoadedTick);
+    const int loaded = at<int>(box(site, off::kStartBox), off::kLoadedTick);
     if (site != g_at || (!is_guest() && loaded != g_loaded_tick)) {
         if (site != g_at) g_our_fee = -1; else fee_back();
         put_away();
-        g_at = site; g_loaded_tick = loaded; g_climb = {}; g_paid = at<double>(site, kPaid);
+        g_at = site; g_loaded_tick = loaded; g_climb = {}; g_paid = at<double>(box(site, off::kAccountBox), kPaid);
     }
     g_player_no = player;
     if (at<uint8_t>(site, off::kResim)) return;
-    if (g_rule.mode == kTeleAllowed) { fee_back(); g_paid = at<double>(site, kPaid); return; }
-    if (const double p = at<double>(site, kPaid); p != g_paid) { if (p > g_paid) g_climb.paid(); g_paid = p; }
+    if (g_rule.mode == kTeleAllowed) { fee_back(); g_paid = at<double>(box(site, off::kAccountBox), kPaid); return; }
+    if (const double p = at<double>(box(site, off::kAccountBox), kPaid); p != g_paid) { if (p > g_paid) g_climb.paid(); g_paid = p; }
     g_climb.play(g_rule, passed);
     float& fee = at<float>(site, kFee);
     if (g_our_fee < 0 || fee != g_our_fee) g_own_fee = fee;

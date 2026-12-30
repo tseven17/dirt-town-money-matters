@@ -55,9 +55,9 @@ void record() {
     g_file_at = GetTickCount64() + 5000;
     write_record();
 }
-bool real(uintptr_t site) { return at<uint8_t>(site, off::kReal) && !at<uint8_t>(site, off::kEditor); }
+bool real(uintptr_t site) { return at<uint8_t>(box(site, off::kStartBox), off::kReal) && !at<uint8_t>(site, off::kEditor); }
 bool in_set(uintptr_t site, const std::string& id) {
-    const uintptr_t set = site + kOwned;
+    const uintptr_t set = box(site, off::kAccountBox) + kOwned;
     return fn<uintptr_t (*)(uintptr_t, const char*, uint64_t)>(kFind)(set, id.data(), id.size()) != set + 8;
 }
 
@@ -77,6 +77,10 @@ bool unbought_safe(uintptr_t site, uintptr_t row) {
 }
 template <int I> uint64_t on_listed(uintptr_t site, uintptr_t row) {
     const uint64_t yes = g_listed[I](site, row);
+#ifdef T7_STAGING5
+    const Text turned{at<const char*>(row, 8), at<uint64_t>(row)};       // {length, chars} here
+    row = (uintptr_t)&turned;
+#endif
     return (uint8_t)yes && working() && unbought_safe(site, row) ? 0 : yes;
 }
 // a tab with nothing in it: say where the modded ones are, unless another mod has its own line there
@@ -162,7 +166,7 @@ std::string default_tool(const std::string& id) {        // what a machine alway
 int mine(uintptr_t site, uintptr_t row) { return fn<int (*)(uintptr_t, int, uintptr_t)>(kMine)(site, at<int>(site, kPlayer), row); }
 std::string worn_by(uintptr_t site, int machine) {
     const int tool = fn<int (*)(uintptr_t, int)>(kWorn)(site, machine);
-    return tool < 0 ? "" : str(fn<uintptr_t (*)(uintptr_t, uint64_t)>(kRowOf)(site, (uint64_t)tool));
+    return tool < 0 ? "" : row_text(fn<uintptr_t (*)(uintptr_t, uint64_t)>(kRowOf)(site, (uint64_t)tool));
 }
 double price_now(const std::string& id) {                // as the shop has it
     const Rows* r = fn<ShopFn>(kShop)();
@@ -204,14 +208,14 @@ uint64_t on_order(uintptr_t site, uintptr_t request) {
     return g_order(site, request);
 }
 void begin(uintptr_t site) {                             // a game begins with the account as it is in the file
-    const int loaded = at<int>(site, off::kLoadedTick);
+    const int loaded = at<int>(box(site, off::kStartBox), off::kLoadedTick);
     if (site == g_lock_site && (is_guest() || loaded == g_lock_loaded)) return;
     g_lock_site = site; g_lock_loaded = loaded;
     g_mine.begin(account_watched()); g_file_at = 0;
 }
 void tick(uintptr_t site) { begin(site); record(); }
 int count(uintptr_t site) {                              // a std::set: how many are in it stands behind its head
-    const uint64_t n = at<uint64_t>(site, kOwned + 0x28);
+    const uint64_t n = at<uint64_t>(box(site, off::kAccountBox), kOwned + 0x28);
     if (n >= 5000) return 0;
     int more = 0;                                        // bought, but not on the game's list
     for (const std::string& id : g_mine.bought) more += !in_set(site, id);
@@ -223,7 +227,10 @@ void lock_start() {
     auto in = [](uint32_t call, uint32_t to, auto mine, auto& theirs) { return ml->HookCall(MOD, call, to, (void*)mine, (void**)&theirs) != 0; };
     g_board = in(kOrderCall, kOrder, &on_order, g_order);
     g_ready = g_board && in(kBuyCall, kBuy, &on_buy, g_buy) && in(kShopCalls[0], kShop, &on_shop, g_shop[0]) && in(kShopCalls[1], kShop, &on_find, g_shop[1]) &&
-              in(kListedCalls[0], kListed, &on_listed<0>, g_listed[0]) && in(kListedCalls[1], kListed, &on_listed<1>, g_listed[1]) &&
+              in(kListedCalls[0], kListed, &on_listed<0>, g_listed[0]) &&
+#ifndef T7_STAGING5
+              in(kListedCalls[1], kListed, &on_listed<1>, g_listed[1]) &&
+#endif
               in(kNoneCalls[0], kTranslate, &on_none<0>, g_none[0]) && in(kNoneCalls[1], kTranslate, &on_none<1>, g_none[1]);
     if (!g_ready) ml->Log(MOD, "lock: the station could not be hooked: modded vehicles stay free");
 }

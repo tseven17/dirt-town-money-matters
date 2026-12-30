@@ -1,6 +1,7 @@
 // What this player bought (game/lock.cpp): what the rest of the mod calls, and its game addresses.
 #pragma once
 #include "../core/lock_rules.h"
+#include "addresses.h"
 #include <stdint.h>
 
 namespace mm {
@@ -12,6 +13,7 @@ int owned_count(uintptr_t site);                         // how many kinds of ma
 bool lock_board_hooked();                                // from lock_start(): orders come through respawn.cpp as well
 bool lock_available(const char** why = nullptr);         // false: every order goes through, and why
 
+#ifndef T7_STAGING5                                      // those of staging5: addresses_staging5.h
 // dirttown.exe build 8bc760ee0dcf; tests/lock_tests.inc checks them on the file
 namespace lock_at {
 inline constexpr uint32_t kOrderCall = 0x97DFE2, kOrder = 0xD7A820;       // the board's button: (site, request*), result unused
@@ -29,4 +31,5 @@ inline constexpr uint32_t kOwned = 0x11470, kPlayer = 0x15C14;            // on 
 inline constexpr uint32_t kWearing = 0x20, kBring = 0x40, kMachine = 0x48, kFresh = 0x4C;   // in a request, after the row's name: the attachment it is to have; send back is 0; -1 none; "new"
 inline constexpr uint32_t kCatalogRow = 0x20, kShown = 8, kKind = 0x18, kStock = 0x22;      // kind: 0 vehicle, 1 attachment, 2 trailer, 3 pipe
 }  // namespace lock_at
+#endif
 }  // namespace mm

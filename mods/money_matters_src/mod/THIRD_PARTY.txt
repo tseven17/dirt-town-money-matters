@@ -1,9 +1,9 @@
 Money Matters: third-party notices
 =================================
 
-money_matters.dll also contains the following third-party code. Their licence texts are reproduced below as those licences require.
+money_matters.dll and money_matters_staging5.dll also contain the following third-party code. Their licence texts are reproduced below as those licences require.
 
-1. Dear ImGui 1.92.9 (docking branch), compiled into money_matters.dll (the menu).
+1. Dear ImGui 1.92.9 (docking branch), compiled into both DLLs (the menu).
    https://github.com/ocornut/imgui
 
 The MIT License (MIT)
@@ -34,7 +34,7 @@ SOFTWARE.
 -------------------------------------------------------------------------------------------------------
 
 2. Dirt Town Mod Loader SDK (sdk\modloader.h, sdk\paper.h, sdk\imconfig_game.h by veilednet), compiled into
-   money_matters.dll (the interface to the loader and the menu's paper look).
+   both DLLs (the interface to the loader and the menu's paper look).
 
 MIT License
 

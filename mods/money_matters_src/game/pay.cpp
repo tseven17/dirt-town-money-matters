@@ -68,7 +68,7 @@ void pay_unsure(bool unsure, bool on) {
 }
 void pay_end() { g_unsure = false; g_if_on = g_if_off = g_late = 0; g_maybe.clear(); g_list.joined.clear(); }
 PayTaken& pay_taken() { return g_taken; }
-void pay_give(uintptr_t site, double m) { at<double>(site, kMoney) += m; at<double>(site, kEarned) += m; }
+void pay_give(uintptr_t site, double m) { const uintptr_t a = box(site, off::kAccountBox); at<double>(a, kMoney) += m; at<double>(a, kEarned) += m; }
 
 void pay_new_game(const PayList& had) {
     g_maybe.clear();
@@ -134,14 +134,14 @@ bool pay_heard(const PayList& l, const std::string& me) {
 bool pay_tick(uintptr_t site) {
     if (g_late != 0) {
         ml->Log(MOD, "pay: %+.2f for sales from before the host's rule was known", g_late);
-        pay_give(site, std::max(g_late, std::min(0.0, -at<double>(site, kMoney))));
+        pay_give(site, std::max(g_late, std::min(0.0, -at<double>(box(site, off::kAccountBox), kMoney))));
         g_late = 0;
     }
     if (g_due <= 0) return false;
     const double m = g_due;
     g_due = 0;
     pay_give(site, m);
-    ml->Log(MOD, "pay: %.2f for this player's part of a load-out truck, %.2f in the account", m, at<double>(site, kMoney));
+    ml->Log(MOD, "pay: %.2f for this player's part of a load-out truck, %.2f in the account", m, at<double>(box(site, off::kAccountBox), kMoney));
     ml->Toast(("Load-out truck sold. Your part: " + money_text(m)).c_str());
     return true;
 }

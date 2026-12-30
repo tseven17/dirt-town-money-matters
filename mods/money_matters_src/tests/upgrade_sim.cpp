@@ -1,6 +1,7 @@
 // upgrades.cpp against a made-up game image
 #include "mm.h"
 #include "upgrades.h"
+#include "boxes.h"
 #include "read_file.h"
 #include <thread>
 #include <locale.h>
@@ -47,20 +48,21 @@ int main(int argc, char** argv) {
     setlocale(LC_ALL, "de-DE");                          // writes 1,5: the record must not
     static MLApi api = {}; api.version = 5; api.Log = lg; api.Toast = tst; api.Controlled = ctl; api.Simulator = sim; api.Session = ses; api.HookCall = hook; api.MachineName = [](uintptr_t, char* o, int n) { return snprintf(o, n, "a machine"); }; ml = &api;
     img = (uint8_t*)VirtualAlloc(nullptr, 0x2100000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE); api.game = img;
-    site = mem(0x30000);
+    site = mem(0x30000); make_boxes(site);
+    const uint32_t kBlade = kArms[0].at, kBladeForce = kArms[3].at, kLoaderArm = kArms[11].at, kTruckRoad = kModels[2].road, kModRoad = kModels[0].road;
     dir = fs::path(argv[0]).parent_path() / "mod_configs"; if (argc == 1) fs::remove_all(dir); fs::create_directories(dir);
     const fs::path file = dir / "money_matters_upgrades_39734395.txt";
     // a dozer block shared by two, a truck, a mod's machine with rams, the game's loader
     const uintptr_t db = mem(0x2000), tb = mem(0x2000), mb = mem(0x2000), lb = mem(0x2000), rb = mem(0x300);
     const uintptr_t ds = db + 0x70, ts = tb, ms = mb + 0xA0;
-    at<float>(ds, kPower) = 150000; at<float>(ds, kRimpull) = 390000; at<float>(ds, kTopSpeed) = 2.6f; at<float>(ds, kStroke) = 0.4f; at<float>(ds, kStart) = 0.83f; at<float>(db, 0x4C4) = 0.5f; at<float>(db, 0x530) = 180000;
-    at<float>(ts, kTorque) = 650; at<float>(ts, kDiff) = 4; at<float>(ts, kStart) = 1.4f; at<float>(tb + 0x458, kBrake) = 5000; at<float>(tb + 0x458, kMaxSpeed) = 28;
-    at<float>(ms, kTorque) = 1000; at<float>(ms, kDiff) = 5; at<float>(mb + 0xFF8, kBrake) = 9000; at<float>(mb + 0xFF8, kMaxSpeed) = 20; at<uint8_t>(mb, kHasRoad) = 1;
+    at<float>(ds, kPower) = 150000; at<float>(ds, kRimpull) = 390000; at<float>(ds, kTopSpeed) = 2.6f; at<float>(ds, kStroke) = 0.4f; at<float>(ds, kStart) = 0.83f; at<float>(db, kBlade) = 0.5f; at<float>(db, kBladeForce) = 180000;
+    at<float>(ts, kTorque) = 650; at<float>(ts, kDiff) = 4; at<float>(ts, kStart) = 1.4f; at<float>(tb + kTruckRoad, kBrake) = 5000; at<float>(tb + kTruckRoad, kMaxSpeed) = 28;
+    at<float>(ms, kTorque) = 1000; at<float>(ms, kDiff) = 5; at<float>(mb + kModRoad, kBrake) = 9000; at<float>(mb + kModRoad, kMaxSpeed) = 20; at<uint8_t>(mb, kHasRoad) = 1;
     at<List>(mb, kRams) = {rb, 3}; for (int i = 0; i < 3; i++) { at<float>(rb + i * kRamSize, kRamRate) = 0.4f; at<float>(rb + i * kRamSize, kRamForce) = i == 2 ? 0 : 1500000.f; }
-    at<float>(lb, kPower) = 200000; at<float>(lb, 0x8A0) = 278600;
+    at<float>(lb, kPower) = 200000; at<float>(lb, kLoaderArm) = 278600;
     const uintptr_t d1 = machine(1, db), d2 = machine(1, db), t1 = machine(2, tb), m1 = machine(0, mb), l1 = machine(5, lb);
     static uintptr_t list[5] = {d1, d2, t1, m1, l1}; at<List>(site, off::kMachines) = {(uintptr_t)list, 5};
-    at<uint8_t>(site, kReal) = 1; double& account = at<double>(site, kAccount); account = 1000000;
+    at<uint8_t>(box(site, off::kStartBox), kReal) = 1; double& account = at<double>(box(site, off::kAccountBox), kAccount); account = 1000000;
     float seen = 0; float* look = &at<float>(ds, kPower);
     inside = [&] { seen = *look; };
     auto power = [&] { return at<float>(ds, kPower); };
@@ -88,16 +90,16 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 50; i++) { at<float>(ds, kPower) = 450000; CHECK(is(in_step(dp), 495000) && power() == 450000); }
     at<float>(ds, kPower) = 150000; CHECK(is(in_step(dp), 165000));
     // blade: speed and strength
-    account = 1e7; buys(6, 2); buys(7, 3); CHECK(is(in_step(&at<float>(db, 0x4C4)), 0.55) && is(in_step(&at<float>(db, 0x530)), 207000) && at<float>(db, 0x4C4) == 0.5f && at<float>(db, 0x530) == 180000);
+    account = 1e7; buys(6, 2); buys(7, 3); CHECK(is(in_step(&at<float>(db, kBlade)), 0.55) && is(in_step(&at<float>(db, kBladeForce)), 207000) && at<float>(db, kBlade) == 0.5f && at<float>(db, kBladeForce) == 180000);
     // a truck: faster with the same pull
     seat = t1; buys(2, 1); buys(3, 1);
-    CHECK(is(in_step(&at<float>(tb + 0x458, kMaxSpeed)), 28 * 1.05) && is(in_step(&at<float>(ts, kDiff)), 4 / 1.05) && is(in_step(&at<float>(ts, kTorque)), 650 * 1.1 * 1.05) && is(in_step(&at<float>(tb + 0x458, kBrake)), 5250) && in_step(dp) == 150000);
-    CHECK(at<float>(ts, kTorque) == 650 && at<float>(ts, kDiff) == 4 && at<float>(tb + 0x458, kBrake) == 5000);
+    CHECK(is(in_step(&at<float>(tb + kTruckRoad, kMaxSpeed)), 28 * 1.05) && is(in_step(&at<float>(ts, kDiff)), 4 / 1.05) && is(in_step(&at<float>(ts, kTorque)), 650 * 1.1 * 1.05) && is(in_step(&at<float>(tb + kTruckRoad, kBrake)), 5250) && in_step(dp) == 150000);
+    CHECK(at<float>(ts, kTorque) == 650 && at<float>(ts, kDiff) == 4 && at<float>(tb + kTruckRoad, kBrake) == 5000);
     // a mod's machine: each of its rams
-    seat = m1; CHECK(is(in_step(&at<float>(rb + kRamSize, kRamRate)), 0.44) && is(in_step(&at<float>(rb + kRamSize, kRamForce)), 1725000) && in_step(&at<float>(rb + 2 * kRamSize, kRamForce)) == 0 && at<float>(rb, kRamRate) == 0.4f && is(in_step(&at<float>(mb + 0xFF8, kBrake)), 9450));
+    seat = m1; CHECK(is(in_step(&at<float>(rb + kRamSize, kRamRate)), 0.44) && is(in_step(&at<float>(rb + kRamSize, kRamForce)), 1725000) && in_step(&at<float>(rb + 2 * kRamSize, kRamForce)) == 0 && at<float>(rb, kRamRate) == 0.4f && is(in_step(&at<float>(mb + kModRoad, kBrake)), 9450));
     CHECK(upgrades_list()[6].fits && upgrades_list()[7].fits);
     // the game's loader: its arm by the seat's setting, "as it comes" or set by the player; everyone else gets the real sheet
-    seat = l1; ticks(1); CHECK(is(in_step(&at<float>(lb, 0x8A0)), 278600 * 1.15) && at<float>(lb, 0x8A0) == 278600);
+    seat = l1; ticks(1); CHECK(is(in_step(&at<float>(lb, kLoaderArm)), 278600 * 1.15) && at<float>(lb, kLoaderArm) == 278600);
     float usual = 1.2f; at<float>((uintptr_t)real_settings, kSeatFirst + 4) = 2;
     const uintptr_t sheet = seat_for_test((uintptr_t)real_settings, &usual);
     CHECK(sheet != (uintptr_t)real_settings && is(at<float>(sheet, kSeatFirst), 1.32) && is(at<float>(sheet, kSeatFirst + 4), 2.2) && at<float>((uintptr_t)real_settings, kSeatFirst) == 0);
@@ -106,8 +108,8 @@ int main(int argc, char** argv) {
     // not enough, a delivery awaited, a test drive, ticks replayed, a record that cannot be written: the money stays
     const double had = account;
     account = 10; upgrades_buy(1); ticks(1); CHECK(account == 10); puts(toast.c_str()); account = had;
-    at<float>(site, kAwaited) = 5; upgrades_buy(1); ticks(1); CHECK(account == had); at<float>(site, kAwaited) = 0;
-    at<uint8_t>(site, kReal) = 0; upgrades_buy(1); ticks(1); CHECK(account == had); at<uint8_t>(site, kReal) = 1;
+    at<float>(box(site, off::kShopBox), kAwaited) = 5; upgrades_buy(1); ticks(1); CHECK(account == had); at<float>(box(site, off::kShopBox), kAwaited) = 0;
+    at<uint8_t>(box(site, off::kStartBox), kReal) = 0; upgrades_buy(1); ticks(1); CHECK(account == had); at<uint8_t>(box(site, off::kStartBox), kReal) = 1;
     at<uint8_t>(site, off::kResim) = 1; upgrades_buy(5); ticks(3); CHECK(account == had); at<uint8_t>(site, off::kResim) = 0; ticks(1); CHECK(account == had - 6000);
     fs::path tmp = file; tmp += ".tmp"; fs::create_directory(tmp); const double before = account; upgrades_buy(1); ticks(1); CHECK(account == before && upgrades_list()[1].level == 0); puts(toast.c_str()); fs::remove(tmp);
     // the game never saved the account: the purchases go when the next game starts from the file

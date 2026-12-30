@@ -14,6 +14,7 @@
 #include "file_writer.h"
 #include "save_watch.h"
 #include "t7_keys.h"
+#include "builds.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -68,7 +69,7 @@ bool sold(uintptr_t site, bool truck, int player, double money, double tonnes, L
     return true;
 }
 bool is_truck(uintptr_t site, int load) {
-    List t = at<List>(site, off::kTrucks);
+    List t = at<List>(box(site, off::kFeedBox), off::kTrucks);
     for (uint64_t i = 0; i < t.n && i < 64; i++) if (at<int>(t.p + i * off::kTruckSize, off::kTruckLoad) == load) return true;
     return false;
 }
@@ -236,7 +237,12 @@ void load_scores() {
 }
 
 std::string save_path(uintptr_t site) {
-    std::string s = str(site + 0x5DC0);                  // the slot, when one was picked
+#ifdef T7_STAGING5
+    const char* const slot = at<const char*>(site, off::kSlot);
+    std::string s = slot ? std::string(slot, strnlen(slot, 511)) : std::string();         // the slot, when one was picked
+#else
+    std::string s = str(site + off::kSlot);              // the slot, when one was picked
+#endif
     if (!s.empty()) return s;
     alignas(16) uintptr_t out[4] = {};                   // else the map's first slot, as the game works it out
     ((void* (*)(void*, uintptr_t))(base() + rva::kSavePath))(out, site);
@@ -273,7 +279,7 @@ void own_view(const std::string& map, const std::string& host_id) {   // as a gu
 }
 void begin(uintptr_t site, bool guest) {
     const std::string title = g_title = str(site + off::kTitle);
-    g_site = site; g_guest = guest; g_loaded = at<int>(site, off::kLoadedTick);
+    g_site = site; g_guest = guest; g_loaded = at<int>(box(site, off::kStartBox), off::kLoadedTick);
     { std::lock_guard<std::mutex> l(g_sold_lock); g_nsold = 0; }
     pay_account(false);
     if (guest) {
@@ -346,7 +352,7 @@ int tipper(uintptr_t site, const double* hopper, ULONGLONG ms) {
     double best_d = 1e9;
     for (uint64_t i = 0; i < machines.n && i < 4096; i++) {
         const uintptr_t m = at<uintptr_t>(machines.p + i * 8);
-        if (!m || i == at<uint64_t>(site, off::kFeeder)) continue;
+        if (!m || i == at<uint64_t>(box(site, off::kFeedBox), off::kFeeder)) continue;
         const int p = online ? at<int>(sims.p + i * 4) : 0;
         if (p < 0 || p > 31 || (long long)i == first + p) continue;                    // a figure on foot fills nothing
         double at_[3];
@@ -364,8 +370,8 @@ int tipper(uintptr_t site, const double* hopper, ULONGLONG ms) {
 
 void watch_hopper(uintptr_t site, Board& b, ULONGLONG ms) {
     const List loads = at<List>(site, off::kLoads), machines = at<List>(site, off::kMachines), mats = at<List>(site, off::kMaterials);
-    const uint64_t feeder = at<uint64_t>(site, off::kFeeder);
-    if (!at<uint8_t>(site, off::kFeederOn) || feeder >= machines.n || loads.n > 4096 || mats.n > 64) { g_level_known = false; return; }
+    const uint64_t feeder = at<uint64_t>(box(site, off::kFeedBox), off::kFeeder);
+    if (!at<uint8_t>(box(site, off::kFeedBox), off::kFeederOn) || feeder >= machines.n || loads.n > 4096 || mats.n > 64) { g_level_known = false; return; }
     const uintptr_t fm = at<uintptr_t>(machines.p + feeder * 8);
     if (!fm) { g_level_known = false; return; }
     if (g_loads.size() != loads.n) { g_loads.assign((size_t)loads.n, {}); g_level_known = false; }
@@ -422,7 +428,7 @@ std::string seat(uintptr_t site) {                       // the name on the stat
     if (n.starts_with("walker")) return "";
     const List machines = at<List>(site, off::kMachines), keys = at<List>(site, act_at::kKeys);
     if (const int i = at<int>(site, act_at::kDriven); i >= 0 && (uint64_t)i < machines.n && (uint64_t)i < keys.n && at<uintptr_t>(machines.p + i * 8) == m)
-        if (const std::string s = shown_name(str(at<uintptr_t>(keys.p + i * 8))); !s.empty()) return s;
+        if (const std::string s = shown_name(row_text(at<uintptr_t>(keys.p + i * 8))); !s.empty()) return s;
     if (n.starts_with("delivered_")) n.erase(0, 10);
     const size_t u = n.rfind('_');
     if (u != std::string::npos && n.size() - u <= 3 && n.find_first_not_of("0123456789", u + 1) == std::string::npos && u + 1 < n.size()) n.resize(u);
@@ -485,8 +491,8 @@ void refresh_profile(uintptr_t site) {
             p.best_sale = std::max(p.best_sale, r.best);
         }
     p.maps = (int)maps.size();
-    if (at<uint8_t>(site, off::kReal) && !at<uint8_t>(site, off::kEditor)) {      // out of the running game, not its files
-        if (const double m = at<double>(site, pay_at::kMoney); std::isfinite(m)) p.account = m;
+    if (at<uint8_t>(box(site, off::kStartBox), off::kReal) && !at<uint8_t>(site, off::kEditor)) {      // out of the running game, not its files
+        if (const double m = at<double>(box(site, off::kAccountBox), pay_at::kMoney); std::isfinite(m)) p.account = m;
         p.deeds.owned = std::max(p.deeds.owned, owned_count(site));
     }
     static bool tidied;                                  // balances of others that versions before 1.5 wrote down
@@ -563,7 +569,7 @@ void tick(uintptr_t site) {
         return;
     }
     const ULONGLONG ms = GetTickCount64();
-    const int t = at<int>(site, off::kTick), loaded = at<int>(site, off::kLoadedTick);
+    const int t = at<int>(site, off::kTick), loaded = at<int>(box(site, off::kStartBox), off::kLoadedTick);
     if (g_uid.empty() || site != g_site || guest != g_guest || (!guest && (loaded != g_loaded || t < g_last_tick - 120))) {
         end_game();
         g_level_known = false;
@@ -882,7 +888,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     if (why != DLL_PROCESS_ATTACH) return TRUE;
     DisableThreadLibraryCalls(h);
     if (!(ml = MLBind())) return TRUE;
-    if (ml->version < 5 || strcmp(ml->game_id, kBuild)) { ml->Log(MOD, "made for game build %s and loader API 5: off", kBuild); return TRUE; }
+    if (ml->version < 5 || !t7::MyBuild(ml->game_id)) { if (!t7::Quiet(ml->game_id)) ml->Log(MOD, "made for the game builds " T7_OUR_BUILDS " and loader API 5: off"); return TRUE; }
     start();
     if (!t7keys::Start(ml, MOD, "Money Matters", kKeys)) ml->Log(MOD, "no list of keys on the Controls page");
     return TRUE;

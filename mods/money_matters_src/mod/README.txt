@@ -1,8 +1,8 @@
-MONEY MATTERS 2.0
+MONEY MATTERS 2.1
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL
-Needs the Dirt Town Mod Loader 4.1.0 or newer (the Community Loader 4.0.12 works too). Unzip into <Dirt Town>\mods, so that <Dirt Town>\mods\money_matters\mod.toml exists. Made for game build 8bc760ee0dcf; on any other build it stays off.
+Needs the Dirt Town Mod Loader 4.1.0 or newer (the Community Loader 4.0.12 works too). Unzip into <Dirt Town>\mods, so that <Dirt Town>\mods\money_matters\mod.toml exists. Works on the public version of the game (build 8bc760ee0dcf) and on the beta branch staging5 (build d92831bb5c11). On staging5 use the Dirt Town Mod Loader 4.1.7 or newer. On any other build it stays off.
 
 THE PANEL
 A small one sits at the left of the screen: your place, your money and the key that opens the big one (Ctrl+F11, or what you set). Press it or click the small one. The key, Esc or the red cross closes it again. While it is open, a click or the wheel beside it does nothing in the game:

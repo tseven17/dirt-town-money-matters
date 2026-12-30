@@ -1,4 +1,4 @@
-// The purchase lock and Vehicle Search together, on the game's own code for the station's board (0x136D410 in the exe), in both load
+// The purchase lock and Vehicle Search together, on the game's own code for the station's board (0x136D410 in the public exe, 0x1236110 on staging5), in both load
 // orders: which cards the tabs and the shop get. Vehicle Search's test real_board.cpp is what runs that code; here it gets rows.
 // Whatever the board asks outside itself is answered here or there; pictures and clicks are not in it.
 #define main real_board_alone
@@ -19,6 +19,8 @@ using Names = std::multiset<std::string>;
 static std::vector<vs::Row> rows; static std::vector<std::string> names; static Names cards, offers; static std::set<std::string> owned{"stock0", "stock20"}; static std::string said; static std::map<uint32_t, void*> top; static int on_map = -1;
 struct ShopRow_ { const char* id; uint64_t n; char a[16]; const char* line; uint64_t m; char b[16]; float price; }; static std::vector<ShopRow_> sale; static struct { void* p; uint64_t n, room; } sale_list;
 static int kind_of(const std::string& id) { for (auto& r : rows) if (id == r.id) return r.kind; return 3; }
+constexpr uint32_t kText = On(0x1340AC0, 0x1212590);     // std::string* (out, chars)
+static void a_text(CONTEXT& c) { const char* s = (const char*)c.Rdx; const size_t n = strlen(s); char* p = n > 15 ? (char*)malloc(n + 1) : (char*)c.Rcx + 16; memcpy(p, s, n + 1); *(char**)c.Rcx = p; *(uint64_t*)(c.Rcx + 8) = n; c.Rax = c.Rcx; }
 static uint32_t last_asked, last_from;                   // to find a wrong answer
 static LONG CALLBACK more_answers(EXCEPTION_POINTERS* e) {
     if (e->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && (e->ContextRecord->Rip < (uint64_t)g_img || e->ContextRecord->Rip >= (uint64_t)g_img + g_size + 0x10000)) printf("last asked: %x from %x\n", last_asked, last_from);
@@ -29,31 +31,42 @@ static LONG CALLBACK more_answers(EXCEPTION_POINTERS* e) {
     auto text = [](uint64_t p) { return mm::str((uintptr_t)p); };
     switch (to) {
     case kCatalog: *(vs::Rows*)c.Rcx = {rows.data(), rows.size()}; c.Rax = c.Rcx; break;
-    case 0x19CFD20: c.Rax = strlen((const char*)c.Rcx); break;
-    case 0x19CFFB8: c.Rax = (uint64_t)(int64_t)memcmp((void*)c.Rcx, (void*)c.Rdx, c.R8); break;
-    case 0x19CFFC0: case 0x19CFFC8: c.Rax = (uint64_t)memmove((void*)c.Rcx, (void*)c.Rdx, c.R8); break;
-    case 0x1CFA9F0: c.Rax = (uint64_t)calloc(1, (size_t)c.Rcx + 64); break;                                  // operator new; nothing is freed
-    case 0x1CFA970: case 0x1CFA990: case 0x1CB3910: break;
-    case 0x1340AC0: { const char* s = (const char*)c.Rdx; const size_t n = strlen(s); char* p = n > 15 ? (char*)malloc(n + 1) : (char*)c.Rcx + 16; memcpy(p, s, n + 1); *(char**)c.Rcx = p; *(uint64_t*)(c.Rcx + 8) = n; c.Rax = c.Rcx; break; }
+    case On(0x19CFD20, 0x18A4920): c.Rax = strlen((const char*)c.Rcx); break;
+    case On(0x19CFFB8, 0x18A4BC8): c.Rax = (uint64_t)(int64_t)memcmp((void*)c.Rcx, (void*)c.Rdx, c.R8); break;
+    case On(0x19CFFC0, 0x18A4BD0): case On(0x19CFFC8, 0x18A4BD8): c.Rax = (uint64_t)memmove((void*)c.Rcx, (void*)c.Rdx, c.R8); break;
+    case On(0x1CFA9F0, 0x1B24CE0): c.Rax = (uint64_t)calloc(1, (size_t)c.Rcx + 64); break;                                  // operator new; nothing is freed
+    case On(0x1CFA970, 0x1B24C60): case On(0x1CFA990, 0x1B24C80): case On(0x1CB3910, 0x1AF13B0): break;
+    case kText: a_text(c); break;
     case kShop: c.Rax = (uint64_t)&sale_list; break;
-    case kListed: { const std::string id = text(c.Rdx); c.Rax = owned.count(id) || id.starts_with("mod") ? 1 : 0; break; }
+    case kListed: { const uint64_t* const r = (const uint64_t*)c.Rdx; const std::string id = On(0, 1) ? std::string((const char*)r[1], r[0]) : text(c.Rdx);      // turned around on staging5
+        c.Rax = owned.count(id) || id.starts_with("mod") ? 1 : 0; break; }
     case kFind: c.Rax = owned.count(std::string((const char*)c.Rdx, c.R8)) ? 1 : c.Rcx + 8; break;
     case kMine: c.Rax = text(c.R8) == "mod_truck3" ? (uint64_t)(int64_t)on_map : ~0ull; break;
-    case 0x13B8C50: c.Rax = 1; break;
+    case On(0x13B8C50, 0x1282A10): c.Rax = 1; break;
     case kTranslate: c.Rax = c.Rcx; break;
     default: return EXCEPTION_CONTINUE_SEARCH;
     }
     c.Rip = *(uint64_t*)c.Rsp; c.Rsp += 8;
     return EXCEPTION_CONTINUE_EXECUTION;
 }
+#ifdef T7_STAGING5
+static void card(ImVec2*) {}                             // which row it is, the call for its picture says
+static void offered(ImVec2*) { offers.insert(((const vs::Text*)(g_frame + vs::off::kOfferId))->p); }
+static void (*picture_hook[2])(void*, ImDrawList*, const char*, uint64_t, uint64_t, float, int);
+template <int I> static void pictured(void* r, ImDrawList* d, const char* id, uint64_t a, uint64_t b, float c, int e) { cards.insert(id); picture_hook[I](r, d, id, a, b, c, e); }
+#else
 static void card(ImVec2*) { cards.insert(rows[*(int*)(g_frame + vs::off::kRow)].id); }
 static void offered(ImVec2*) { const auto& t = *(vs::Text*)(g_frame + vs::off::kOfferId); offers.insert(std::string(t.p, (size_t)t.n)); }
+#endif
 static const char* say(const char* e) { said = e; return e; }
 static int chain(const char* who, uint32_t at, uint32_t to, void* mine, void** theirs) {      // as the loader does: the later one stands before the earlier
+#ifdef T7_STAGING5
+    for (int i = 0; i < 2; i++) if (at == vs::rva::kPictureCalls[i]) { picture_hook[i] = (decltype(picture_hook[0]))mine; mine = i ? (void*)&pictured<1> : (void*)&pictured<0>; }
+#endif
     if (const auto was = top.find(at); was != top.end()) { *theirs = was->second; memcpy(g_thunk, "\xFF\x25\0\0\0\0", 6); memcpy(g_thunk + 6, &mine, 8); *(int32_t*)(g_img + at + 1) = (int32_t)(g_thunk - (g_img + at + 5)); g_thunk += 16; }
     else if (!hook(who, at, to, mine, theirs)) return 0;
     else if (at == vs::rva::kCardCalls[0] || at == vs::rva::kCardCalls[1]) *theirs = (void*)&card;
-    else if (at == vs::rva::kOfferCalls[0] || at == vs::rva::kOfferCalls[1]) *theirs = (void*)&offered;
+    else if (std::find(std::begin(vs::rva::kOfferCalls), std::end(vs::rva::kOfferCalls), at) != std::end(vs::rva::kOfferCalls)) *theirs = (void*)&offered;
     else if (at == vs::rva::kAfterCall) *theirs = (void*)+[](ImVec2*) {};               // its measure is for a list without rows
     top[at] = mine;
     return 1;
@@ -62,7 +75,8 @@ static const int kMachines = 1, kTools = 0;                // the shop's pages; 
 static LONG CALLBACK neighbour(EXCEPTION_POINTERS* e) {     // what else is asked in the same 4 KB: a pointer to nothing, as real_board.cpp answers it
     CONTEXT& c = *e->ContextRecord;
     if (e->ExceptionRecord->ExceptionCode != EXCEPTION_PRIV_INSTRUCTION || (c.Rip - (uint64_t)g_img) >> 12 != vs::rva::kPage >> 12) return EXCEPTION_CONTINUE_SEARCH;
-    c.Rax = (uint64_t)g_zero; c.Rip = *(uint64_t*)c.Rsp; c.Rsp += 8;
+    if ((uint32_t)(c.Rip - (uint64_t)g_img) == kText) a_text(c); else c.Rax = (uint64_t)g_zero;        // on staging5 this one is in there too
+    c.Rip = *(uint64_t*)c.Rsp; c.Rsp += 8;
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 static void game_page_code() {                            // the game's own code says which page an item is on
@@ -88,17 +102,21 @@ int main(int argc, char** argv) {
     for (size_t i = 0; i < names.size(); i++) rows.push_back({names[i].c_str(), names[i].c_str(), names[i].c_str(), (uint8_t)(i < 34 ? (i < 15 ? 0 : i < 30 ? 1 : 2) : i < 37 ? 0 : i < 39 ? 1 : 2)});
     for (const char* n : {"stock1", "stock16"}) sale.push_back({n, strlen(n), {}, "a line", 6, {}, 900});
     sale_list = {sale.data(), sale.size(), sale.size()};
-    static void* context = g_zero; *(void**)(g_img + 0x1F16690) = &context; *(void**)(g_zero + 0x1620) = g_zero + 0x4000;
+    static void* context = g_zero; *(void**)(g_img + On(0x1F16690, 0x1CF3AF0)) = &context; *(void**)(g_zero + 0x1620) = g_zero + 0x4000;
     for (uint32_t at : {0x90u, 0x300u}) *(void**)(g_st + at) = g_st + at + 16;
     AddVectoredExceptionHandler(1, &answer); AddVectoredExceptionHandler(1, &more_answers); game_page_code();
     ImGui::CreateContext(); ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures; ImGui::GetIO().IniFilename = nullptr; ImGui::GetIO().Fonts->AddFontDefaultVector();
-    static MLApi api = {}; vs::ml = mm::ml = &api; api.game = (decltype(api.game))g_img; api.version = 5; api.HookCall = chain; api.Subscribe = [](const char*, int, void*) { return 1; };
+    static MLApi api = {}; ::ml = mm::ml = &api; api.game = (decltype(api.game))g_img; api.version = 5; api.HookCall = chain; api.Subscribe = [](const char*, int, void*) { return 1; };
     api.Log = [](const char*, const char* f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); puts(""); }; api.Toast = [](const char*) {};
     api.Setting = [](const char*, const char*, char* o, int n) { return snprintf(o, n, "true"); };
     api.ImGui = [](MLImGui* o) { *o = {}; o->context = ImGui::GetCurrentContext(); ImGuiMemAllocFunc a; ImGuiMemFreeFunc f; ImGui::GetAllocatorFunctions(&a, &f, &o->user); o->alloc = a; o->free = f; o->scale = g_screen.y / 1080; o->font_regular = o->font_bold = ImGui::GetFont(); return 1; };
     if (ours_first) { mm::lock_start(); vs::start(); } else { vs::start(); mm::lock_start(); }
     CHECK(!vs::g_off && vs::g_pins && vs::g_shop && mm::lock_available());
-    const uintptr_t site = (uintptr_t)g_site_data; g_site_data[mm::off::kReal] = 1;
+    const uintptr_t site = (uintptr_t)g_site_data; 
+#ifdef T7_STAGING5
+    static uint8_t started[0x200]; *(void**)(g_site_data + mm::off::kStartBox) = started;       // the account is one of its own already, from real_board.cpp
+#endif
+    mm::at<uint8_t>(mm::box(site, mm::off::kStartBox), mm::off::kReal) = 1;
     CreateDirectoryW((mm::own_file(L"x", "").substr(0, mm::own_file(L"x", "").rfind(L'\\'))).c_str(), nullptr);
     DeleteFileW(mm::own_file(L"money_matters_unlocks_", "pair").c_str());
     g_px = 18; g_screen = {1920, 1080}; g_left_on = true;

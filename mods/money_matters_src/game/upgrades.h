@@ -1,5 +1,6 @@
 // Upgrades bought with the player's own money (game/upgrades.cpp): what the rest of the mod calls, and its game addresses.
 #pragma once
+#include "addresses.h"
 #include <stdint.h>
 #include <string>
 #include <vector>
@@ -26,6 +27,7 @@ struct UpgradeLine {
 };
 std::vector<UpgradeLine> upgrades_list();                // for the panel; index = kind
 
+#ifndef T7_STAGING5                                      // those of staging5: addresses_staging5.h
 // dirttown.exe build 8bc760ee0dcf; tests/upgrade_tests.inc checks them on the file
 namespace up_at {
 inline constexpr uint32_t kAccount = 0x114D0;            // on the site: double, this player's money
@@ -67,4 +69,5 @@ inline constexpr Arm kArms[] = {
 // the seat's "Hydraulic speed" in the settings, one a kind of machine; and in the main loop's frame, the usual one of the kind driven
 inline constexpr uint32_t kSeatFirst = 0xEC, kSeatKinds = 13, kSeatUsual = 0x350;
 }  // namespace up_at
+#endif
 }  // namespace mm

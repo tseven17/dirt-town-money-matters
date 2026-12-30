@@ -5,6 +5,7 @@
 #include "scores.h"
 #include "awards.h"
 #include "lock_rules.h"
+#include <cstring>
 #include <mutex>
 #include <set>
 #include <string>
@@ -18,10 +19,19 @@ extern bool g_off;
 void fault(const char* where, unsigned long code);
 
 template <class T> T& at(uintptr_t p, uint32_t o = 0) { return *(T*)(p + o); }
+inline uintptr_t box(uintptr_t site, uint32_t o) { return o ? at<uintptr_t>(site, o) : site; }       // where the numbers of off::k..Box are: the site itself, or an object it points to
 struct Text { const char* p; uint64_t n; };              // the head of the game's std::string (libstdc++)
 struct List { uintptr_t p; uint64_t n; };                // the head of the game's vectors on this build: pointer, count
 bool yes(const char* setting, bool otherwise = true);                           // true, yes, on, 1, enabled; a word it does not know: otherwise
 std::string str(uintptr_t text);                         // a game std::string, "" when it does not look like one
+// a machine's row, as kKeys and lock_at::kRowOf give it
+#ifdef T7_STAGING5
+inline Text row_name(uintptr_t row) { return {(const char*)row, row ? strnlen((const char*)row, 512) : 0}; }
+inline std::string row_text(uintptr_t row) { const Text t = row_name(row); return t.n < 512 ? std::string(t.p, t.n) : std::string(); }
+#else
+inline const Text& row_name(uintptr_t row) { return at<Text>(row); }
+inline std::string row_text(uintptr_t row) { return str(row); }
+#endif
 
 extern std::recursive_mutex g_lock;
 extern Store g_store;

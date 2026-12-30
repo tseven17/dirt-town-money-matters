@@ -2,6 +2,7 @@
 #include "mm.h"
 #include "respawn.h"
 #include "lock.h"
+#include "boxes.h"
 #include <cstdarg>
 namespace mm {
 const MLApi* ml; bool g_off; static bool guest_;
@@ -18,7 +19,7 @@ static uint8_t machines[8][16]; static uintptr_t list[8]; static std::string row
 static int asked; static ULONGLONG now_ = 1000;
 struct Cat { const char *id, *name; uint64_t pad; uint8_t kind; uint8_t rest[7]; };
 static Cat cats[] = {{"dozer", "Dozer", 0, 0}, {"bucket", "Bucket", 0, 1}, {"forward_station", "Forward station", 0, 0}, {"trailer", "Trailer", 0, 2}};
-static uintptr_t cls(uintptr_t, uint64_t n) { texts[n] = {rows[n].c_str(), rows[n].size()}; return (uintptr_t)&texts[n]; }
+static uintptr_t cls(uintptr_t, uint64_t n) { texts[n] = {rows[n].c_str(), rows[n].size()}; return On(0, 1) ? (uintptr_t)rows[n].c_str() : (uintptr_t)&texts[n]; }
 static double dist(uintptr_t, uint64_t n, bool) { return away[n]; }
 static bool holds(uintptr_t, uint64_t n) { return task[n]; }
 static void* catalog(void* o) { struct R { uintptr_t p; uint64_t n; }; *(R*)o = {(uintptr_t)cats, 4}; return o; }
@@ -37,6 +38,7 @@ static bool order(const char* row, bool bring, int m, bool to = true, bool fresh
 static void put(int n, const char* row, double d) { rows[n] = row; away[n] = d; list[n] = (uintptr_t)machines[n]; }
 
 int main() {
+    make_boxes(site);
     uint8_t* img = (uint8_t*)VirtualAlloc(nullptr, 0x2000000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     auto stub = [&](uint32_t rva, void* f) { uint8_t* p = img + rva; p[0] = 0x48; p[1] = 0xB8; memcpy(p + 2, &f, 8); p[10] = 0xFF; p[11] = 0xE0; };
     stub(kClass, (void*)&cls); stub(kAway, (void*)&dist); stub(kTaskHolds, (void*)&holds); stub(lock_at::kCatalog, (void*)&catalog); stub(lock_at::kMine, (void*)&mine);
@@ -54,20 +56,20 @@ int main() {
     // paid: everything goes, at our price, which the game's own code takes
     respawn_set({kTelePaid, 500, 50, 20}); ticks(2);
     CHECK(fee == 500 && window(1, 0, 0, 0, 12.5) == 1 && order("dozer", true, 1));
-    at<double>(site, kPaid) += fee; ticks(1); CHECK(fee == 750);     // it took one
+    at<double>(box(site, off::kAccountBox), kPaid) += fee; ticks(1); CHECK(fee == 750);     // it took one
     ticks(4 * 60 * 20); CHECK(fee == 500);                           // twenty minutes later
     // what stands far away comes for the fee only: it is not sent back from there. At the station, and for new ones, all is free
     CHECK(!order("dozer", false, 1) && toast == "Respawning costs money in this game: first bring it within 50 m of the forward station" && order("dozer", true, 1));
     CHECK(order("trailer", false, 2) && order("dozer", true, -1, true, true) && order("trailer", true, -1)); task[1] = true; CHECK(order("dozer", false, 1)); task[1] = false;
     ticks(8); CHECK(fee == 500);
-    at<double>(site, kPaid) += fee; ticks(1); at<double>(site, kPaid) += fee; ticks(1); CHECK(fee == 1130); ticks(4 * 60 * 60); CHECK(fee == 500);
+    at<double>(box(site, off::kAccountBox), kPaid) += fee; ticks(1); at<double>(box(site, off::kAccountBox), kPaid) += fee; ticks(1); CHECK(fee == 1130); ticks(4 * 60 * 60); CHECK(fee == 500);
     // a guest who leaves and comes back goes on with the price
     guest_ = true; respawn_tick(0, 0, now_); ticks(1); respawn_game("h1"); CHECK(fee == 500 || fee == 100); ticks(1); CHECK(fee == 500);
-    at<double>(site, kPaid) += fee; ticks(1); CHECK(fee == 750);
+    at<double>(box(site, off::kAccountBox), kPaid) += fee; ticks(1); CHECK(fee == 750);
     respawn_tick(0, 0, now_); fee = 100; ticks(1); CHECK(fee == 500); respawn_game("h1"); ticks(1); CHECK(fee == 750);
     respawn_tick(0, 0, now_); fee = 100; ticks(1); respawn_game("h2"); ticks(1); CHECK(fee == 500);          // another host's game
     guest_ = false; respawn_tick(0, 0, now_); fee = 100; ticks(1);
-    at<double>(site, kPaid) += fee; ticks(1); at<double>(site, kPaid) += fee; ticks(1);
+    at<double>(box(site, off::kAccountBox), kPaid) += fee; ticks(1); at<double>(box(site, off::kAccountBox), kPaid) += fee; ticks(1);
 
     // no vehicles
     respawn_set({kTeleNoVehicles, 500, 50, 20}); ticks(1);

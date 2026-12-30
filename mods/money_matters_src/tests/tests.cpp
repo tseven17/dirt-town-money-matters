@@ -211,6 +211,9 @@ static uint32_t rel(const uint8_t* g, uint32_t site) { int32_t r; memcpy(&r, g +
 #include "upgrade_tests.inc"
 #include "respawn_tests.inc"
 #include "pay_tests.inc"
+#ifdef T7_STAGING5
+#include "staging5_tests.inc"
+#else
 static void exe(const char* path) {
     auto g = (const uint8_t*)LoadLibraryExA(path, nullptr, DONT_RESOLVE_DLL_REFERENCES);
     if (!g) { fails++; printf("cannot map the exe (%lu)\n", GetLastError()); return; }
@@ -246,6 +249,7 @@ static void exe(const char* path) {
     }
     has(0xC28CFF - 0xD, {0x80, 0xBD, 0xBC, 0x1B, 0, 0, 0});          // the net pass is the function we read
 }
+#endif
 
 #include "activity_tests.inc"
 #include "award_tests.inc"

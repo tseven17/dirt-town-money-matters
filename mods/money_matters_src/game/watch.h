@@ -1,6 +1,7 @@
 // What this player does right now, read off the game for core/activity.*; and what the game calls its machines.
 #pragma once
 #include "scores.h"
+#include "addresses.h"
 #include <stdint.h>
 #include <map>
 #include <string>
@@ -18,6 +19,7 @@ struct Item { std::string id; int kind = 0; bool modded = false; };
 const std::vector<Item>& known_items();                  // every vehicle, attachment and trailer there is, in the game's order. Good until the mods are loaded again
 bool modded_item(const std::string& id);                 // one of them that came with a mod
 
+#ifndef T7_STAGING5                                      // those of staging5: addresses_staging5.h
 // dirttown.exe build 8bc760ee0dcf. How each was found: RE_NOTES.md, "The logbook and what a machine does"
 namespace act_at {
 inline constexpr uint32_t kBook = 0x113C0, kBookRoot = 0x113C8, kBookCount = 0x113E0, kBookOn = 0x113E8;          // std::map: its head, root, count; byte: it was read
@@ -28,4 +30,5 @@ inline constexpr uint32_t kWalkerKind = 0x1F41F30, kToolKind = 0x1F40140, kBodyK
 inline constexpr uint32_t kContactSlot = 0xE0, kWheels = 0x100, kPack = 0x20;            // Contact* (out, machine, wheel): how a wheel meets the ground; float in it: above 0 it packs
 inline constexpr uint32_t kTranslate = 0x13BE2D0;        // const char* (english)
 }  // namespace act_at
+#endif
 }  // namespace mm

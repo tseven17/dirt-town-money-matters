@@ -226,9 +226,9 @@ UpAsk ask(uintptr_t site, Up k) {
     UpAsk a;
     a.host = g_highest; a.level = g_ups.level[(int)k]; a.known = g_ups_known;
     if (!site) return a;
-    a.real = at<uint8_t>(site, kReal) && !at<uint8_t>(site, kEditor);
-    a.busy = at<float>(site, kAwaited) > 0;              // the game's own shop waits then, too
-    a.account = at<double>(site, kAccount);
+    a.real = at<uint8_t>(box(site, off::kStartBox), kReal) && !at<uint8_t>(site, kEditor);
+    a.busy = at<float>(box(site, off::kShopBox), kAwaited) > 0;              // the game's own shop waits then, too
+    a.account = at<double>(box(site, off::kAccountBox), kAccount);
     return a;
 }
 std::string why_not(uintptr_t site, Up k) {
@@ -250,7 +250,7 @@ void buy(uintptr_t site) {
         return;
     }
     if (!account_watched() && up_confirm(g_ups)) g_ups_dirty = true;       // nobody will say when it is saved: it is yours at once
-    double& account = at<double>(site, kAccount);        // as the shop, a delivery and a recovery do it: the game saves it from here
+    double& account = at<double>(box(site, off::kAccountBox), kAccount);        // as the shop, a delivery and a recovery do it: the game saves it from here
     account -= price;
     ml->Log(MOD, "upgrades: %s level %d bought for %.0f at tick %d, %.2f left", up_kind(k).id, level, price, at<int>(site, off::kTick), account);
     ml->Toast((std::string(up_kind(k).name) + " level " + std::to_string(level) + " bought: " + up_effect(k, level)).c_str());
@@ -264,7 +264,7 @@ void up_tick(uintptr_t site, bool guest) {
         keep_record();                                   // before a game is loaded and saved again
         return;
     }
-    const int t = at<int>(site, off::kTick), loaded = at<int>(site, off::kLoadedTick);
+    const int t = at<int>(site, off::kTick), loaded = at<int>(box(site, off::kStartBox), off::kLoadedTick);
     if (site != g_up_site || (!guest && (loaded != g_was_loaded || t < g_was_tick - 120))) { g_fresh = true; g_ups_at = 0; }
     g_up_site = site; g_was_tick = t; g_was_loaded = loaded;
     keep_record();

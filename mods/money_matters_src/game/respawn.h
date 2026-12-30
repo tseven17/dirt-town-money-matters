@@ -1,6 +1,7 @@
 // The host's rule for respawning (game/respawn.cpp): what the rest of the mod calls, and its game addresses.
 #pragma once
 #include "../core/respawn_rules.h"
+#include "addresses.h"
 #include <stdint.h>
 
 namespace mm {
@@ -13,6 +14,7 @@ bool respawn_available(const char** why = nullptr);
 double respawn_next();                                   // what this player's next one costs
 bool respawn_refuses(uintptr_t site, uintptr_t request);                    // from the station board's hook (lock.cpp)
 
+#ifndef T7_STAGING5                                      // those of staging5: addresses_staging5.h
 // dirttown.exe build 8bc760ee0dcf; tests/respawn_tests.inc checks them on the file
 namespace respawn_at {
 inline constexpr uint32_t kAskCall = 0x975066, kAsk = 0x12BBCB0;            // the window "RESPAWN?": int (why, near, others, gamepad, double fee): 1 yes, 2 cancel, 0 still open
@@ -23,4 +25,5 @@ inline constexpr uint32_t kFee = 0x2CB8, kFreeWithin = 0x2CBC;              // o
 inline constexpr uint32_t kPaid = 0x114E8;               // on the site: double, all fees this session
 inline constexpr uint32_t kToStation = 0x42;             // in a request with "bring": the machine moves. Without it only what it wears changes
 }  // namespace respawn_at
+#endif
 }  // namespace mm

@@ -81,7 +81,7 @@ void look_around(uintptr_t site, uintptr_t mine, int player, const double* here,
         if (online && (i >= sims.n || at<int>(sims.p + i * 4) != player)) continue;        // someone sits in it: a convoy
         if (const uint32_t k = kind_at(m); (k == kToolKind || k == kBodyKind) && at<uintptr_t>(m, kCarrier) == mine) continue;       // its own bucket or body
         const uintptr_t key = i < keys.n ? at<uintptr_t>(keys.p + i * 8) : 0;
-        const int cls = key ? machine_kind(str(key)) : -1;
+        const int cls = key ? machine_kind(row_text(key)) : -1;
         if (cls == 2) g_behind.push_back(m);             // a trailer: its bed is this truck's
         else if (cls == 0) g_pulls = true;
     }
@@ -97,6 +97,11 @@ bool look(uintptr_t site, int player, ULONGLONG ms, Look& l) {
     if (i != g_driven) { g_driven = i; g_mine_known = g_pulls = false; g_behind.clear(); g_around.clear(); g_m3.clear(); g_fell_at = -100; g_next_around = 0; memset(g_hands, 0, sizeof g_hands); }
     if (const uintptr_t in = at<uintptr_t>(site, kInputs)) {
         const float* f = &at<float>(in + (uint64_t)i * kInputSize);
+#ifdef T7_STAGING5
+        float same[kInputs4];                            // the order of the public build
+        for (int k = 0; k < (int)kInputs4; k++) same[k] = f[k < (int)kNewInput ? k : k + 1];
+        f = same;
+#endif
         for (int k = 0; k < (int)kInputs4; k++) { if (std::fabs(f[k] - g_hands[k]) > 0.01f) l.turned = true; g_hands[k] = f[k]; }
         l.pressed = hands_on(f, (int)kInputs4);
     }
@@ -104,7 +109,7 @@ bool look(uintptr_t site, int player, ULONGLONG ms, Look& l) {
     l.seated = true;
     const uintptr_t key = (uint64_t)i < keys.n ? at<uintptr_t>(keys.p + (uint64_t)i * 8) : 0;
     if (!key) return false;
-    const Text& name = at<Text>(key);
+    const Text& name = row_name(key);
     if (!name.p || !name.n || name.n > 200) return false;
     const uintptr_t e = entry(site, name.p, name.n);
     if (!e) return false;                                // its first second is still to come
