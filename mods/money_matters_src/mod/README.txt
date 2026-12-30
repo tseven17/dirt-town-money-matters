@@ -1,4 +1,4 @@
-MONEY MATTERS 2.1
+MONEY MATTERS 2.2
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL
@@ -12,12 +12,12 @@ A small one sits at the left of the screen: your place, your money and the key t
   Records     "All games": every map and save together, solo too, you and the people you have played with. "Earlier games": the boards of your other saves and sessions; Remove takes one out of the totals.
 While a contest runs, a bar with your place and the time sits under the small panel.
 Click a player, or yourself, for their card. It has five sides:
-  Operator    title and trade, what they drive now, their best badges, favourite machine, earnings, personal bests, upgrade levels and, on your own card, your bank.
+  Operator    title and trade, what they drive now, their best badges, favorite machine, earnings, personal bests, upgrade levels and, on your own card, your bank.
   Badges      all of them, with what each is for.
   Loads       loads, ores, and you against them.
   Hours       what the hours went into, and hours by kind of machine.
   Machines    hours in each machine.
-Machines go by the name the game shows for them. A modded machine counts as itself, not as the game's machine it is made from, so the favourite is the exact model.
+Machines go by the name the game shows for them. A modded machine counts as itself, not as the game's machine it is made from, so the favorite is the exact model.
 Playing alone you race your own best game.
 
 BADGES
@@ -26,7 +26,7 @@ When you earn one, a slip comes down at the top of the screen and the others in 
 Some need more than the game's own two maps, or friends to play with.
 
 WHAT THE HOURS WENT INTO
-From version 1.3 on, the mod watches what you do in a machine, not only which one it is: digging, loading, pushing, grading, compacting, rolling without vibration, hauling, driving empty, towing and carrying, running a plant, driving, other work, and engine on but standing. Time on foot is shown apart. "This game" is this save, "All games" is everything measured. Hours from before 1.3 stand in one line, "Before this was measured": nobody knows what they were spent on. Only time with the engine on and you at the controls counts, as in the game's own logbook. Hold the mouse over a line for the machines, tonnes and kilometres.
+From version 1.3 on, the mod watches what you do in a machine, not only which one it is: digging, loading, pushing, grading, compacting, rolling without vibration, hauling, driving empty, towing and carrying, running a plant, driving, other work, and engine on but standing. Time on foot is shown apart. "This game" is this save, "All games" is everything measured. Hours from before 1.3 stand in one line, "Before this was measured": nobody knows what they were spent on. Only time with the engine on and you at the controls counts, as in the game's own logbook. Hold the mouse over a line for the machines, tonnes and kilometers.
 It has limits: drilling, breaking and lifting show as "Other work", and a modded roller counts as compacting only if the game says its drum packs the ground.
 
 CONTESTS AND CHEERS

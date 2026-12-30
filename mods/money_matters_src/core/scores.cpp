@@ -559,7 +559,7 @@ std::string trade_of(const Profile& p) {
 }
 
 Title title_of(double h) {
-    static const struct { const char* name; double from; } t[] = {{"Greenhorn", 0}, {"Spotter", 2}, {"Labourer", 8}, {"Operator", 20}, {"Senior operator", 50},
+    static const struct { const char* name; double from; } t[] = {{"Greenhorn", 0}, {"Spotter", 2}, {"Laborer", 8}, {"Operator", 20}, {"Senior operator", 50},
                                                                   {"Foreman", 100}, {"Site boss", 200}, {"Superintendent", 400}, {"Quarry baron", 700}, {"Dirt legend", 1000}};
     constexpr int n = sizeof t / sizeof *t;
     int i = n - 1;

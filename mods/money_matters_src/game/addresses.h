@@ -42,6 +42,9 @@ inline constexpr uint32_t kLoads = 0x16710, kLoadSize = 0x340, kLoadPos = 0x60;
 inline constexpr uint32_t kBedSlot = 0x1D0;              // a machine's slot: what bed it sells from (its load first, +0x87 sells, +0x120 has one)
 inline constexpr uint32_t kPosSlot = 0xF0, kWalkers = 0x15690;
 inline constexpr uint32_t kPeers = 0x1460, kPeerSlot = 8, kPeerGone = 0x6A, kLinkHandle = 8;
+// alike in both builds: the soil in a load by its columns (rows of kCellSize, four heights in each) and how wide and long a column is; the name in a crew row; the tonnes and money of the game's sale
+inline constexpr uint32_t kCells = 0x128, kCellSize = 32, kCellSoil = 0x10, kCellWide = 0x118, kCellLong = 0x11C;
+inline constexpr uint32_t kCrewName = 8, kSaleTonnes = 0x18, kSaleMoney = 0x20;
 }  // namespace off
 }  // namespace mm
 #endif

@@ -411,7 +411,7 @@ void profile(const std::string& id) {
         badge_row(p, id == g_view.me);
         if (!p.machines.empty()) {
             const Machine& m = p.machines[0];
-            stamp("FAVOURITE MACHINE", machine_name(m), fmt("%.1f HOURS", m.hours) + (m.tonnes >= 1 ? ", " + money_text(m.tonnes).substr(1) + " T MOVED" : ""));
+            stamp("FAVORITE MACHINE", machine_name(m), fmt("%.1f HOURS", m.hours) + (m.tonnes >= 1 ? ", " + money_text(m.tonnes).substr(1) + " T MOVED" : ""));
         }
         a = ImGui::GetCursorScreenPos();
         const float w = std::floor((full - 2 * gap) / 3), h = 41 * k;

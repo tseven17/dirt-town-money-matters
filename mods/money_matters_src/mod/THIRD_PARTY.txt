@@ -1,7 +1,7 @@
 Money Matters: third-party notices
 =================================
 
-money_matters.dll and money_matters_staging5.dll also contain the following third-party code. Their licence texts are reproduced below as those licences require.
+money_matters.dll and money_matters_staging5.dll also contain the following third-party code. Their license texts are reproduced below as those licenses require.
 
 1. Dear ImGui 1.92.9 (docking branch), compiled into both DLLs (the menu).
    https://github.com/ocornut/imgui
@@ -9,7 +9,7 @@ money_matters.dll and money_matters_staging5.dll also contain the following thir
 The MIT License (MIT)
 
 Copyright (c) 2014-2026 Omar Cornut
-(and for the default fonts inside Dear ImGui, under the same licence:
+(and for the default fonts inside Dear ImGui, under the same license:
 ProggyClean: Copyright (c) 2004, 2005 Tristan Grimmer
 ProggyForever: Copyright (c) 2026 Disco Hello, Copyright (c) 2019, 2023 Tristan Grimmer)
 

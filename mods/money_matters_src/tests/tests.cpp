@@ -238,6 +238,11 @@ static void exe(const char* path) {
     has(0xF5716E, {0x48, 0x8B, 0x81, 0x30, 0x63, 1, 0});             // the crew's count
     has(0x1009CE0, {0x48, 0x8B, 0x91, 0x98, 0x59, 1, 0});            // the feeder
     has(0x11D689E, {0x48, 0x8B, 0x81, 0x60, 0x57, 1, 0});            // the machines
+    // what both builds have alike, as the game's own code has it: where, which
+    static_assert(off::kCellSize == 1 << 5);             // its shl
+    for (auto [at, is] : {std::pair{0xF57190u, off::kSaleMoney}, {0xF571E8u, off::kSaleTonnes}, {0x102D123u, off::kCrewSize}, {0x102D149u, off::kCrewName}, {0x3AE684u, off::kCells - 0x108}, {0x3AE677u, 5u}, {0x3AE6B9u, off::kCellSoil}, {0x3AE80Au, off::kCellWide - 0x108}, {0x3AE810u, off::kCellLong - 0x108}})
+        if (g[at] != is) { fails++; printf("FAIL %X is %X, not %X\n", at, g[at], is); }
+    has(0x1009FC4, {0x48, 0x81, 0xC1, 8, 1, 0, 0}); CHECK(rel(g, 0x1009FCB) == 0x3AE670);          // what those of the soil count from: 0x108 in a load
     {   // the logbook as the game itself counts in it, and how a wheel meets the ground: a plain one, a roller's drum
         using namespace act_at;
         auto disp = [&](uint32_t at, uint32_t want) { if (*(const uint32_t*)(g + at) != want) { fails++; printf("FAIL offset at %X\n", at); } };

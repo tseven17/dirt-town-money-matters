@@ -86,7 +86,7 @@ Share note_own(uintptr_t site, uintptr_t sale, bool truck) {      // gives what 
     __try {
         const Share s = truck && is_guest() ? Share::Game : pay_share(site, true, truck, 0, truck && others_filled());
         if (at<uint8_t>(site, off::kResim)) return s;
-        const bool noted = sold(site, truck, -1, at<double>(sale, 0x20), at<double>(sale, 0x18), at<List>(sale), s == Share::None);
+        const bool noted = sold(site, truck, -1, at<double>(sale, off::kSaleMoney), at<double>(sale, off::kSaleTonnes), at<List>(sale), s == Share::None);
         return noted || s != Share::None ? s : Share::Game;
     } __except (EXCEPTION_EXECUTE_HANDLER) { fault("a sale", GetExceptionCode()); return Share::Game; }
 }
@@ -123,7 +123,7 @@ namespace {
 std::string name_of(uintptr_t site, int player) {
     List c = at<List>(site, off::kCrew);
     for (uint64_t i = 0; i < c.n && i < 32; i++)
-        if (at<int>(c.p + i * off::kCrewSize) == player) return str(c.p + i * off::kCrewSize + 8);
+        if (at<int>(c.p + i * off::kCrewSize) == player) return str(c.p + i * off::kCrewSize + off::kCrewName);
     return "";
 }
 }  // namespace
@@ -334,11 +334,11 @@ std::vector<Load> g_loads;
 
 double flat(const double* a, const double* b) { return std::hypot(a[0] - b[0], a[2] - b[2]); }
 double soil(uintptr_t load) {                            // the soil in a bed or bucket, m3: a sum over its columns
-    List c = at<List>(load, 0x128);
+    List c = at<List>(load, off::kCells);
     if (!c.p || c.n > 100000) return 0;
     double s = 0;
-    for (uint64_t i = 0; i < c.n; i++) for (int k = 0; k < 4; k++) { float h = at<float>(c.p + i * 32, 0x10 + k * 4); if (h > 0) s += h; }
-    return s * at<float>(load, 0x118) * at<float>(load, 0x11C);
+    for (uint64_t i = 0; i < c.n; i++) for (int k = 0; k < 4; k++) { float h = at<float>(c.p + i * off::kCellSize, off::kCellSoil + k * 4); if (h > 0) s += h; }
+    return s * at<float>(load, off::kCellWide) * at<float>(load, off::kCellLong);
 }
 
 int tipper(uintptr_t site, const double* hopper, ULONGLONG ms) {

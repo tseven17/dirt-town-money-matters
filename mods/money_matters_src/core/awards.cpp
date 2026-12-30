@@ -38,7 +38,7 @@ const std::vector<AwardKind>& award_kinds() {
         {"trades", Group::Work, "Jack of all trades", "Do # kinds of work for ten minutes each", 'n', {3, 5, 7}},
         {"crew", Together, "Good company", "Play with # different people", 'n', {1, 5, 15}},
         {"shared", Together, "Team player", "Deliver in # games with others", 'n', {1, 5, 20}},
-        {"cheered", Together, "Crowd favourite", "Be cheered on # times", 'n', {1, 10, 50}},
+        {"cheered", Together, "Crowd favorite", "Be cheered on # times", 'n', {1, 10, 50}},
         {"cheering", Together, "Good sport", "Cheer others on # times", 'n', {1, 10, 50}},
         {"wins", Contests, "Champion", "Win # contests against others", 'n', {1, 5, 25}},
         {"races", Contests, "Contender", "Deliver in # contests", 'n', {1, 10, 50}},

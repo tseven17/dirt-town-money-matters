@@ -18,6 +18,13 @@ if rc.count(f'"{version}"') != 2 or rc.count(comma) != 2: sys.exit("mod/version.
 SHOTS = next((pathlib.Path(a[9:]).resolve() for a in sys.argv if a.startswith("pictures=")), None)
 for f in [*SRC.glob("core/*"), *SRC.glob("game/*")]:     # see core/plain.h
     if f.name != "plain.h" and (bad := re.search(r"\b(s?n?printf|strto[df]|ato[fF]|sto[df]|sscanf|strftime|\w*stream)\b *[(>]", f.read_text())): sys.exit(f"{f.name}: use core/plain.h, not {bad[1]}")
+# What players read is in American English and plain letters (no long dashes): the texts, and every string in the code (comments and names in the code are free)
+BRITISH = r"(?i)favourit|colour|labour|grey|honour|neighbour|harbour|behaviour|armour|licence|defence|metres?\b|litres?\b|centre|tyre|catalogue|programme\b|cancell(?!ation)|travell|labell|(?:real|organ|recogn|custom|optim|minim|maxim|priorit|summar)is(?:e|ing)|[^\x00-\x7e]"
+STRINGS = r"""//.*|'(?:\\.|[^'\\\n])+'|"((?:\\.|[^"\\\n])*)\""""
+def shown(f):
+    t = f.read_text(encoding="utf-8")
+    return t if f.suffix in (".txt", ".toml") else "\n".join(m[1] or "" for m in re.finditer(STRINGS, t))
+if bad := [f"{f.name}: {w}" for f in [SRC / "NEXUS_PAGE.txt", *SRC.glob("mod/*.t*"), *SRC.glob("core/*"), *SRC.glob("game/*")] for w in re.findall(BRITISH, shown(f))]: sys.exit("not American English: " + ", ".join(bad))
 def make(t, end, flag, exe):
     """Tests and builds the DLL for one game build in the folder t."""
     cl = f'cl /nologo /O2 /Gw /MT /guard:cf /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS{flag} /W3 /I "{SRC}\\core" /I "{SRC}\\game" /I "{TYPES}" /I "{KEYS}"'

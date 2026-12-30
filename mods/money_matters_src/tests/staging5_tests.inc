@@ -12,7 +12,7 @@ static void exe(const char* path) {
         {0x1234570, lock_at::kDefaultTool}, {0x1234538, lock_at::kRegistry}, {0xC6C606, lock_at::kCatalog}, {0x1239671, lock_at::kFind},
         {0xEE9421, lock_at::kMine}, {0xEE94F3, lock_at::kWorn}, {0xEE951F, lock_at::kRowOf}, {pay_at::kOwnCall, pay_at::kShare},
         {pay_at::kPeerCall, pay_at::kShare}, {respawn_at::kAskCall, respawn_at::kAsk}, {0xCF892E, respawn_at::kClass}, {0xCF89EB, respawn_at::kAway},
-        {0xCF894C, respawn_at::kTaskHolds}, {0xEBF884, kLoadVolumes}})
+        {0xCF894C, respawn_at::kTaskHolds}, {0xEBF884, kLoadVolumes}, {0xEC67D2, 0x3D57B0}})
         if (g[site] != 0xE8 || rel(g, site) != to) { fails++; printf("FAIL call %X\n", site); }
     // the numbers as the game's own code has them: where, in how many bytes, which
     static const struct { uint32_t at; int bytes; uint32_t is; } numbers[] = {
@@ -37,6 +37,8 @@ static void exe(const char* path) {
         {0xEC60C8, 1, kFeederOn}, {0xEC656E, 1, kTrucks}, {0xEC6577, 4, kTruckSize}, {0xEC65D6, 1, kTruckLoad},
         {0x1236A2B, 1, 0x48}, {0xEE8848, 4, lock_at::kPlayer}, {0x9196FC, 4, act_at::kBookCount}, {0x92DF04, 4, kTick},
         {0xEBF95E + 3, 4, kCrew + 8},
+        {0xEBF980, 1, kSaleMoney}, {0xEBF9D1, 1, kSaleTonnes}, {0xF01363, 1, kCrewSize}, {0xF01389, 1, kCrewName},
+        {0xEC67CE, 4, 0x108}, {0x3D57C4, 1, kCells - 0x108}, {0x3D57B7, 1, 5}, {0x3D57F9, 1, kCellSoil}, {0x3D594A, 1, kCellWide - 0x108}, {0x3D5950, 1, kCellLong - 0x108},          // the soil in a load: from 0x108 on
     };
     for (auto& n : numbers) { uint32_t v = 0; memcpy(&v, g + n.at, n.bytes); if (v != n.is) { fails++; printf("FAIL %X is %X, not %X\n", n.at, v, n.is); } }
     auto has = [&](uint32_t at, std::initializer_list<int> want) {

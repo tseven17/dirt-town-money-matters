@@ -261,7 +261,7 @@ void badge_page(const Profile& p, bool own) {
         if (had + more) ImGui::Dummy(ImVec2(full, tall));
     }
     ImGui::PopStyleVar();
-    if (!own) paper::Note("Greyed ones are not earned yet, or their card does not say.");
+    if (!own) paper::Note("Grayed ones are not earned yet, or their card does not say.");
 }
 
 // ---- upgrades: a box a level. Bought and at work, bought but not at work in this game, to come
@@ -301,7 +301,7 @@ void upgrade_card(const Profile& p) {
     ImGui::Dummy(ImVec2(full, h * (kUps / 2)));
     if (!here) paper::Note(("As last seen on " + day(p.seen) + ".").c_str());
     else if (!most) paper::Note(sum ? "Upgrades are off in this game: the levels are kept, but do nothing here." : "Upgrades are off in this game.");
-    else if (rests) paper::Note(("The host allows up to level " + std::to_string(most) + ": the grey levels rest in this game.").c_str());
+    else if (rests) paper::Note(("The host allows up to level " + std::to_string(most) + ": the gray levels rest in this game.").c_str());
 }
 
 // ---- hours

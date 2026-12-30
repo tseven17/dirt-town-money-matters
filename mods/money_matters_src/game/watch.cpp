@@ -29,11 +29,11 @@ std::vector<uintptr_t> g_behind;                         // trailers that came a
 uintptr_t base() { return (uintptr_t)ml->game; }
 uint32_t kind_at(uintptr_t m) { return (uint32_t)(at<uintptr_t>(m) - base()); }
 double soil(uintptr_t load) {                            // m3 in its columns
-    const List c = at<List>(load, 0x128);
+    const List c = at<List>(load, off::kCells);
     if (!c.p || c.n > 100000) return 0;
     double s = 0;
-    for (uint64_t i = 0; i < c.n; i++) for (int k = 0; k < 4; k++) { const float h = at<float>(c.p + i * 32, 0x10 + k * 4); if (h > 0) s += h; }
-    return s * at<float>(load, 0x118) * at<float>(load, 0x11C);
+    for (uint64_t i = 0; i < c.n; i++) for (int k = 0; k < 4; k++) { const float h = at<float>(c.p + i * off::kCellSize, off::kCellSoil + k * 4); if (h > 0) s += h; }
+    return s * at<float>(load, off::kCellWide) * at<float>(load, off::kCellLong);
 }
 double tonnes_in(uintptr_t site, int k) {                // rocks too
     struct { double* m3; uint64_t n, cap; } v = {};

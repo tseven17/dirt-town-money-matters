@@ -1,4 +1,4 @@
-# Money Matters 2.1
+# Money Matters 2.2
 
 A mod for the game Dirt Town, by T7. A scoreboard of who made the most from delivering, per save and overall, with contests, player cards, badges and machine upgrades, and rules for the host: who is paid, bought vehicles, teleporting.
 
