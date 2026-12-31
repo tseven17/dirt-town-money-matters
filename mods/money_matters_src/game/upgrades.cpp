@@ -194,6 +194,7 @@ using StepFn = uint64_t (*)(uintptr_t);
 StepFn g_step[2];
 template <int K> uint64_t on_step(uintptr_t site) {
     safe_back(site);                                     // what waited since a block was gone
+    if (!t7keys::On()) { g_seat = 1; return g_step[K](site); }
     if (g_up_ready && !g_off) safe_lend(site); else g_seat = 1;
     const uint64_t r = g_step[K](site);
     safe_back(site);
@@ -216,6 +217,7 @@ uintptr_t seat_sheet(uintptr_t real, const float* usual) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return real; }
 }
 __declspec(noinline) uintptr_t on_settings() {
+    if (!t7keys::On()) return g_settings();
     const float* usual = (const float*)((uintptr_t)_AddressOfReturnAddress() + 8 + kSeatUsual);
     return seat_sheet(g_settings(), usual);
 }
@@ -288,6 +290,11 @@ void upgrades_tick(uintptr_t site, bool guest) {
     if (!g_up_ready) return;
     __try { up_tick(site, guest); }
     __except (EXCEPTION_EXECUTE_HANDLER) { up_fault("the tick", GetExceptionCode()); }
+}
+void upgrades_rest(bool left) {                          // what was bought is written at once, so this only comes to it when the file was held
+    g_wish = -1; g_in = {}; g_seat = 1;
+    if (left) { g_up_site = 0; g_fresh = true; g_ups_at = 0; }
+    if (g_up_ready && g_ups_known && g_ups_dirty && save_ups()) g_ups_dirty = false;
 }
 void upgrades_stop() {                                   // a step under way gives back what it has at its end
     if (!g_up_ready) return;

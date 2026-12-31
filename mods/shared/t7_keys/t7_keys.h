@@ -12,8 +12,11 @@
 // The same chain lets a mod ask Road Manager where a place is ("Route #3"): FindPlaces(). Nobody needs Road Manager: without it, or with one from before
 // this, the answer is null. And it tells a mod which others of ours are loaded and what keys they have: Everyone().
 //
+// The switch: the player turns each mod off and on in that window. Power() in DllMain, On() at the top of every hook and event: DESIGN.md, "Turning a mod off".
+//
 // Do not change Row, Mod, List, Place, Places or t7::Palette: older DLLs hold them. New fields go at the end of Mod, read only when size says they are there.
 #pragma once
+#include <atomic>
 #include <intrin.h>
 #include <windows.h>
 #include <cstddef>
@@ -22,13 +25,15 @@
 #include <cstring>
 #include "modloader.h"
 #include "builds.h"
+#include "../t7_cost.h"
 #include "../t7_palette.h"
 #ifndef T7_KEYS_VERSION
-#define T7_KEYS_VERSION 5                                 // raise it with every change to what is drawn. 4: the button and the window. 5: keys and settings are changed there
+#define T7_KEYS_VERSION 6                                 // raise it with every change to what is drawn. 4: the button and the window. 5: keys and settings are changed there. 6: the switch of each mod
 #endif
 
 #define T7_KEYS_PLACES                                    // this file has Places: for the test, which mixes in older ones
 #define T7_KEYS_EVERYONE                                  // and Everyone()
+#define T7_KEYS_POWER                                     // and the switch
 namespace t7keys {
 struct Row { const char *setting, *fixed, *what, *when; };        // what: a few words. when: the small line under it, or ""
 struct List;
@@ -76,6 +81,9 @@ struct Mod {
     const Picks* picks;
     void (*changed)(const char* setting);                 // null, or: the window has written this setting. In the frame
     int in_play;                                          // open() only works while a map is loaded
+    // version 6
+    int (*power)(int set);                                // the mod's switch. -1: only asked, 0: turn it off, 1: on. Gives how it is set. Null: it has none. In the frame
+    const char* (*later)();                               // null, or: a short line about what the switch changes only at the next start of the game or map. It gives null while nothing is open
 };
 struct List { uint32_t size, count; const Mod* mods[32]; };
 
@@ -136,6 +144,55 @@ inline int KeyTextOf(const char* id, const Row& r, char* out, int n) {
 }
 inline int KeyText(int row, char* out, int n) { return KeyTextOf(g_me.id, g_me.rows[row], out, n); }
 
+// ---- the switch
+constexpr char kPower[] = "mod on";                       // the setting of every mod that has one, "true" at first. tools/t7_settings.py knows it
+inline std::atomic<bool> g_on{true};
+// Is this mod on? The first line of every hook and event: if (!t7keys::On()) return g_next(...). One look at a byte. It only changes between two frames,
+// never while a hook of the main thread runs. What a hook has lent the game it gives back without asking
+inline bool On() { return g_on.load(std::memory_order_relaxed); }
+inline struct { const char* id; void (*turned)(bool on); const char* (*later)(); bool want = true, file = true; ULONGLONG read; Mod full; } g_power;      // file: as the setting was when it was last read
+inline bool PowerSetting() {
+    char v[32] = "";
+    g_ml->Setting(g_power.id, kPower, v, sizeof v);
+    return _stricmp(v, "false") && _stricmp(v, "off") && _stricmp(v, "no") && strcmp(v, "0");
+}
+inline int SetPower(int set) {                            // Mod::power. It counts from this mod's next frame on
+    if (set >= 0) {
+        g_power.want = set != 0;
+        if (g_ml->SetSetting(g_power.id, kPower, set ? "true" : "false")) g_power.file = set != 0; else g_ml->Toast("Not saved: the game's folder cannot be written");
+    }
+    return g_power.want;
+}
+// A mod that is off looks to all others, also to older ones, like one that is not there: no keys, no colors, nothing on offer. Only the window knows it
+inline void Listed(bool on) {
+    const Mod& f = g_power.full;
+    g_me.count = on ? f.count : 0; g_me.places = on ? f.places : nullptr; g_me.palette = on ? f.palette : nullptr; g_me.open = on ? f.open : nullptr; g_me.offers = on ? f.offers : nullptr;
+}
+// Once in DllMain, right after the check of the game build and before anything is hooked: from here on On() is right. turned: puts back what the mod changed (false), or
+// starts afresh (true). It is called at the start of a frame, not when the game starts, and before On() turns true. later: see Mod
+inline void Power(const MLApi* ml, const char* id, void (*turned)(bool on) = nullptr, const char* (*later)() = nullptr) {
+    g_ml = ml; g_power.id = id; g_power.turned = turned; g_power.later = later;
+    g_power.want = g_power.file = PowerSetting();
+    g_on = g_power.want; t7cost::g_off = !g_power.want;
+}
+inline void Turned(bool on) {
+    if (!g_power.turned) return;
+    __try { g_power.turned(on); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { g_ml->Log(g_power.id, "fault 0x%08lX while it was switched %s", GetExceptionCode(), on ? "on" : "off"); }
+}
+inline void Turn() {                                      // the first thing in each frame (Frame() does it)
+    if (!g_power.id) return;
+    const ULONGLONG now = GetTickCount64();
+    if (now - g_power.read >= 1000) { g_power.read = now; const bool is = PowerSetting(); if (is != g_power.file) g_power.want = g_power.file = is; }
+    const bool on = g_power.want;
+    if (on == On()) return;
+    if (on) Turned(true);
+    g_on = on; t7cost::g_off = !on;
+    if (g_me.id) Listed(on);
+    if (!on) Turned(false);
+    g_ml->Log(g_power.id, on ? "the player switched it on" : "the player switched it off");
+}
+
 // The keys of one mod, by a function in its own DLL. false: it faulted, and only its rows are missing
 inline bool Keys(const Mod* m, char (*out)[kKeyRoom]) {
     __try {
@@ -152,18 +209,18 @@ inline const Mod* Owner(const List* list) {
     return best;
 }
 // All mods of the list by name, each with its keys as they are now, in g_key. The number of mods; total: of their keys
-struct Shown { const Mod* mod; char (*keys)[kKeyRoom]; };
+struct Shown { const Mod* mod; char (*keys)[kKeyRoom]; int count; };      // count: of these keys. The mod's own can change before the next look
 inline int Collect(const List* list, Shown (&out)[32], int* total) {
     int n = 0; *total = 0;
     for (uint32_t i = 0; i < list->count && i < 32; i++) {
         const Mod* m = list->mods[i];
         bool bad = false;
         for (int b = 0; b < g_bads; b++) bad |= g_bad[b] == m;
-        if (bad || m->count < 0 || (!m->count && !Has(m, &Mod::settings)) || m->count > kMostKeys - *total) continue;
+        if (bad || m->count < 0 || (!m->count && !Has(m, &Mod::settings) && !Has(m, &Mod::power)) || m->count > kMostKeys - *total) continue;
         if (!Keys(m, g_key + *total)) { if (g_bads < 32) g_bad[g_bads++] = m; g_ml->Log(g_me.id, "the keys of one mod could not be read: it is missing in the list of keys until the next start"); continue; }
         int k = n++;
         for (; k && _stricmp(out[k - 1].mod->name, m->name) > 0; k--) out[k] = out[k - 1];
-        out[k] = {m, g_key + *total}; *total += m->count;
+        out[k] = {m, g_key + *total, m->count}; *total += m->count;
     }
     return n;
 }
@@ -209,7 +266,7 @@ inline void Draw(uint8_t* page, const List* list) {
         const float where[2] = {left, y[1] + head - 0.25f * fs - big};
         Fn<void (*)(void*, void*, float, const float*, uint32_t, const char*, const char*, float, const void*)>(kAddText)(dl, bold.font, big, where, bold.color, mods[i].mod->name, nullptr, 0, nullptr);
         p = Pack(y[0], y[1] + head); set(&p);
-        for (int r = 0; r < mods[i].mod->count; r++) {        // a row as the page draws its fixed bindings
+        for (int r = 0; r < mods[i].count; r++) {        // a row as the page draws its fixed bindings
             const Row& row = mods[i].mod->rows[r];
             const char* const key = mods[i].keys[r];
             c = cursor(); memcpy(y, &c, 8);
@@ -301,13 +358,13 @@ inline const t7::Palette* FindPalette() {
 //     const bool pressed = menu(ml, MOD);                // in every step or frame, also while the press would not count
 class Press {
 public:
-    constexpr explicit Press(const char* setting) : setting_(setting) {}
+    constexpr explicit Press(const char* setting, bool always = false) : setting_(setting), always_(always) {}      // always: also while the mod is off. Only for the window t7 mods
     bool operator()(const MLApi* ml, const char* id) {
         const bool pressed = ml->KeyPressed(id, setting_) != 0;
         bool typing = false;                              // also while the window t7 mods waits for a new key
         const uint32_t down = Down(ml, &typing), other = down | was_;
         was_ = down;
-        if (typing) return false;
+        if (typing || (!always_ && !On())) return false;
         if (!pressed || !other) return pressed;
         char keys[256] = "";                              // Ctrl or Alt of our own key may be down
         ml->Setting(id, setting_, keys, sizeof keys);
@@ -322,8 +379,12 @@ private:
     }
     const char* setting_;
     uint32_t was_ = 0;
+    bool always_;
 };
-inline bool Hook() { return g_ml->HookCall(g_me.id, kCall, kCursor, (void*)&OnCursor, (void**)&g_next) != 0; }      // without it the mod works as before
+inline bool Hook() {
+    if (g_power.id) { g_me.power = &SetPower; g_me.later = g_power.later; g_power.full = g_me; Listed(On()); }
+    return g_ml->HookCall(g_me.id, kCall, kCursor, (void*)&OnCursor, (void**)&g_next) != 0;      // without it the mod works as before
+}
 template <int N> bool Start(const MLApi* ml, const char* id, const char* name, const Row (&rows)[N], const Places* places = nullptr, const t7::Palette* palette = nullptr, void (*open)() = nullptr, const void* offers = nullptr) {
     if (ml->version < 3 || !t7::MyBuild(ml->game_id)) return false;
     g_ml = ml;

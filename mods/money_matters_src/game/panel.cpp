@@ -247,6 +247,17 @@ void board(const Board& b, bool live = false) {
         ores(ores_of(b), &b);
     }
 }
+// how large a text can be so that it is not wider than room; as large as size, never below least
+float fits(ImFont* font, float size, float least, float room, const char* text) {
+    for (; size > least; size -= 0.5f) { dark::Font f(font, size); if (ImGui::CalcTextSize(text).x <= room) break; }
+    return size;
+}
+// from the top of a line in the font that is on to the top and to the end of its figures and capitals
+ImVec2 figures() {
+    const ImFontGlyph *a = ImGui::GetFontBaked()->FindGlyph('$'), *b = ImGui::GetFontBaked()->FindGlyph('0');
+    const float to = ImGui::GetFontSize() / ImGui::GetFontBaked()->Size;
+    return a && b ? ImVec2(std::min(a->Y0, b->Y0) * to, std::max(a->Y1, b->Y1) * to) : ImVec2(0, ImGui::GetFontSize());
+}
 // alone there is still someone to beat: yourself
 void best_game(double mine) {
     const double best = g_view.best_before;
@@ -256,9 +267,10 @@ void best_game(double mine) {
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const bool beaten = mine > best;
     ImGui::Dummy(ImVec2(full, 27 * k));
-    { dark::Font f(dark::fBold, 12.5f);
-      dl->AddText(p, beaten ? dark::kGold : dark::kMuted, beaten ? "THIS IS YOUR BEST GAME YET" : "TO BEAT: YOUR BEST OTHER GAME");
+    { const char* const what = beaten ? "THIS IS YOUR BEST GAME YET" : "TO BEAT: YOUR BEST OTHER GAME";
       const std::string t = beaten ? "+" + money_text(mine - best) : money_text(best);
+      dark::Font f(dark::fBold, fits(dark::fBold, 12.5f, 6, full - 10 * k, (what + t).c_str()));
+      dl->AddText(p, beaten ? dark::kGold : dark::kMuted, what);
       dl->AddText(ImVec2(p.x + full - ImGui::CalcTextSize(t.c_str()).x, p.y), beaten ? dark::kGold : dark::kMuted, t.c_str()); }
     const float part = (float)glide("best", std::min(1.0, mine / best), 0, 5);
     dl->AddRectFilled(ImVec2(p.x, p.y + 17 * k), ImVec2(p.x + full, p.y + 23 * k), dark::Col(dark::kInk, 0.12f));
@@ -266,18 +278,18 @@ void best_game(double mine) {
 }
 double my_money() { for (auto& r : g_view.now.rows) if (r.id == g_view.me) return r.money; return 0; }
 
-// a framed box: small capitals over a big figure
+// a framed box: small capitals over a big figure. Both get smaller until they fit, and the figure stays clear of the capitals
 void box(ImVec2 a, float w, float h, const char* what, const std::string& figure) {
-    const float k = dark::S();
+    const float k = dark::S(), room = w - 12 * k;
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dark::Card(dl, a, ImVec2(a.x + w, a.y + h));
-    { dark::Font f(dark::fBold, 11); dl->AddText(ImVec2(a.x + 7 * k, a.y + 5 * k), dark::kMuted, what); }
-    float size = 19;
-    for (;; size -= 1) {
+    float under;                                         // where the capitals end
+    { dark::Font f(dark::fBold, fits(dark::fBold, 11, 6, room, what)); dl->AddText(ImVec2(a.x + 7 * k, a.y + 5 * k), dark::kMuted, what); under = a.y + 5 * k + figures().y; }
+    for (float size = fits(dark::fMonoBold, 19, 6, room, figure.c_str());; size -= 0.5f) {
         dark::Font f(dark::fMonoBold, size);
-        const ImVec2 s = ImGui::CalcTextSize(figure.c_str());
-        if (s.x > w - 12 * k && size > 10) continue;
-        dl->AddText(ImVec2(a.x + 7 * k, a.y + h - s.y - 4 * k), dark::kInk, figure.c_str());
+        const float y = a.y + h - ImGui::GetTextLineHeight() - 4 * k;
+        if (y + figures().x < under + 1.5f * k && size > 6) continue;
+        dl->AddText(ImVec2(a.x + 7 * k, y), dark::kInk, figure.c_str());
         break;
     }
 }
@@ -792,6 +804,12 @@ void panel_rest() {
 }
 static bool g_ask;
 void panel_ask() { g_ask = true; }
+void panel_close() {
+    std::lock_guard<std::recursive_mutex> l(g_lock);
+    if (g_freed) ml->FreeMouse(MOD, 0);
+    g_open = g_freed = g_ask = false;
+    g_pops.clear(); g_gains.clear(); g_view = {}; g_view_at = 0;      // on again nothing glides on from here
+}
 void panel_frame(uintptr_t site) {
     static t7keys::Press press{"open key"};
     MLImGui g = {};

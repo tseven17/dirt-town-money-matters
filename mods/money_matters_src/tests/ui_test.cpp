@@ -1,5 +1,6 @@
 // The panel without the game: a made-up host's game, every page drawn once, and clicked through.
 // ui_test.exe [folder for pictures]
+#include "words.h"
 #include "../game/panel.cpp"
 #include "screen.h"
 #include <fstream>
@@ -87,6 +88,19 @@ int main(int argc, char** argv) {
     g_page = Page::Contest; turn(); shot("40_contest_runs"); view_.contest.left = 41; view_.now.rows[0].money += 9000; view_.now.rows[0].ores["blue_ore_2"].value += 9000; g_page = Page::Now; turn(); shot("41_sold", 20); key_ = true; shot("42_small_all", 45);
     badge_pop({{award_index("wins"), 2}}, false); shot("43_badge_earned", 40); g_pops.clear(); badge_pop({{0, 1}, {1, 1}}, true); shot("44_first_badges", 40); g_pops.clear();
     io.DisplaySize = {1280, 720}; scale_ = 0.8f; view_.contest = {}; key_ = true; turn(); g_page = Page::Upgrades; turn(); shot("45_upgrades_720p");      // higher than the screen: it scrolls
+    {   // the boxes with figures and the line above your best game: no text lies over another or leaves its box, from small sums to huge ones, at each size of screen
+        const View was = view_; view_.contest = {}; view_.now.rows = {row("1", "Tess", 100, 1)}; g_store.boards.clear();
+        for (auto [w, h, s] : {std::tuple{1280.f, 720.f, 0.8f}, {1920.f, 1080.f, 1.f}, {2560.f, 1440.f, 1.25f}, {3840.f, 2160.f, 2.f}, {1280.f, 720.f, 0.67f}})
+            for (double sum : {7.0, 48210.0, 9876543.0, 88888888888.0}) for (int side : {-1, 0, 2}) {
+                io.DisplaySize = {w, h}; scale_ = s; auto& p = view_.profiles["1"]; p.money = p.account = p.best_game = p.best_sale = sum; p.wins = p.cheers = p.games = (int)std::min(sum, 99999.0); p.loads = 3; view_.overall = {row("1", "Tess", sum, sum / 90)}; if (sum > 1e9) view_.overall[0].ores.clear(), view_.now.rows[0].ores.clear();
+                view_.now.rows[0].money = side < 0 && sum > 100 ? sum * 2 : sum; view_.best_before = sum > 100 ? sum * (side < 0 ? 1 : 3) : 9; g_page = Page::Now; if (side < 0) g_who.clear(); else { g_who = "1"; g_card = side; }
+                if (!g_open) key_ = true; turn(); g_view_at = 0; for (int i = 0; i < 60; i++) { words::seen.clear(); words::on = i == 59; frame(); } words::on = false; CHECK(g_open && !words::seen.empty());
+                for (size_t i = 0; i < words::seen.size(); i++) for (size_t j = 0; j < i; j++) { const auto &a = words::seen[i], &b = words::seen[j];
+                    if (a.dl == b.dl && std::min(a.ink.z, b.ink.z) - std::max(a.ink.x, b.ink.x) > 0 && std::min(a.ink.w, b.ink.w) - std::max(a.ink.y, b.ink.y) > 0) { if (g_bad++ < 20) printf("FAIL: \"%s\" lies over \"%s\" at %.0f x %.0f, %.0f\n", a.t.c_str(), b.t.c_str(), w, h, sum); } }
+            }
+        view_ = was; g_who.clear(); io.DisplaySize = {1280, 720}; scale_ = 0.8f;
+    }
+    if (!g_open) { key_ = true; frame(); frame(); } CHECK(g_open && free_); badge_pop({{0, 1}}, false); panel_close(); CHECK(!g_open && !free_ && g_pops.empty() && !g_ask); key_ = false; frame(); CHECK(!g_open && !free_); key_ = true; frame(); frame(); CHECK(g_open && free_);      // the mod's switch
     for (auto& t : toasts_) CHECK(t.size() < 200);
     printf(g_bad ? "%d FAILED\n" : "ui test passed\n", g_bad);
     return g_bad != 0;

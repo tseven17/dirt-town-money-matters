@@ -1,6 +1,7 @@
 // Shared by the DLL's files. Everything runs on the game's main thread; g_lock covers a frame drawn from another one.
 #pragma once
 #include "modloader.h"
+#include "t7_keys.h"
 #include "addresses.h"
 #include "scores.h"
 #include "awards.h"
@@ -49,6 +50,10 @@ bool net_may_hear();                                     // as a guest: just joi
 unsigned long long net_held(const std::string& id);      // on the host: when their mod last said that it holds its crew share back, 0 it does not
 int net_ping(int player);                                // ms, on the host only; 0 unknown
 void net_act(const Act&, uint64_t except);               // guest: to the host; host: to everyone but except
+void net_say(const std::string& text);                   // at once: guest: to the host; host: to everyone with the mod
+void net_host_left();                                    // as a guest: the host has said that it turns its mod off
+void net_rest(bool online);                              // while this mod is off: what others send is thrown away
+void net_again();                                        // it is on again
 // main.cpp, for net.cpp
 Board* current();
 void got_host(Store& msg, uint64_t host, const std::string& host_name);
@@ -106,5 +111,6 @@ Amount worth(uintptr_t site, uint64_t material, double tonnes);
 std::string material_name(uintptr_t site, uint64_t material);
 bool place(uintptr_t machine, double* xyz);
 void badge_pop(const std::vector<Earned>&, bool first);  // shows what this player has earned. first: for all that was done before
+void panel_close();                                      // the mod is switched off: the sheet goes, and the mouse is the game's
 void panel_rest();                                       // on the tick: lets the mouse go when frames stopped coming
 }  // namespace mm

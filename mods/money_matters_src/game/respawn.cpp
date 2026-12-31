@@ -6,6 +6,7 @@
 #include "respawn.h"
 #include "lock.h"
 #include <map>
+#include <utility>
 
 namespace mm {
 namespace {
@@ -20,6 +21,7 @@ uintptr_t g_at;                                          // the site
 int g_player_no, g_loaded_tick;
 float g_own_fee, g_our_fee = -1;                         // the map's own; what stands there because of us, -1 nothing
 double g_paid;
+bool g_look_again;                                       // the mod was off: what was paid for meanwhile does not raise the price
 
 std::string g_game;                                      // as a guest: the host's game
 struct Left { Climb climb; ULONGLONG at; };
@@ -94,7 +96,7 @@ bool key_no(int why) {
     return true;
 }
 bool key_no_safe(int why) { __try { return key_no(why); } __except (EXCEPTION_EXECUTE_HANDLER) { respawn_fault("the window", GetExceptionCode()); return false; } }
-int on_ask(int why, int a, int b, int c, double fee) { return key_no_safe(why) ? 2 : g_ask(why, a, b, c, fee); }
+int on_ask(int why, int a, int b, int c, double fee) { if (!t7keys::On()) return g_ask(why, a, b, c, fee); return key_no_safe(why) ? 2 : g_ask(why, a, b, c, fee); }
 
 // ---- the price
 void tick(uintptr_t site, int player, ULONGLONG ms) {
@@ -108,6 +110,7 @@ void tick(uintptr_t site, int player, ULONGLONG ms) {
         put_away();
         g_at = site; g_loaded_tick = loaded; g_climb = {}; g_paid = at<double>(box(site, off::kAccountBox), kPaid);
     }
+    if (std::exchange(g_look_again, false)) g_paid = at<double>(box(site, off::kAccountBox), kPaid);
     g_player_no = player;
     if (at<uint8_t>(site, off::kResim)) return;
     if (g_rule.mode == kTeleAllowed) { fee_back(); g_paid = at<double>(box(site, off::kAccountBox), kPaid); return; }
@@ -142,6 +145,10 @@ void respawn_set(const RespawnRule& r) {
     if (r == g_rule) return;
     g_rule = sane(r);
     ml->Log(MOD, "respawn: teleporting %s, %d first, %d%% more each time, a step less every %d min", tele_word(g_rule.mode), g_rule.cost, g_rule.climb, g_rule.cool);
+}
+void respawn_rest(uintptr_t site) {
+    g_look_again = true;
+    if (site && site == g_at) fee_back_safe(); else g_our_fee = -1;
 }
 void respawn_stop() { if (g_ready) { g_ready = false; g_why = "Money Matters is off"; fee_back_safe(); } }
 bool respawn_available(const char** why) { if (why) *why = g_ready ? "" : g_why; return g_ready; }

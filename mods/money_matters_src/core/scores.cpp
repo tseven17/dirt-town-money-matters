@@ -172,6 +172,8 @@ bool read_any(const std::string& text, Store& out) {
             if (!f[1].empty() && out.pay.sums.size() < kRows) { out.pay.sums[f[1]] = real(f[2]); if (f.size() >= 4) out.pay.joined[f[1]] = real(f[3]); if (f.size() >= 5) out.pay.from[f[1]] = real(f[4]); }
         } else if (k == 'U' && f.size() >= 2) {
             out.upgrades = std::clamp(atoi(f[1].c_str()), 0, 10);
+        } else if (k == 'o' && f.size() >= 2) {
+            out.rests = f[1] == "1";
         } else if (k == 'W' && f.size() >= 2) {
             out.version = whole(f[1]);
         } else if (k == 'C' && f.size() >= 7) {
@@ -516,6 +518,7 @@ std::string write_message(const Board* b, const std::vector<const Profile*>& ps,
             put(o, g);
         }
     }
+    if (more->rests) put(o, Line('o') << 1ll);
     if (more->version) put(o, Line('W') << (long long)more->version);
     if (more->upgrades) put(o, Line('U') << (long long)more->upgrades);
     for (auto& a : more->acts) put(o, Line('X') << std::string(1, a.kind) << a.from << a.name << a.to << a.to_name << a.ore << (long long)a.n << (long long)a.minutes);

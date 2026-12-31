@@ -29,6 +29,7 @@ struct Table {
 };
 using TableFn = Table* (*)();
 inline Table g_table = {sizeof(Table), 1, "", {}};
+inline bool g_off;                                               // the player turned this mod off (t7_keys.h sets it): it has no table then, as if it were not installed
 inline long long Start() { LARGE_INTEGER t; QueryPerformanceCounter(&t); return t.QuadPart; }
 inline void Add(Sum& s, long long took) { s.ticks = s.ticks + took; s.calls = s.calls + 1; if (took > s.longest) s.longest = took; }      // the game's main thread only
 inline void Stop(long long from) {                               // hooks can run on any thread
@@ -38,4 +39,4 @@ inline void Stop(long long from) {                               // hooks can ru
 template <auto F> void Tick(uintptr_t site) { const long long t = Start(); F(site); Add(g_table.sum[kTick], Start() - t); }
 template <auto F> void Frame(uintptr_t site) { const long long t = Start(); F(site); Add(g_table.sum[kFrame], Start() - t); }
 }  // namespace t7cost
-#define T7_COST(mod_id) extern "C" __declspec(dllexport) t7cost::Table* T7CostTable() { t7cost::g_table.id = mod_id; return &t7cost::g_table; }
+#define T7_COST(mod_id) extern "C" __declspec(dllexport) t7cost::Table* T7CostTable() { t7cost::g_table.id = mod_id; return t7cost::g_off ? nullptr : &t7cost::g_table; }

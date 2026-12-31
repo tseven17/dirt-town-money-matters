@@ -76,6 +76,7 @@ bool unbought_safe(uintptr_t site, uintptr_t row) {
     __try { return unbought(site, row); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("a row", GetExceptionCode()); return false; }
 }
 template <int I> uint64_t on_listed(uintptr_t site, uintptr_t row) {
+    if (!t7keys::On()) return g_listed[I](site, row);
     const uint64_t yes = g_listed[I](site, row);
 #ifdef T7_STAGING5
     const Text turned{at<const char*>(row, 8), at<uint64_t>(row)};       // {length, chars} here
@@ -95,6 +96,7 @@ const char* none_safe(int tool, const char* english, const char* line) {
     __try { return none_line(tool, english, line); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("an empty tab", GetExceptionCode()); return line; }
 }
 template <int I> const char* on_none(const char* english) {
+    if (!t7keys::On()) return g_none[I](english);
     const char* line = g_none[I](english);
     return working() ? none_safe(I, english, line) : line;
 }
@@ -129,11 +131,13 @@ Rows* shelf_safe(Rows* theirs) {
     __try { return shelf(theirs); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("the shop's list", GetExceptionCode()); return theirs; }
 }
 Rows* on_shop() {
+    if (!t7keys::On()) return g_shop[0]();
     Rows* theirs = g_shop[0]();
     return working() ? shelf_safe(theirs) : theirs;
 }
 bool g_buying;                                           // the game looks a row up for more than the shop: only a purchase finds ours, all else is as it was
 Rows* on_find() {
+    if (!t7keys::On()) return g_shop[1]();
     Rows* theirs = g_shop[1]();
     return g_buying && g_shelf.p && theirs && theirs->p == g_shelf_of.p && theirs->n == g_shelf_of.n ? &g_shelf : theirs;
 }
@@ -148,6 +152,7 @@ void bought_safe(uintptr_t row) {
     __try { bought(row); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("a purchase", GetExceptionCode()); }
 }
 uint64_t on_buy(uintptr_t site, uintptr_t row) {
+    if (!t7keys::On()) return g_buy(site, row);
     g_buying = working() && unbought_safe(site, row);
     const uint64_t done = g_buy(site, row);              // the game takes the money, puts it among what is owned and says so
     if (std::exchange(g_buying, false) && (uint8_t)done) bought_safe(row);
@@ -203,6 +208,7 @@ bool refused_safe(uintptr_t site, uintptr_t request) {
     __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("an order", GetExceptionCode()); return false; }
 }
 uint64_t on_order(uintptr_t site, uintptr_t request) {
+    if (!t7keys::On()) return g_order(site, request);
     if (!g_off && respawn_refuses(site, request)) return 0;
     if (working() && refused_safe(site, request)) return 0;
     return g_order(site, request);
@@ -224,14 +230,14 @@ int count(uintptr_t site) {                              // a std::set: how many
 }  // namespace
 
 void lock_start() {
-    auto in = [](uint32_t call, uint32_t to, auto mine, auto& theirs) { return ml->HookCall(MOD, call, to, (void*)mine, (void**)&theirs) != 0; };
-    g_board = in(kOrderCall, kOrder, &on_order, g_order);
-    g_ready = g_board && in(kBuyCall, kBuy, &on_buy, g_buy) && in(kShopCalls[0], kShop, &on_shop, g_shop[0]) && in(kShopCalls[1], kShop, &on_find, g_shop[1]) &&
-              in(kListedCalls[0], kListed, &on_listed<0>, g_listed[0]) &&
+    auto in = [](uint32_t call, uint32_t to, void* mine, auto& theirs) { return ml->HookCall(MOD, call, to, mine, (void**)&theirs) != 0; };
+    g_board = ml->HookCall(MOD, kOrderCall, kOrder, (void*)&on_order, (void**)&g_order) != 0;
+    g_ready = g_board && in(kBuyCall, kBuy, (void*)&on_buy, g_buy) && in(kShopCalls[0], kShop, (void*)&on_shop, g_shop[0]) && in(kShopCalls[1], kShop, (void*)&on_find, g_shop[1]) &&
+              in(kListedCalls[0], kListed, (void*)&on_listed<0>, g_listed[0]) &&
 #ifndef T7_STAGING5
-              in(kListedCalls[1], kListed, &on_listed<1>, g_listed[1]) &&
+              in(kListedCalls[1], kListed, (void*)&on_listed<1>, g_listed[1]) &&
 #endif
-              in(kNoneCalls[0], kTranslate, &on_none<0>, g_none[0]) && in(kNoneCalls[1], kTranslate, &on_none<1>, g_none[1]);
+              in(kNoneCalls[0], kTranslate, (void*)&on_none<0>, g_none[0]) && in(kNoneCalls[1], kTranslate, (void*)&on_none<1>, g_none[1]);
     if (!g_ready) ml->Log(MOD, "lock: the station could not be hooked: modded vehicles stay free");
 }
 void lock_tick(uintptr_t site) {
@@ -247,6 +253,10 @@ void lock_saved() {
     if (!g_mine.account()) return;
     g_file_at = 0;
     record();
+}
+void lock_rest() {                                       // what was bought before the mod was switched off and is not in the file yet
+    if (g_broken || !g_mine.known || (g_mine.unsaved.empty() && !g_mine.saved)) return;
+    __try { g_file_at = 0; record(); } __except (EXCEPTION_EXECUTE_HANDLER) { lock_fault("the record", GetExceptionCode()); }
 }
 bool lock_board_hooked() { return g_board; }
 void lock_set(bool on, const Prices& p) {

@@ -84,6 +84,9 @@ int main() {
     // back to allowed, and the map's own fee is back; another site is left alone
     respawn_set({}); ticks(1); CHECK(fee == 100 && window(1, 0, 0, 0, 12.5) == 1);
     respawn_set({kTelePaid, 500, 50, 20}); ticks(1); CHECK(fee == 1130); fee = 200; ticks(1); CHECK(fee == 1130);     // still as high as it had climbed
+    // the mod's switch: the game's own fee and window, and what is paid meanwhile does not raise the price
+    respawn_set({kTeleOff, 0, 50, 20}); ticks(1); CHECK(fee == 0 && window(1, 0, 0, 0, 12.5) == 2); t7keys::g_on = false; CHECK(window(1, 0, 0, 0, 12.5) == 1); respawn_rest(site); CHECK(fee == 200); at<double>(box(site, off::kAccountBox), kPaid) += 200;
+    t7keys::g_on = true; respawn_set({kTelePaid, 500, 50, 20}); ticks(1); CHECK(fee == 1130);
     respawn_stop(); CHECK(fee == 200 && !respawn_available());
     CHECK(window(1, 0, 0, 0, 12.5) == 1 && order("dozer", true, 1));
     printf(fails ? "%d FAILED\n" : "respawn sim passed\n", fails);

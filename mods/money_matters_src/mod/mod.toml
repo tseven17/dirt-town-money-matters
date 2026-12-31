@@ -1,12 +1,18 @@
 # Money Matters: a scoreboard of who made how much from delivering. Goes to <game>\mods\money_matters\.
 name = "Money Matters"
-version = "2.4"
+version = "2.5"
 description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with contests, player cards and badges to earn, and rules for the host: who is paid, bought vehicles, teleporting."
 loader = "4.0"
 game = ["8bc760ee0dcf", "d92831bb5c11"]
 enabled = true
 needs = ["money_matters.dll"]
 events = ["tick", "frame"]
+
+[[setting]]
+name = "mod on"
+default = "true"
+help = "Off: this mod does nothing, as if it were not installed. Your settings are kept."
+# window: Turn this mod on | switch
 
 [[setting]]
 name = "open key"

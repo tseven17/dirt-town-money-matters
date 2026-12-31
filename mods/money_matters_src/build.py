@@ -1,4 +1,4 @@
-"""Build and test Money Matters (loader DLL mod). Run: python -I mods/money_matters_src/build.py [test | pair] [pictures=<folder>]
+"""Build and test Money Matters (loader DLL mod). Run: python -I mods/money_matters_src/build.py [test | pair | power | ui] [pictures=<folder>]
 With pictures the panel's pages are drawn outside the game into that folder. Older releases' zips stay.
 Objects and the test exe go to a temp dir. Needs MSVC and the two builds of the game in reference/builds (read only, for the tests)."""
 import pathlib, re, shutil, subprocess, sys, tempfile, zipfile
@@ -34,9 +34,16 @@ def make(t, end, flag, exe):
     dll = f'rc /nologo{flag.replace("/D", "/d ")} /fo version.res "{SRC}\\mod\\version.rc" || exit /b 1\n{cl} /Brepro /experimental:deterministic /pathmap:"{t}"=src\\build\\obj /pathmap:"{SRC.parents[1]}"=src /DNDEBUG {ui} "{SRC}\\game\\*.cpp" "{SRC}\\core\\*.cpp" "{TYPES}\\types.cpp" {im} version.res /LD /Fe:money_matters{end}.dll /link /Brepro /guard:cf /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib ucrt.lib user32.lib || exit /b 1\n'        # as in the public repo's build.bat, which says what they are for: both must give the same file
     shots = f'"{SHOTS}"' if SHOTS else ""
     if SHOTS: SHOTS.mkdir(parents=True, exist_ok=True)
-    pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} {im} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n')
+    # The test of the panel notes every text that is drawn (tests/words.h): one line more in its own copy of imgui_draw.cpp
+    top, draw = "const char* text_begin, const char* text_end, float wrap_width, const ImVec4* cpu_fine_clip_rect)\n{\n", (IM / "imgui_draw.cpp").read_text(encoding="utf-8")
+    if draw.count(top) != 1: sys.exit("ImDrawList::AddText looks different: tests/words.h cannot note the texts")
+    pathlib.Path(t, "noted_draw.cpp").write_text(draw.replace('#include "imgui_internal.h"\n', '#include "imgui_internal.h"\n#include "words.h"\n', 1).replace(top, top + "    words::Note note(this, font, font_size, pos, col, text_begin, text_end, wrap_width, cpu_fine_clip_rect);\n"), encoding="utf-8")
+    noted = im.replace(f'"{IM}\\imgui_draw.cpp"', f'/I "{SRC}\\tests" noted_draw.cpp')
+    pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} {noted} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n')
     pair = (f'mkdir pair\n{cl.replace(" /guard:cf", "")} /Fopair\\ {ui.replace("imgui_parts.h", "../../sdk/imconfig_game.h")} /DIMGUI_DISABLE_DEBUG_TOOLS /I "{TYPES}\\..\\game" "{SRC}\\tests\\pair_test.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\game\\catalog.cpp" "{SRC}\\core\\lock_rules.cpp" {core} "{TYPES}\\..\\game\\bar.cpp" "{TYPES}\\favourites.cpp" "{TYPES}\\match.cpp" "{TYPES}\\spec.cpp" "{TYPES}\\stock.cpp" "{TYPES}\\toml.cpp" {im} /Fe:pair\\pair.exe /link user32.lib || exit /b 1\n'
             f'.\\pair\\pair.exe "{exe}" money_matters || exit /b 1\n.\\pair\\pair.exe "{exe}" vehicle_search || exit /b 1\n')      # with the other mod of the same pages, in both load orders
+    others = " ".join(f'"{SRC}\\game\\{f}.cpp"' for f in ("catalog", "lock", "net", "panel", "pay", "respawn", "together", "upgrades", "watch"))
+    power = (f'mkdir power\n{cl} /Fopower\\ {ui} "{SRC}\\tests\\switch_test.cpp" {others} {core} "{SRC}\\core\\lock_rules.cpp" {im} /Fe:power\\power.exe /link user32.lib || exit /b 1\n.\\power\\power.exe || exit /b 1\n')      # the whole mod but Steam: switched off and on
     load = f'{cl} "{SRC}\\tests\\load_dll.cpp" /Fe:load_dll.exe || exit /b 1\n.\\load_dll.exe money_matters{end}.dll || exit /b 1\n'
     bat = pathlib.Path(t, "b.bat")
     bat.write_text(f'@echo off\ncall "{VC}" >nul 2>nul\ncd /d "{t}"\n'
@@ -47,14 +54,16 @@ def make(t, end, flag, exe):
                    f'{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\pay_sim.cpp" "{SRC}\\game\\pay.cpp" /Fe:pay.exe || exit /b 1\n.\\pay.exe || exit /b 1\n'
                    f'mkdir ups\n{cl} /I "{LOADER}\\sdk" "{SRC}\\tests\\upgrade_sim.cpp" "{SRC}\\game\\upgrades.cpp" "{SRC}\\core\\upgrade_rules.cpp" /Foups\\ /Fe:ups\\ups.exe /link user32.lib || exit /b 1\n'
                    f'"%CD%\\ups\\ups.exe" || exit /b 1\n'
-                   + pages + pair + ("" if "test" in sys.argv else dll + load))
+                   + power + pages + pair + ("" if "test" in sys.argv else dll + load))
+    if "power" in sys.argv: bat.write_text(f'@echo off\ncall "{VC}" >nul 2>nul\ncd /d "{t}"\n' + power)
+    if "ui" in sys.argv: bat.write_text(f'@echo off\ncall "{VC}" >nul 2>nul\ncd /d "{t}"\n' + pages)
     if "pair" in sys.argv: bat.write_text(f'@echo off\ncall "{VC}" >nul 2>nul\ncd /d "{t}"\n' + pair)      # that test alone
     if subprocess.run(["cmd", "/c", str(bat)]).returncode: sys.exit(f"build failed ({exe.parent.name})")
 with tempfile.TemporaryDirectory() as t:
     for end, flag, exe in BUILDS:
         pathlib.Path(t, end or "public").mkdir()
         make(str(pathlib.Path(t, end or "public")), end, flag, exe)
-    if {"test", "pair"} & {*sys.argv}: sys.exit()
+    if {"test", "pair", "power", "ui"} & {*sys.argv}: sys.exit()
     shutil.rmtree(OUT, ignore_errors=True)
     (OUT / "docs").mkdir(parents=True)
     for end, flag, exe in BUILDS: shutil.copy2(pathlib.Path(t, end or "public", f"money_matters{end}.dll"), OUT)

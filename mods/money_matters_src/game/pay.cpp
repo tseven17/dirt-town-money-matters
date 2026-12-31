@@ -30,6 +30,7 @@ bool g_unsure;                                           // as a guest: the host
 double g_if_on, g_if_off, g_late;                        // with the rule on: what is still missing; what was too much. Now sure, can be below 0
 
 template <int K> double on_share(double total, int crew, const void* table) {
+    if (!t7keys::On()) return g_share[K](total, crew, table);
     if (g_next == Share::None) return 0;
     if (g_next == Share::Hold) {
         const double game = g_share[K](total, crew, table);

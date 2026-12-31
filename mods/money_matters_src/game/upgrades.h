@@ -9,6 +9,7 @@ namespace mm {
 void upgrades_start();                                   // from start(), once
 void upgrades_saved();                                   // the game has written the account: what was bought is paid for good
 void upgrades_tick(uintptr_t site, bool guest);          // every tick; site 0 on the menu
+void upgrades_rest(bool left);                           // while the mod is off, now and then: writes what could not be written. left: that game is over
 void upgrades_stop();                                    // the mod stops: every machine gets its own numbers back
 void upgrades_set(int highest);                          // the host's choice, 0 off, else the highest level in use (1 to 10)
 bool upgrades_available(const char** why = nullptr);     // false: none are at work, and why

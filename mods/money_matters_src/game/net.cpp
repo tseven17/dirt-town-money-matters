@@ -53,7 +53,7 @@ void look(uintptr_t net) {
 }
 template <int K> uint64_t on_pass(uintptr_t net, uintptr_t site) {
     const uint64_t r = g_pass[K](net, site);
-    if (g_on && !g_off && net) look(net);
+    if (t7keys::On() && g_on && !g_off && net) look(net);
     return r;
 }
 
@@ -176,6 +176,26 @@ void net_tick(uintptr_t site, bool online, bool guest) {
     for (Peer& p : g_peers)
         if (guest ? p.player == 0 : p.heard && ms - p.heard < 60000)
             g_api.send(g_api.messages, &p.who, text.data(), (uint32_t)text.size(), kReliable, kChannel);
+}
+
+void net_say(const std::string& text) {
+    if (!g_on || !g_was_online || !g_api.messages) return;
+    for (Peer& p : g_peers) if (is_guest() ? p.player == 0 : p.heard != 0) g_api.send(g_api.messages, &p.who, text.data(), (uint32_t)text.size(), kReliable, kChannel);
+}
+void net_host_left() { g_host_at = g_joined_at = 0; }
+void net_rest(bool online) {                             // else Steam keeps them all until it is on again. Another mod may have opened the way for them
+    static ULONGLONG next;
+    const ULONGLONG ms = GetTickCount64();
+    if (!g_on || !online || ms < next) return;
+    next = ms + 1000;
+    void* const from = g_api.messages ? g_api.messages : g_api.messages_of();
+    void* msgs[32];
+    for (int n = 32, times = 0; from && n == 32 && times < 8; times++) { n = g_api.recv(from, kChannel, msgs, 32); for (int i = 0; i < n; i++) g_api.release(msgs[i]); }
+}
+void net_again() {                                       // as if this player had just come in, but who had the mod is told at once
+    const ULONGLONG ms = GetTickCount64();
+    g_host_at = 0; g_joined_at = ms; g_send_at = g_full_at = 0; g_peers_at = ms + 250;
+    for (Peer& p : g_peers) { if (p.heard) p.heard = ms; p.held = 0; p.took = 0; }
 }
 
 void net_start() {

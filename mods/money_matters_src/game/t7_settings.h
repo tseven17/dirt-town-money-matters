@@ -1,6 +1,7 @@
 // Made by tools\t7_settings.py from mod.toml: change it there and run the tool again
 #pragma once
 static const t7keys::Setting kSettings[] = {
+    {"mod on", "true", "Turn this mod on", "Off: this mod does nothing, as if it were not installed. Your settings are kept.", "", t7keys::kSwitch, 0, 0, 0, 0, "", ""},
     {"open key", "Ctrl+F11", "", "", "", t7keys::kKey, 0, 0, 0, 0, "", ""},
     {"panel", "true", "Small scoreboard at the left", "The small scoreboard at the left edge. Without it the key still opens the big one.", "", t7keys::kSwitch, 0, 0, 0, 0, "", ""},
     {"panel height", "40", "How far down it sits", "How far down the screen the scoreboard starts.", "", t7keys::kSlider, 0, 5, 90, 1, "%.0f%%", ""},

@@ -135,6 +135,10 @@ int main(int argc, char** argv) {
     }
     // the last machine of a kind goes during the step: nothing is written to it; back when one is there again
     inside = [&] { at<List>(site, off::kMachines).n = 0; }; ticks(1); CHECK(is(power(), 157500)); inside = [&] { seen = *look; }; at<List>(site, off::kMachines).n = 5; seat = 0; ticks(1); CHECK(power() == 150000 && seen == 150000);
+    // the mod's switch: the machine's own numbers in the step and the game's own sheet; also when it is switched off while a number is lent
+    seat = d2; for (int i = 0; i < 100; i++) { t7keys::g_on = false; CHECK(in_step(dp) == 150000 && power() == 150000 && settings_() == (uintptr_t)real_settings); t7keys::g_on = true; CHECK(is(in_step(dp), 157500) && power() == 150000); }
+    inside = [&] { t7keys::g_on = false; }; ticks(1); CHECK(power() == 150000); inside = [&] { seen = *look; }; CHECK(in_step(dp) == 150000);
+    { const std::string had = slurp(file); const double cash = account; upgrades_rest(false); upgrades_rest(true); CHECK(slurp(file) == had); t7keys::g_on = true; ticks(2); CHECK(is(in_step(dp), 157500) && account == cash && slurp(file) == had); }
     seat = d2; CHECK(is(in_step(dp), 157500)); upgrades_stop(); CHECK(in_step(dp) == 150000 && power() == 150000 && !upgrades_available());
     puts(fails ? "SIM FAILED" : "sim passed"); return fails;
 }

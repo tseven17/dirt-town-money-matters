@@ -9,6 +9,7 @@ void respawn_start();                                    // from start(), once
 void respawn_tick(uintptr_t site, int player, unsigned long long ms);       // every tick; site 0 on the menu
 void respawn_game(const std::string& host_game);          // as a guest: which game this is, "" not known yet. Coming back to it goes on with its price
 void respawn_set(const RespawnRule&);                    // the host's choice: this player's own, or as a guest what the host sent
+void respawn_rest(uintptr_t site);                       // the mod is switched off: the game's own fee comes back, the price climbs on from here when it is on again
 void respawn_stop();                                     // the game's own fee comes back
 bool respawn_available(const char** why = nullptr);
 double respawn_next();                                   // what this player's next one costs

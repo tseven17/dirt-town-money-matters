@@ -88,6 +88,7 @@ int main() {
     other_line = "No vehicle matches your search."; CHECK(none(0) == other_line); other_line = nullptr;
     lock_set(true, {75000, 30000, 0}); CHECK(listed(bucket.c_str()) && !on_shelf().count(bucket) && none(1) == "Nothing found yet." && order(bucket.c_str())); lock_set(true, p);          // a kind at 0 need not be bought
     g_off = true; CHECK(as_ever()); g_off = false;
+    for (int i = 0; i < 100; i++) { t7keys::g_on = false; CHECK(as_ever()); t7keys::g_on = true; CHECK(!listed("mod_a") && !order("mod_a") && on_shelf().size() == 6); }       // the mod's switch
 
     // an order that is refused, and those that are not
     CHECK(!order("mod_a") && toast == "Buy The mod_a first: $75,000, in the station's SHOP tab" && !order("mod_shop") && toast.find("$1,234") != std::string::npos && !order(bucket.c_str()) && toast.find("$10,000") != std::string::npos && !order("mod_trailer"));
@@ -109,6 +110,9 @@ int main() {
     game_has = {"dozer"}; CHECK(listed("mod_a") && order("mod_a") && !on_shelf().count("mod_a") && owned_count(site) == 1);          // the record alone is enough
     CHECK(buy("mod_shop") && money == 121766 && listed("mod_shop") && on_shelf().at("mod_shop") == 1234); lock_tick(site); CHECK(in_file().find("mod_shop") != std::string::npos);
     CHECK(buy("dozer") == false && game_has.erase("dozer") && buy("dozer") && money == 116766); lock_tick(site); CHECK(in_file().find("dozer") == std::string::npos);        // the game's own machines are not in our record
+    // switched off right after a purchase: it is in the record, the game's account confirms it while the mod is off, and it is there when it is on again
+    { const double had = money = 100000; CHECK(buy("mod_trailer") && money == had - 30000); t7keys::g_on = false; lock_rest(); CHECK(in_file().find("mod_trailer # unsaved") != std::string::npos && as_ever()); lock_saved(); CHECK(in_file().find("mod_trailer\n") != std::string::npos && in_file().find("unsaved") == std::string::npos);
+      game_has.erase("mod_trailer"); lock_tick(0); t7keys::g_on = true; again(); CHECK(listed("mod_trailer") && order("mod_trailer") && !on_shelf().count("mod_trailer") && money == had - 30000); }
     money = 10; CHECK(!buy("mod_b") && money == 10);
     lock_set(false, p); CHECK(as_ever()); lock_set(true, p); lock_tick(0); CHECK(on_shelf().size() == 2);
     refuse_hook_ = lock_at::kShopCalls[1]; lock_start(); CHECK(!lock_available() && lock_board_hooked()); refuse_hook_ = 0; lock_start(); CHECK(lock_available());                       // all of it or nothing

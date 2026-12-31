@@ -36,12 +36,12 @@ inline Found Look(const char* self) {
 }
 inline Found g_links;
 inline bool g_linked;                                        // asked at least once: before that nobody knows who does what
-// Once in each frame, inside it. It asks in the first frames and then every five seconds: a mod can come later
+// Once in each frame, inside it. It asks in the first frames and then every second: a mod can come later, and the player can turn one off or on
 inline const Found& Links(const char* self) {
     static ULONGLONG next;
     static int first;
     const ULONGLONG now = GetTickCount64();
-    if (first < 3 || now >= next) { if (first < 3) first++; next = now + 5000; g_links = Look(self); g_linked = true; }
+    if (first < 3 || now >= next) { if (first < 3) first++; next = now + 1000; g_links = Look(self); g_linked = true; }
     return g_links;
 }
 // a call into another DLL: what it does wrong is not ours. f: a plain function of this DLL that makes the call, with nothing in it that has to be undone

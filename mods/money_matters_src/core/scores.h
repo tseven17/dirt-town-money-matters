@@ -102,6 +102,7 @@ struct Store {
     int version = 0;                                     // the sender's kSpeaks, 0 before there was one
     RespawnRule respawn;                                 // the host's rule for teleporting
     PayList pay;                                         // the host's: who is paid, and the trucks' money. A guest's: only that it knows of this
+    bool rests = false;                                  // the host turns its mod off: this board is the last, and what is sold from now on it does not see
 };
 
 // A site was loaded. loaded_tick < 0: the game started fresh, so this is a new board even in a used slot.

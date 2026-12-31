@@ -1,4 +1,4 @@
-MONEY MATTERS 2.4
+MONEY MATTERS 2.5
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL
@@ -61,7 +61,7 @@ Order something that you do not have yet, alone or as a machine's attachment, an
 The game's own vehicles and everything that is already on the map are not affected, and modded pipes stay as the game has them. Everything you bought with earlier versions stays yours, and vehicles the game already lists as yours count as bought. Guests without the mod and the loader's own spawner (F10) are not held to it.
 
 JOBS AND COMPANIES
-Versions 1.5 and 1.6 had a job board in this mod. This version keeps your jobs, companies and levels safe in their file, for Contracts, T7's own mod for jobs. When you play with Contracts, it takes them over once and leaves the old file as it is. Each mod works without the other. Together they agree: every sale is paid once, and this scoreboard counts the full worth of what you deliver, whatever a job pays.
+Versions 1.5 and 1.6 had a job board in this mod. It is no longer part of it. Your old jobs, companies and levels stay safe in their file, and your badges for them stay too.
 
 UPGRADES
 The host can switch on upgrades that players buy from their own account: engine, pulling force, top speed, brakes, quick pedals, quick starter, hydraulic speed (arms, blades, beds) and digging force, ten levels each. A level is about 5 percent, so level 10 is half as much again. The first levels cost less than three load-out trucks, each next one about 30 percent more.
@@ -80,12 +80,13 @@ Everyone who wants a full card needs the mod, and the host needs it for the shar
 
 SETTINGS
 To change a key or a setting: press Ctrl+`, or open Settings, Controls and click the t7 mods button at the top. A change counts at once.
+To turn the whole mod off or on, click the switch beside its name there. It counts at once, also in the middle of a game. While it is off everything is as in the normal game: everyone is paid the normal way and modded vehicles are free. Your scores, badges, upgrades and bought vehicles are kept and go on when it is on again. What is sold while it is off is not on the scoreboard. When the host turns it off, the host's rules end for everyone.
 You find there: the small scoreboard and its place, moving or still, messages about badges, who sees your card, and for the host the prices of modded vehicles, trailers and attachments, the highest upgrade level and what a respawn costs.
 The host's other rules are buttons on "This game" and "Upgrades" in the big panel.
 
 FILES
 What you bought is in <Dirt Town>\mod_configs\money_matters_unlocks_<account>.txt.
-money_matters_jobs.txt has the jobs and companies of versions 1.5 and 1.6. This version leaves it as it is. Keep it: Contracts takes your jobs over from it.
+money_matters_jobs.txt has the jobs and companies of versions 1.5 and 1.6. This version leaves it as it is.
 Scores are in <Dirt Town>\mod_configs\money_matters_scores.txt. To start over, close the game and delete it. To remove the mod, close the game and delete mods\money_matters. Keep the money_matters_upgrades and money_matters_unlocks files there if you may come back: they hold what you paid for. Saves are never touched.
 These files are the only ones the mod writes, with a small empty one, money_matters_scores.txt.lock, that keeps two running games from writing over each other's scores. It opens no save, log, logbook or account file of the game. It reads no files of other mods.
 Created by T7.

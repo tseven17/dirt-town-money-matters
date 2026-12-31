@@ -2,8 +2,12 @@
 // orders: which cards the tabs and the shop get. Vehicle Search's test real_board.cpp is what runs that code; here it gets rows.
 // Whatever the board asks outside itself is answered here or there; pictures and clicks are not in it.
 #define main real_board_alone
+#define t7keys t7keys_vs                                 // in the game each DLL has its own switch
 #include "../../vehicle_search_src/tests/real_board.cpp"
 #undef main
+#undef t7keys
+#include <atomic>
+namespace t7keys { inline std::atomic<bool> g_on{true}; }      // Money Matters' switch, as t7_keys.h has it
 #include "mm.h"
 #include "lock.h"
 #include "respawn.h"
@@ -58,7 +62,8 @@ template <int I> static void pictured(void* r, ImDrawList* d, const char* id, ui
 static void card(ImVec2*) { cards.insert(rows[*(int*)(g_frame + vs::off::kRow)].id); }
 static void offered(ImVec2*) { const auto& t = *(vs::Text*)(g_frame + vs::off::kOfferId); offers.insert(std::string(t.p, (size_t)t.n)); }
 #endif
-static const char* say(const char* e) { said = e; return e; }
+static const char* (*asked[2])(const char*);
+template <int I> static const char* say(const char* e) { const char* s = asked[I](e); said = s; return s; }      // what the board gets while it draws, last
 static int chain(const char* who, uint32_t at, uint32_t to, void* mine, void** theirs) {      // as the loader does: the later one stands before the earlier
 #ifdef T7_STAGING5
     for (int i = 0; i < 2; i++) if (at == vs::rva::kPictureCalls[i]) { picture_hook[i] = (decltype(picture_hook[0]))mine; mine = i ? (void*)&pictured<1> : (void*)&pictured<0>; }
@@ -112,6 +117,7 @@ int main(int argc, char** argv) {
     api.ImGui = [](MLImGui* o) { *o = {}; o->context = ImGui::GetCurrentContext(); ImGuiMemAllocFunc a; ImGuiMemFreeFunc f; ImGui::GetAllocatorFunctions(&a, &f, &o->user); o->alloc = a; o->free = f; o->scale = g_screen.y / 1080; o->font_regular = o->font_bold = ImGui::GetFont(); return 1; };
     if (ours_first) { mm::lock_start(); vs::start(); } else { vs::start(); mm::lock_start(); }
     CHECK(!vs::g_off && vs::g_pins && vs::g_shop && mm::lock_available());
+    for (int i = 0; i < 2; i++) { void* const mine = i ? (void*)&say<1> : (void*)&say<0>; const uint32_t at = vs::rva::kNoneCalls[i]; asked[i] = (decltype(asked[0]))top[at]; memcpy(g_thunk, "\xFF\x25\0\0\0\0", 6); memcpy(g_thunk + 6, &mine, 8); *(int32_t*)(g_img + at + 1) = (int32_t)(g_thunk - (g_img + at + 5)); g_thunk += 16; }
     const uintptr_t site = (uintptr_t)g_site_data; 
 #ifdef T7_STAGING5
     static uint8_t started[0x200]; *(void**)(g_site_data + mm::off::kStartBox) = started;       // the account is one of its own already, from real_board.cpp
@@ -136,9 +142,17 @@ int main(int argc, char** argv) {
     show(0, -1); CHECK(cards == (Names{"stock0", "mod_truck2_with_a_long_name"}) && vs::g_count.all == 2); show(0, kMachines); CHECK(!offers.count("mod_truck2_with_a_long_name") && offers.size() == 4); show(1, -1); CHECK(cards == (Names{"stock20", "mod_bucket1"}));
     show(0, -1, "truck2"); CHECK(cards == Names{"mod_truck2_with_a_long_name"});
     // the line of an empty tab: ours, but the search's own when a search is why it is empty
-    auto line = [&](int i) { return std::string(((const char* (*)(const char*))top[vs::rva::kNoneCalls[i]])("Nothing found yet.")); };
-    owned.clear(); show(2, -1); vs::g_state = g_st; CHECK(line(0).starts_with("Nothing bought or found yet."));
-    CHECK(line(1).starts_with("Nothing bought or found yet.")); owned = {"mod_trailer1"}; show(2, -1, "zzz"); vs::g_state = g_st; CHECK(line(0) == "No trailer matches your search."); vs::g_state = nullptr;
+    owned.clear(); said.clear(); show(2, -1); CHECK(said.starts_with("Nothing bought or found yet.")); said.clear(); show(1, -1); CHECK(said.starts_with("Nothing bought or found yet."));
+    owned = {"mod_trailer1"}; said.clear(); show(2, -1, "zzz"); CHECK(said == "No trailer matches your search.");
+    // one of the two switched off: the other goes on alone, and nothing of the one that is off is left
+    owned = {"stock0", "stock20", "mod_bucket1"}; const Names kept{"stock1", "mod_truck1", "mod_truck2_with_a_long_name", "mod_truck3", "mod_trailer1"};
+    auto search = [](bool on) { t7keys_vs::g_on = on; vs::switched(on); };
+    for (int i = 0; i < 3; i++) {
+        search(false); show(0, -1, "truck2"); CHECK(cards == Names{"stock0"}); show(0, kMachines, "truck2"); CHECK(offers == kept); said.clear(); show(2, -1, "zzz"); CHECK(said.starts_with("Nothing bought or found yet."));
+        t7keys::g_on = false; show(0, -1, "truck2"); CHECK(cards == v); show(1, -1); CHECK(cards == a); show(0, kMachines); CHECK(offers == Names{"stock1"}); show(0, kTools); CHECK(offers == Names{"stock16"});
+        search(true); show(0, -1, "truck2"); CHECK(cards == Names{"mod_truck2_with_a_long_name"}); show(0, kMachines); CHECK(offers == Names{"stock1"}); said.clear(); show(2, -1, "zzz"); CHECK(said == "No trailer matches your search.");
+        t7keys::g_on = true; show(0, -1); CHECK(cards == Names{"stock0"}); show(0, kMachines, "truck2"); CHECK(offers == Names{"mod_truck2_with_a_long_name"});
+    }
     mm::lock_set(false, {}); owned = {"stock0", "stock20"}; show(0, -1); CHECK(cards == v); show(0, kMachines); CHECK(offers == Names{"stock1"});
     CHECK(!vs::g_off && mm::lock_available());
     DeleteFileW(mm::own_file(L"money_matters_unlocks_", "pair").c_str());

@@ -80,7 +80,8 @@ int main() {
       PayTaken g; g.sums["old G"] = 90; g.runs["old G"] = one.run; CHECK(g.due(two, "G") == 0); held["G"] = now_ + 1000; pay_grown(); pay_truck({part("G", 25)}, "H"); pay_present({{"G", "Guest"}}, now_ += 100); CHECK(pay_grown() && !pay_grown() && g.due(pay_list(true), "G") == 25); }
     at<uint64_t>(site, kCrewCount) = 3;
     g_off = true; CHECK(sale(1200, true, false) == 700 && sale(1200, false, false) == 700);
-    g_off = false; here = {{"H", "Host"}, {"X", "Third"}}; pay_new_game(); money = 0; pay_truck({part("", 200)}, "H"); pay_tick(site); CHECK(money == 100);      // unnamed ore is shared alike
+    g_off = false; pay_set(true); for (int i = 0; i < 100; i++) { t7keys::g_on = false; CHECK(sale(1200, true, false) == 700 && sale(1200, false, false) == 700 && sale(1200, true, true) == 700); t7keys::g_on = true; CHECK(sale(1200, true, false) == 1200 && sale(1200, false, false) == 0); }      // the mod's switch
+    here = {{"H", "Host"}, {"X", "Third"}}; pay_new_game(); money = 0; pay_truck({part("", 200)}, "H"); pay_tick(site); CHECK(money == 100);      // unnamed ore is shared alike
     printf(fails ? "%d FAILED\n" : "pay sim passed\n", fails);
     return fails != 0;
 }

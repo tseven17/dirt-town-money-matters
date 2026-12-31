@@ -94,6 +94,7 @@ Share note_own(uintptr_t site, uintptr_t sale, bool truck) {      // gives what 
     } __except (EXCEPTION_EXECUTE_HANDLER) { fault("a sale", GetExceptionCode()); return Share::Game; }
 }
 template <int K> void on_book(uintptr_t site, uintptr_t sale, const char* name, int load, void* rocks) {
+    if (!t7keys::On()) return g_book[K](site, sale, name, load, rocks);
     if (!g_off) pay_next(note_own(site, sale, K == 1));
     g_book[K](site, sale, name, load, rocks);
     pay_next(Share::Game);
@@ -108,6 +109,7 @@ void note_peer(uintptr_t site, int player, double tonnes, double money, uint32_t
     } __except (EXCEPTION_EXECUTE_HANDLER) { fault("a peer's sale", GetExceptionCode()); }
 }
 void on_peer(uintptr_t site, int player, double tonnes, double money, int crew, uint32_t id, void* rocks) {
+    if (!t7keys::On()) return g_peer(site, player, tonnes, money, crew, id, rocks);
     if (!g_off) { note_peer(site, player, tonnes, money, id); pay_next(pay_share(site, false, false, crew)); }
     g_peer(site, player, tonnes, money, crew, id, rocks);
     pay_next(Share::Game);
@@ -190,6 +192,12 @@ std::set<std::tuple<std::string, int, double>> g_named;  // as the host: guests'
 std::vector<std::string> g_ores;
 std::vector<Who> g_present;                              // looked up on the game's tick
 int g_ping;                                              // as a guest: what the host measured
+// the switch of this mod
+bool g_rests;                                            // it is off, and the books are closed
+bool g_apart;                                            // this game has begun while it was off: what our files call unsaved is of an earlier one, and this one's account says nothing about it
+double g_earned;                                         // what the game had counted from sales when the books were closed
+ULONGLONG g_tell_at;                                     // as a guest: when the host is told that this player's own game pays again
+bool g_host_rests, g_gap;                                // as a guest: the host has just switched its mod off; this board is of the time without the host's
 ULONGLONG g_save_at, g_feed_at, g_ids_at, g_profile_at;
 
 std::string new_uid() {
@@ -272,6 +280,7 @@ void end_game() {
     contest_drop(); activity_drop();
     g_lock_host = false; g_price_host = {}; g_respawn_host = {}; g_pay_host = g_pay_told = false; pay_end();
     g_ups_host = 0;
+    g_host_rests = g_gap = false; g_tell_at = 0;
 }
 
 void own_view(const std::string& map, const std::string& host_id) {   // as a guest: a board of what this game sees by itself
@@ -282,6 +291,8 @@ void own_view(const std::string& map, const std::string& host_id) {   // as a gu
 }
 void begin(uintptr_t site, bool guest) {
     const std::string title = g_title = str(site + off::kTitle);
+    const bool apart = std::exchange(g_apart, false) && at<int>(site, off::kTick) > at<int>(box(site, off::kStartBox), off::kLoadedTick) + 120;       // it runs already
+    g_gap = g_host_rests = false;
     g_site = site; g_guest = guest; g_loaded = at<int>(box(site, off::kStartBox), off::kLoadedTick);
     { std::lock_guard<std::mutex> l(g_sold_lock); g_nsold = 0; }
     pay_account(false);
@@ -294,6 +305,7 @@ void begin(uintptr_t site, bool guest) {
         g_save = g_loaded < 0 ? "" : slot;
         const std::string map = map_label(title, slot);
         Board& b = start_game(g_store, g_save, map, g_loaded, now(), new_uid());
+        if (apart) { b.hopper.clear(); b.fed = 0; }      // who filled what lies in there now, nobody has seen
         pay_new_game(b.pay);
         g_uid = b.uid;
         if (!g_saves_seen) save_to(slot);                // nobody will say when
@@ -549,8 +561,9 @@ void book(uintptr_t site, Board& b) {
 }
 
 // Mud Town, when it is there, tells what each machine went through in mud: a few times a second for the one this player drives
+MudWatch g_mud_watch;
 void mud_tick(uintptr_t site, ULONGLONG ms, Board* here) {
-    static MudWatch watch;
+    MudWatch& watch = g_mud_watch;
     static ULONGLONG next;
     if (ms < next || at<uint8_t>(site, off::kResim)) return;
     next = ms + 250;
@@ -562,6 +575,54 @@ void mud_tick(uintptr_t site, ULONGLONG ms, Board* here) {
     if (!any) is = {sizeof is};                          // never in mud so far
     Mud nobody;
     watch.look(m, {is.in_mud, is.stuck_for, is.times_stuck}, g_store.profiles[g_me].work.mud, here ? here->work.mud : nobody);
+}
+bool in_menu(uintptr_t site) {                           // or its backdrop
+    std::string title = site ? str(site + off::kTitle) : "";
+    for (char& c : title) if (c >= 'A' && c <= 'Z') c += 32;
+    return title.empty() || title == "start" || title == "picture";
+}
+double earned(uintptr_t site) { return at<double>(box(site, off::kAccountBox), pay_at::kEarned); }
+
+// ---- the mod is switched off (mods/shared/t7_keys/DESIGN.md, 5). The first tick after it closes the books: what was sold before is booked and paid, what was lent goes
+// back, the others hear of it, and all of it goes to the disk. The board stays open, and goes on from here when the mod is on again in the same game
+void close_books(uintptr_t site) {
+    if (Board* b = current()) book(site, *b);
+    if (!g_guest) {
+        pay_settle();                                    // of a truck: whose game held its share back has it coming, now or when this is on again
+        if (g_unpaid > 0) pay_give(site, std::exchange(g_unpaid, 0.0));
+    } else pay_unsure(false, false);                     // paid as the game does it, and that stays
+    pay_tick(site);
+    lock_rest(); upgrades_rest(false); respawn_rest(site);
+    contest_drop(); activity_drop(); g_mud_watch = {};
+    g_level_known = false; g_loads.clear();
+    g_earned = earned(site);
+    if (!g_guest) { g_lock_mine = g_pay_mine = false; g_ups_mine = 0; g_respawn_mine = {}; }        // as the guests are told; the settings are read anew
+    changed();
+    save_scores(true); g_writer.done(1000);              // what the guests are to be paid is in the file before they hear of it
+    std::string last = net_text(g_guest);                // a guest's: it held its share back up to here
+    if (g_guest) g_tell_at = GetTickCount64() + 1000;
+    net_say(last);
+    g_lock_host = g_pay_host = g_pay_told = false; g_price_host = {}; g_respawn_host = {}; g_ups_host = 0;
+    pay_set(false); lock_set(false, g_price_mine); respawn_set({}); upgrades_set(0);
+}
+// After that this only sees whether the game is still the same one, and writes what could not be written
+void rest(uintptr_t site) {
+    std::lock_guard<std::recursive_mutex> l(g_lock);
+    int player = 0;
+    const ULONGLONG ms = GetTickCount64();
+    const bool online = site && ml->Session(&player), menu = in_menu(site);
+    const bool first = !std::exchange(g_rests, true);
+    if (!g_uid.empty()) {
+        const int t = menu ? 0 : at<int>(site, off::kTick), loaded = menu ? 0 : at<int>(box(site, off::kStartBox), off::kLoadedTick);
+        if (!menu && site == g_site && ((online && player) || g_guest) == g_guest && (g_guest || (loaded == g_loaded && t >= g_last_tick - 120))) {
+            g_last_tick = t;
+            if (first) close_books(site);
+        } else { end_game(); lock_tick(0); respawn_tick(0, 0, 0); upgrades_rest(true); }
+    }
+    if (g_uid.empty() && !menu) g_apart = true;
+    if (g_tell_at && ms >= g_tell_at) { g_tell_at = 0; net_say(net_text(true)); }        // not with the last one: the host reads both in one go, and only the later one would count
+    net_rest(online);
+    if (ms >= g_save_at) { g_save_at = ms + 5000; save_scores(); lock_rest(); upgrades_rest(false); }
 }
 void tick(uintptr_t site) {
     std::lock_guard<std::recursive_mutex> l(g_lock);
@@ -578,10 +639,9 @@ void tick(uintptr_t site) {
     const bool guest = (online && player != 0) || (g_guest && site && site == g_site);      // a host's site never turns into a game of your own
     g_player = online ? player : 0;
     if (g_me.empty() || g_name.empty()) steam_self();
-    std::string title = site ? str(site + off::kTitle) : "";
-    for (char& c : title) if (c >= 'A' && c <= 'Z') c += 32;
-    const bool menu = title.empty() || title == "start" || title == "picture";      // the menu's backdrop
-    if (menu) {
+    const bool again = std::exchange(g_rests, false);    // switched on again
+    if (again) { net_again(); g_tell_at = 0; g_profile_at = 0; g_present.clear(); }
+    if (in_menu(site)) {
         end_game(); net_tick(0, false, false); lock_tick(0); upgrades_tick(0, false); respawn_tick(0, 0, 0);
         if (GetTickCount64() >= g_save_at) { g_save_at = GetTickCount64() + 5000; save_scores(); }      // should it have failed on leaving
         return;
@@ -592,14 +652,15 @@ void tick(uintptr_t site) {
         end_game();
         g_level_known = false;
         begin(site, guest);
-    }
+    } else if (again && earned(site) != g_earned)        // sold while it was off: what is still in the hopper, nobody can say
+        if (Board* b = current(); b && !b->hopper.empty()) { b->hopper.clear(); b->fed = 0; g_dirty = true; }
     g_last_tick = t;
     if (ms >= g_profile_at) { g_profile_at = ms + 10000; refresh_profile(site); }
     if (!g_me.empty()) { Board* own = current(); activity_tick(site, g_player, ms, g_store.profiles[g_me].work, own ? &own->work : nullptr); mud_tick(site, ms, own); }
     if (g_ores.empty()) find_ores(site);
     Board* b = current();
     if (!b) return;
-    if (guest && b->host_id.empty()) if (const uint64_t id = net_player(0)) b->host_id = std::to_string(id);
+    if (guest && !g_gap && b->host_id.empty()) if (const uint64_t id = net_player(0)) b->host_id = std::to_string(id);
     book(site, *b);
     if (!(b = current())) return;                        // saving can have trimmed the list: b pointed into it
     if (!guest && ms >= g_feed_at) { g_feed_at = ms + 250; watch_hopper(site, *b, ms); }
@@ -632,14 +693,17 @@ void tick(uintptr_t site) {
     upgrades_tick(site, guest);
     net_tick(site, online, guest);
     if (pay_tick(site)) save_scores();                   // after it: what the host has just said would else be lost with the last tick
-    if (guest && net_host_silent())
-        if (b = current(); b && b->kind == Kind::Host) { // count on here; should the host's board come back, it stands for both
+    const bool rests = std::exchange(g_host_rests, false);
+    if (rests) net_host_left();
+    if (guest && (rests || net_host_silent()))
+        if (b = current(); b && b->kind == Kind::Host) { // count on here; should the host's board come back, it stands for both, unless the host counts nothing meanwhile
             ml->Log(MOD, "the host's scoreboard stopped: counting here");
             contest_drop();
             const std::string host = b->uid;
-            own_view(std::string(b->map), std::string(b->host_id));
+            own_view(std::string(b->map), rests ? "" : std::string(b->host_id));
             b = current();
-            b->save = host;                              // whose place it takes, however late that one comes back
+            g_gap = rests;
+            if (!rests) b->save = host;                              // whose place it takes, however late that one comes back
             for (const Sale& s : g_own) if (s.tick > g_host_tick) { const Who w = who(site, -1); add_sale(*b, w.id, w.name, s.money, s.tonnes, s.tick, now(), s.ores); }     // sold since it was last heard
             changed();
         }
@@ -675,11 +739,13 @@ void save_ended(bool whole) {
     std::lock_guard<std::recursive_mutex> l(g_lock);
     if (const std::string path = g_saving.ended(whole); !path.empty() && !g_uid.empty()) saved_game(path, false);
 }
+// switch: a board goes with its save. Also while the mod is off, for the game in which it was on: else that board would be missing when the save is loaded
 uint64_t on_save_end(uintptr_t site, uint8_t* whole, uint64_t more) {
     const uint64_t done = g_save_end(site, whole, more);
     if ((uint8_t)done && !g_off) { __try { save_ended(*whole != 0); } __except (EXCEPTION_EXECUTE_HANDLER) { fault("the end of a save", GetExceptionCode()); } }
     return done;
 }
+// switch: as save_ended below
 template <int K> uint64_t on_save(uintptr_t site, uintptr_t path, uint64_t more) {
     const uint64_t ok = g_game_save[K](site, path, more);
     if ((uint8_t)ok && !g_off) { __try { save_written<K>(site, path); } __except (EXCEPTION_EXECUTE_HANDLER) { fault("a save", GetExceptionCode()); } }
@@ -689,6 +755,7 @@ using AccountFn = void (*)(uintptr_t, double);
 AccountFn g_game_account[2];
 void saved_account(bool leaving) {                                 // what was bought or paid until now is in there. Also when the mod is off: else it would be paid again
     std::lock_guard<std::recursive_mutex> l(g_lock);
+    if (g_apart) return;                                 // nothing of what it was bought or paid with is in there
     const Patient patient;
     pay_account(true);
     upgrades_saved();
@@ -696,6 +763,7 @@ void saved_account(bool leaving) {                                 // what was b
     save_scores(true);
     if (leaving) g_writer.done(1000);
 }
+// switch: what was bought or paid while the mod was on is in this account, also when it is off now
 template <int K> void on_account(uintptr_t owned, double money) {
     g_writer.done(100);                                  // what says how far this player was paid must be on the disk before the money is. Nearly always it long is
     g_game_account[K](owned, money);
@@ -712,17 +780,21 @@ void saves_start() {
 void on_tick(uintptr_t site) {
     static bool kept;
     if (g_off) { if (!kept) { kept = true; pay_what_is_left(site); keep_what_is_there(); respawn_stop(); upgrades_stop(); } return; }
+    if (!t7keys::On()) { __try { rest(site); } __except (EXCEPTION_EXECUTE_HANDLER) { fault("closing the books", GetExceptionCode()); } return; }
     __try { tick(site); } __except (EXCEPTION_EXECUTE_HANDLER) { fault("the tick", GetExceptionCode()); }
 }
 void on_frame(uintptr_t site) {
     t7keys::Frame(site);                                     // the window with the keys of all t7 mods: also in the menu and after a fault of ours
+    if (!t7keys::On()) return;
     static bool freed;
     if (g_off) { if (!freed) { freed = true; ml->FreeMouse(MOD, 0); } return; }
     __try { panel_frame(site); } __except (EXCEPTION_EXECUTE_HANDLER) { fault("the panel", GetExceptionCode()); }
 }
 
+void switched(bool on) { if (!on) panel_close(); }           // all else at the next tick, which has the site
 void start() {
-    load_scores();
+    g_apart = !t7keys::On();
+    if (!g_apart) load_scores();                         // else when it is switched on
     int in = ml->HookCall(MOD, rva::kSellPoint, rva::kBookSale, (void*)&on_book<0>, (void**)&g_book[0]);
     in += ml->HookCall(MOD, rva::kSellTruck, rva::kBookSale, (void*)&on_book<1>, (void**)&g_book[1]);
     in += ml->HookCall(MOD, rva::kPeerSaleCall, rva::kPeerSale, (void*)&on_peer, (void**)&g_peer);
@@ -734,7 +806,7 @@ void start() {
     respawn_start();                                     // after the lock: it shares the board's hook
     upgrades_start();
     if (!ml->Subscribe(MOD, ML_TICK, (void*)&t7cost::Tick<&on_tick>) || !ml->Subscribe(MOD, ML_FRAME, (void*)&t7cost::Frame<&on_frame>)) { g_off = true; ml->Log(MOD, "no tick or frame event: off"); return; }
-    ml->Log(MOD, "scoreboard on");
+    ml->Log(MOD, t7keys::On() ? "scoreboard on" : "switched off");
 }
 }  // namespace
 
@@ -770,6 +842,7 @@ void got_host(Store& msg, uint64_t host, const std::string& host_name) {
         else if (here.count(id)) { p.account = 0; p.seen = now(); g_store.profiles[id] = p; g_cards.insert(id); }
     }
     if (msg.boards.empty()) return;
+    g_host_rests = msg.rests;
     contest_from_host(msg.contest);
     g_lock_host = msg.lock; g_price_host = price_said(msg);
     g_respawn_host = msg.respawn; g_ups_host = msg.upgrades;
@@ -779,6 +852,10 @@ void got_host(Store& msg, uint64_t host, const std::string& host_name) {
     msg.boards[0].last = std::min(msg.boards[0].last, now());
     if (uid != g_uid && !find_board(g_store, uid) && ++g_host_boards > 5) return;       // no host has that many games in one session
     if (!take_host_board(g_store, msg.boards[0], host_name, std::to_string(host))) return;
+    if (g_gap && uid != g_uid) {                         // the host's mod was off: what this game saw meanwhile is on no board of the host's and stays
+        g_gap = false; g_uid = uid; g_dirty = true;
+        ml->Log(MOD, "the host's scoreboard is back");
+    }
     if (uid != g_uid) {                                  // the host saw everything this game saw: its board stands for both
         if (const Board* seen = current(); seen && seen->kind == Kind::Seen) if (Board* b = find_board(g_store, uid)) b->work.add(seen->work);
         std::erase_if(g_store.boards, [](const Board& b) { return b.uid == g_uid && b.kind == Kind::Seen; });
@@ -838,6 +915,7 @@ std::string net_text(bool guest) {
                 if (auto it = g_store.profiles.find(std::to_string(id)); it != g_store.profiles.end()) { it->second.ping = net_ping(p); ps.push_back(&it->second); }
     Store more;
     more.version = kSpeaks;
+    more.rests = g_rests && !guest;
     if (guest) { more.own = g_own; if (pay_available()) { more.pay.game = "guest"; more.pay.on = pay_on(); } } else { more.pay = pay_list(g_pay_mine && pay_available()); more.contest = contest(); more.lock = g_lock_mine; more.price = g_price_mine.vehicle; more.trailer = g_price_mine.trailer; more.tool = g_price_mine.attachment; more.respawn = g_respawn_mine; more.upgrades = g_ups_mine; }
     return fit_message(guest ? nullptr : current(), ps, &more, kMostMessage - 1024);
 }
@@ -910,6 +988,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     DisableThreadLibraryCalls(h);
     if (!(ml = MLBind())) return TRUE;
     if (ml->version < 5 || !t7::MyBuild(ml->game_id)) { if (!t7::Quiet(ml->game_id)) ml->Log(MOD, "made for the game builds " T7_OUR_BUILDS " and loader API 5: off"); return TRUE; }
+    t7keys::Power(ml, MOD, &switched);
     start();
     if (!t7keys::StartWindow(ml, MOD, "Money Matters", kKeys, kSettings, {.open = &mm::panel_ask, .in_play = true})) ml->Log(MOD, "no window with the keys of all t7 mods");
     return TRUE;
