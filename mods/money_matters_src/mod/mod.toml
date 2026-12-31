@@ -1,6 +1,6 @@
 # Money Matters: a scoreboard of who made how much from delivering. Goes to <game>\mods\money_matters\.
 name = "Money Matters"
-version = "2.2"
+version = "2.3"
 description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with contests, player cards and badges to earn, and rules for the host: who is paid, bought vehicles, teleporting."
 loader = "4.0"
 game = ["8bc760ee0dcf", "d92831bb5c11"]
@@ -16,79 +16,95 @@ help = "Opens and closes the big scoreboard. Esc closes it too."
 [[setting]]
 name = "panel"
 default = "true"
-help = "Shows the small scoreboard at the left of the screen. false hides it; the key still opens the big one."
+help = "The small scoreboard at the left edge. Without it the key still opens the big one."
+# window: Small scoreboard at the left | switch
 
 [[setting]]
 name = "panel height"
 default = "40"
-help = "Where the scoreboard starts, in percent of the screen from the top (5 to 90)."
+help = "How far down the screen the scoreboard starts."
+# window: How far down it sits | slider 5 90 1 %.0f%%
 
 [[setting]]
 name = "animations"
 default = "true"
-help = "The scoreboard slides, counts up and stamps. false keeps it still."
+help = "The scoreboard slides and counts up. Off keeps it still."
+# window: Moving scoreboard | switch
 
 [[setting]]
 name = "achievement messages"
 default = "true"
-help = "A slip on the screen when you earn a badge, one line to the others in your session, and theirs to you. false: badges still count and show on the cards."
+help = "A slip on the screen when you earn a badge, a line to the others in your session, and theirs to you. When it is off, badges still count and show on the cards."
+# window: Messages about badges | switch
 
 [[setting]]
 name = "buy modded vehicles"
 default = "false"
-help = "When you host: true means each player buys a modded vehicle, trailer or attachment once, in the SHOP tab of the station, before the station brings it. The other tabs show only what they have. false: all of them are free. The big scoreboard has a button for it."
+help = "When you host: each player buys a modded vehicle, trailer or attachment once, in the SHOP tab of the station, before the station brings it. Else all of them are free."
+# window: Modded vehicles: buy first | own | host
 
 [[setting]]
 name = "modded vehicle price"
 default = "75000"
-help = "When you host and modded vehicles have to be bought: what each of them costs (0 to 100000000; 0 is free)."
+help = "Counts when modded vehicles have to be bought. 0 is free."
+# window: Price of a modded vehicle | slider 0 500000 5000 $%.0f | host
 
 [[setting]]
 name = "modded trailer price"
 default = "30000"
-help = "The same for each modded trailer (0 to 100000000; 0 is free)."
+help = "Counts when modded vehicles have to be bought. 0 is free."
+# window: Price of a modded trailer | slider 0 250000 2500 $%.0f | host
 
 [[setting]]
 name = "modded attachment price"
 default = "10000"
-help = "The same for each modded attachment (0 to 100000000; 0 is free)."
+help = "Counts when modded vehicles have to be bought. 0 is free."
+# window: Price of a modded attachment | slider 0 100000 1000 $%.0f | host
 
 [[setting]]
 name = "share profile"
 default = "true"
-help = "Lets friends in your session see your card: hours per machine, personal bests, ores, badges, upgrade levels, what your hours went into and the machine you are in. false sends only your name, score, all-games total, deliveries, contests won and cheers."
+help = "Friends in your session see your card: hours in each machine, personal bests, ores, badges, upgrade levels and the machine you are in. When it is off they see only your name, scores, deliveries, contests won and cheers."
+# window: Friends can see my card | switch
 
 [[setting]]
 name = "upgrades"
 default = "false"
-help = "When you host: true lets everyone buy upgrades for the machines they drive, from their own money. The big scoreboard has a page for it."
+help = "When you host: everyone can buy upgrades for the machines they drive, from their own money."
+# window: Upgrades: off | own | host
 
 [[setting]]
 name = "highest upgrade level"
 default = "10"
-help = "When you host: the highest upgrade level that works in your game, for everyone (1 to 10; 0 is none). A level is about 5 percent more power, force and speed, so 10 is half as much again."
+help = "The highest level that works in your game, for everyone. A level is about 5 percent more power, force and speed, so 10 is half as much again."
+# window: Highest upgrade level | slider 1 10 1 %.0f | host
 
 [[setting]]
 name = "only who delivers is paid"
 default = "true"
-help = "When you host: true = the player who sells a load gets all of its money, and a load-out truck pays the players who filled it, by what each put in. false = everyone gets a share of every delivery, as the game has it. Everyone needs Money Matters 1.2 or newer: without it a player's own game still pays them a share."
+help = "When you host: the player who sells a load gets all of its money, and a load-out truck pays the players who filled it. Else everyone gets a share of every delivery."
+# window: Pay: who delivers | own | host
 
 [[setting]]
 name = "teleporting"
 default = "allowed"
-help = "When you host, for everyone: allowed = respawning as the game has it. paid = it works, but costs more each time, and a vehicle is sent back only from near the station. no vehicles = no respawning in a vehicle, and the station does not fetch or send back what stands away from it. off = the same, and no Backspace on foot either. Falling off the map always brings you back. The big scoreboard has a button for it."
+help = "When you host: whether players and vehicles can be brought back with Backspace and the RESPAWN tab of the station, and whether it costs money."
+# window: Teleporting: allowed | own | host
 
 [[setting]]
 name = "respawn cost"
 default = "500"
-help = "When you host and teleporting is not allowed: what a player pays for the first respawn from away (0 to 1000000; 0 is free)."
+help = "Counts when teleporting is at a cost. 0 is free."
+# window: First respawn from far away | slider 0 10000 100 $%.0f | host
 
 [[setting]]
 name = "respawn cost climb"
 default = "50"
-help = "When you host: how much more each next one costs, in percent (0 to 300). 50 makes 500, 750, 1130, 1690."
+help = "How much more each next respawn costs. 50 percent makes $500, $750, $1,130, $1,690."
+# window: Each next one costs more | slider 0 300 5 %.0f%% | host
 
 [[setting]]
 name = "respawn cost cools"
 default = "20"
-help = "When you host: minutes of play without a respawn that take the price one step down again (0 to 600; 0 is never)."
+help = "After so much play without a respawn the price goes one step down again. 0 is never."
+# window: Price goes down again after | slider 0 120 5 %.0f min | host

@@ -1,4 +1,4 @@
-MONEY MATTERS 2.2
+MONEY MATTERS 2.3
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL
@@ -22,7 +22,7 @@ Playing alone you race your own best game.
 
 BADGES
 There are 38 badges to earn, most of them in bronze, silver and gold: for loads, money, ores, hours, kinds of work, playing together, contests, driving without mishaps, upgrades, your own fleet and maps. They bring no money. Badges for jobs, companies and clean runs from before version 2.0 stay on the cards of those who earned them. Your own card shows how far you are with each and which are nearest; hold the mouse over a badge, or click it, to see what it is for. The hours in the game's logbook and everything the mod has counted so far bring their badges all at once, without a date. The top of "This game" shows your newest badge of the last day, or the nearest next one.
-When you earn one, a slip comes down at the top of the screen and the others in your session with version 1.3 or newer get one line. "achievement messages = false" stops both, and theirs to you.
+When you earn one, a slip comes down at the top of the screen and the others in your session with version 1.3 or newer get one line. Switch off "Messages about badges" to stop both, and theirs to you.
 Some need more than the game's own two maps, or friends to play with.
 
 WHAT THE HOURS WENT INTO
@@ -38,10 +38,10 @@ Works on every map that sells material. Maps that only pay for tasks have nothin
 
 WHO GETS PAID
 Only the player who sells a load is paid for it. Nobody else gets a share. A load-out truck pays the players who filled it, by the worth of what each tipped in; what nobody can be named for is shared by everyone who is there. A player who has left gets their part when they join that game again. Task rewards are the game's own and still go to everyone.
-The host decides: the button "Pay" on "This game", or "only who delivers is paid" in the settings. With the whole crew paid, it is as the game has it. Each player's own game pays that player, so everyone needs version 1.2 or newer: the host's page names who still gets a share of everything because they do not have it.
+The host decides with the button "Pay" on "This game". With the whole crew paid, it is as the game has it. Each player's own game pays that player, so everyone needs version 1.2 or newer: the host's page names who still gets a share of everything because they do not have it.
 
 TELEPORTING AND RESPAWNING
-The host can stop vehicles from being teleported, so that they have to be driven, towed or hauled. The button "Teleporting" on "This game", or "teleporting" in the settings:
+The host can stop vehicles from being teleported, so that they have to be driven, towed or hauled. The button "Teleporting" on "This game" goes through:
   allowed       as the game has it. This is how it starts.
   at a cost     respawning works, but costs money and more each time: $500, $750, $1,130, $1,690 and so on. 20 minutes of play without one takes the price one step down again. Free within 50 m of the forward station, as always. A vehicle is sent back only from there, so what stands far away is brought in for the price or driven home.
   no vehicles   Backspace does nothing while you sit in a vehicle; on foot it still works. The station does not fetch or send back a vehicle that stands more than 50 m away, and the forward station itself has to be moved by road.
@@ -51,9 +51,9 @@ Falling off the map always brings you back, and so does a rescue task's machine.
 Guests without version 1.2 or newer and the loader's own spawner (F10) are not held to it. Loading a save starts the price again; leaving someone's game and coming back does not.
 
 MODDED VEHICLES: FREE OR TO BE BOUGHT
-The host can decide that modded vehicles, trailers and attachments must be bought before the station brings them: the button "Modded vehicles" on "This game", or "buy modded vehicles" in the settings. It is off at first.
+The host can decide that modded vehicles, trailers and attachments must be bought before the station brings them, with the button "Modded vehicles" on "This game". It is off at first.
 While it is on, the station's tabs VEHICLES, ATTACHMENTS and TRAILERS show the game's own things as always, and of the modded ones only those you have. All others are for sale in the station's SHOP tab, with the game's own button: attachments under ATTACHMENTS, vehicles and trailers under MACHINES. Buy one once, from your own account, and it is in its tab at once and yours in every save.
-A vehicle costs $75,000, a trailer $30,000, an attachment $10,000. The host changes that with "modded vehicle price", "modded trailer price" and "modded attachment price". 0 makes that kind free.
+A vehicle costs $75,000, a trailer $30,000, an attachment $10,000. The host can change each price in the settings. $0 makes that kind free.
 Order something that you do not have yet, alone or as a machine's attachment, and a note tells you what to buy first and its price. What a machine always comes with is part of it.
 The game's own vehicles and everything that is already on the map are not affected, and modded pipes stay as the game has them. Everything you bought with earlier versions stays yours, and vehicles the game already lists as yours count as bought. Guests without the mod and the loader's own spawner (F10) are not held to it.
 
@@ -62,7 +62,7 @@ Versions 1.5 and 1.6 had a job board in this mod. This version keeps your jobs, 
 
 UPGRADES
 The host can switch on upgrades that players buy from their own account: engine, pulling force, top speed, brakes, quick pedals, quick starter, hydraulic speed (arms, blades, beds) and digging force, ten levels each. A level is about 5 percent, so level 10 is half as much again. The first levels cost less than three load-out trucks, each next one about 30 percent more.
-They work on whatever machine you drive and stop when you get out. The host sets the highest level for everyone ("highest upgrade level"). Off at first.
+They work on whatever machine you drive and stop when you get out. The host sets the highest level for everyone in the settings. Off at first.
 With Useful Functions they work on top of what it sets.
 Everything you bought with an earlier version is kept, and each player's card shows the levels they own. The page "Upgrades" shows your levels, the next price and the real numbers of the machine you sit in.
 Top speed is what the machine is built for; load, slope and ground still decide what it reaches.
@@ -73,17 +73,16 @@ FROM WHEN IT COUNTS
 Deliveries count from the day you install the mod. Your hours are there from the start: they come from the logbook in the running game. Everything an earlier version of the mod has counted stays. A load-out truck that nobody was seen filling is shown as "Made as a crew" and counts for no one.
 
 WITH FRIENDS
-Everyone who wants a full card needs the mod, and the host needs it for the shared board. While you are in a session it sends the scores, your deliveries and your card (name, hours per machine, personal bests, ores, badges, upgrade levels, what the hours went into, the machine you are in) through Steam to the host, whose game passes it on to the players who have the mod. What you have in the bank is only shown to you. Nothing goes anywhere else. With "share profile = false" only your name, score, all-games total, deliveries, contests won and cheers are sent.
+Everyone who wants a full card needs the mod, and the host needs it for the shared board. While you are in a session it sends the scores, your deliveries and your card (name, hours per machine, personal bests, ores, badges, upgrade levels, what the hours went into, the machine you are in) through Steam to the host, whose game passes it on to the players who have the mod. What you have in the bank is only shown to you. Nothing goes anywhere else. With "Friends can see my card" switched off, only your name, score, all-games total, deliveries, contests won and cheers are sent.
 
 SETTINGS
-<Dirt Town>\mod_configs\money_matters.ini, written on the first start. Open it in Notepad; a saved change counts at once.
-The settings: open key, panel, panel height, animations, achievement messages, buy modded vehicles, modded vehicle price, modded trailer price, modded attachment price, share profile, upgrades, highest upgrade level, only who delivers is paid, teleporting, respawn cost, respawn cost climb, respawn cost cools.
-The host's rules have buttons too, on "This game" and "Upgrades" in the big panel.
-Your keys: Settings, Controls in the game. At the top, T7 MODS lists the keys of all T7 mods you have.
+To change a key or a setting: press Ctrl+`, or open Settings, Controls and click the t7 mods button at the top. A change counts at once.
+You find there: the small scoreboard and its place, moving or still, messages about badges, who sees your card, and for the host the prices of modded vehicles, trailers and attachments, the highest upgrade level and what a respawn costs.
+The host's other rules are buttons on "This game" and "Upgrades" in the big panel.
 
 FILES
-What you bought is in <Dirt Town>\mod_configs\money_matters_unlocks_<your account>.txt.
+What you bought is in <Dirt Town>\mod_configs\money_matters_unlocks_<account>.txt.
 money_matters_jobs.txt has the jobs and companies of versions 1.5 and 1.6. This version leaves it as it is. Keep it: Contracts takes your jobs over from it.
-Scores are in <Dirt Town>\mod_configs\money_matters_scores.txt. To start over, close the game and delete it. To remove the mod, close the game and delete mods\money_matters. In mod_configs, keep money_matters_upgrades_... and money_matters_unlocks_... if you may come back: they hold what you paid for. Saves are never touched.
-These files, all in mod_configs, are the only ones the mod writes, with a small empty one, money_matters_scores.txt.lock, that keeps two running games from writing over each other's scores. It opens no save, log, logbook or account file of the game. It reads no files of other mods.
+Scores are in <Dirt Town>\mod_configs\money_matters_scores.txt. To start over, close the game and delete it. To remove the mod, close the game and delete mods\money_matters. Keep the money_matters_upgrades and money_matters_unlocks files there if you may come back: they hold what you paid for. Saves are never touched.
+These files are the only ones the mod writes, with a small empty one, money_matters_scores.txt.lock, that keeps two running games from writing over each other's scores. It opens no save, log, logbook or account file of the game. It reads no files of other mods.
 Created by T7.

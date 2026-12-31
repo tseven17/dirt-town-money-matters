@@ -19,7 +19,7 @@ SHOTS = next((pathlib.Path(a[9:]).resolve() for a in sys.argv if a.startswith("p
 for f in [*SRC.glob("core/*"), *SRC.glob("game/*")]:     # see core/plain.h
     if f.name != "plain.h" and (bad := re.search(r"\b(s?n?printf|strto[df]|ato[fF]|sto[df]|sscanf|strftime|\w*stream)\b *[(>]", f.read_text())): sys.exit(f"{f.name}: use core/plain.h, not {bad[1]}")
 # What players read is in American English and plain letters (no long dashes): the texts, and every string in the code (comments and names in the code are free)
-BRITISH = r"(?i)favourit|colour|labour|grey|honour|neighbour|harbour|behaviour|armour|licence|defence|metres?\b|litres?\b|centre|tyre|catalogue|programme\b|cancell(?!ation)|travell|labell|(?:real|organ|recogn|custom|optim|minim|maxim|priorit|summar)is(?:e|ing)|[^\x00-\x7e]"
+BRITISH = r"(?i)favourit|colour|labour|grey|honour|neighbour|harbour|behaviour|armour|licence|defence|metres?\b|litres?\b|centre|tyre|catalogue|programme\b|cancell(?!ation)|travell|labell|(?:real|organ|recogn|custom|optim|minim|maxim|priorit|summar)is(?:e|ing)|[^\x00-\x7e\u2714]"         # and the check mark of the page
 STRINGS = r"""//.*|'(?:\\.|[^'\\\n])+'|"((?:\\.|[^"\\\n])*)\""""
 def shown(f):
     t = f.read_text(encoding="utf-8")

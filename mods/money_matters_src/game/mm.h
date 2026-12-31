@@ -99,6 +99,7 @@ struct View {
 };
 void fill_view(View&, bool big);                         // big: with what only the big scoreboard shows
 void panel_frame(uintptr_t site);
+void panel_ask();                                        // the window t7 mods opens this one: the next frame does it
 // main.cpp
 Who who(uintptr_t site, int player);
 Amount worth(uintptr_t site, uint64_t material, double tonnes);

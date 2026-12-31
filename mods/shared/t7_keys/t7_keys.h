@@ -1,15 +1,18 @@
-// T7 MODS on the game's own page Settings > Controls: every key of our mods in one place. Shared by all of them.
+// The keys of all our mods in one place: a button at the top of the game's page Settings > Controls opens the window "t7 mods" (t7_window.h). Shared by all.
 // Each mod hooks the same call of the page and brings only its own keys. In each frame the mod that the game reaches first asks
-// the others through that chain of hooks, and the one with the newest version of this file draws one section for all of them.
-// Needs nothing but the loader: no ImGui in the mod, no imports, no files, no threads. For the game builds in builds.h.
+// the others through that chain of hooks, and the one with the newest version of this file draws for all of them. When no loaded mod of ours has ImGui, there
+// is no window: then the page gets a list of the keys instead of the button.
+// This file needs nothing but the loader: no ImGui in the mod, no imports, no files, no threads. For the game builds in builds.h.
 //
 //     static const t7keys::Row kKeys[] = {{"menu key", nullptr, "Open or close the window", ""}};      // the setting of mod.toml, or a fixed text such as "Esc"
 //     t7keys::Start(ml, MOD, "Stronger TNT", kKeys);                                                    // once in DllMain, after the check of the game build
 //
-// The same chain lets a mod ask Road Manager where a place is ("Route #3"): FindPlaces(). Nobody needs Road Manager: without it, or with one from before
-// this, the answer is null.
+// All our mods include t7_window.h instead: there the player changes the keys and the settings too.
 //
-// Do not change Row, Mod, List, Place or Places: older DLLs hold them. New fields go at the end of Mod, read only when size says they are there.
+// The same chain lets a mod ask Road Manager where a place is ("Route #3"): FindPlaces(). Nobody needs Road Manager: without it, or with one from before
+// this, the answer is null. And it tells a mod which others of ours are loaded and what keys they have: Everyone().
+//
+// Do not change Row, Mod, List, Place, Places or t7::Palette: older DLLs hold them. New fields go at the end of Mod, read only when size says they are there.
 #pragma once
 #include <intrin.h>
 #include <windows.h>
@@ -19,11 +22,13 @@
 #include <cstring>
 #include "modloader.h"
 #include "builds.h"
+#include "../t7_palette.h"
 #ifndef T7_KEYS_VERSION
-#define T7_KEYS_VERSION 3                                 // raise it with every change to what is drawn. 3: large, bold names of the mods
+#define T7_KEYS_VERSION 5                                 // raise it with every change to what is drawn. 4: the button and the window. 5: keys and settings are changed there
 #endif
 
 #define T7_KEYS_PLACES                                    // this file has Places: for the test, which mixes in older ones
+#define T7_KEYS_EVERYONE                                  // and Everyone()
 namespace t7keys {
 struct Row { const char *setting, *fixed, *what, *when; };        // what: a few words. when: the small line under it, or ""
 struct List;
@@ -33,6 +38,25 @@ struct Places {                                       // given by Road Manager. 
     bool (*at)(double x, double z, float reach, Place* out);     // reach: how many meters beside a road still count as on it
     bool (*player)(int player, Place* out);           // where that player is, in a vehicle or on foot
 };
+// One [[setting]] of mod.toml with how the window shows it. Never written by hand: tools\t7_settings.py makes the table from mod.toml
+enum Kind : int { kKey = 1, kSwitch, kSlider, kChoice, kColor, kPick, kOwn };      // kOwn: the mod's own window has it
+enum Flag : int { kHost = 1, kRestart = 2, kSession = 4 };                         // the host's counts; works after a restart; from the next session
+struct Setting {
+    const char *name, *def, *label, *help, *group;         // group: the small heading over it and those after it, or ""
+    int kind, flags;
+    float low, high, step;                                // of a slider
+    const char* form;                                     // how a slider's number looks: "%.0f%%"
+    const char* values;                                   // of a choice: value, words, value, words, ... with \n behind each
+};
+// Lists of things that only the mod knows, such as the machines on the site. Called in the frame, while the list is open. The mod writes the setting itself
+struct Picks {
+    uint32_t size;
+    int (*count)(const char* setting);
+    bool (*item)(const char* setting, int i, char* label, int n);      // its name for the player; true: it is picked
+    void (*pick)(const char* setting, int i, bool on);
+    const char* none;                                     // what stands there while the list is empty
+};
+struct List;
 struct Mod {
     uint32_t size, version;                               // sizeof(Mod) and T7_KEYS_VERSION of the DLL it is in
     const char *id, *name;
@@ -40,7 +64,18 @@ struct Mod {
     int count;
     int (*key)(int row, char* out, int n);                // the key as it is set now, "" when it is off. In the mod's own DLL
     void (*draw)(uint8_t* page, const List* list);
-    const Places* places;                                 // null but for Road Manager. Not there in DLLs from before: ask size
+    const Places* places;                                 // null but for Road Manager. Not there in DLLs from before: ask size, as for all below
+    // version 4
+    const t7::Palette* palette;                           // null but for Dark Mode
+    void (*open)();                                       // null: no button for this mod in the window t7 mods. Called in the frame, only sets a flag
+    void (*board)(uint8_t* page, const List* list);       // draws the button on the page. Null: this mod has no ImGui, or its window failed
+    const void* offers;                                   // for others of ours, null: small tables of functions, each with its own size
+    // version 5
+    const Setting* settings;
+    int setting_count; uint32_t setting_size;
+    const Picks* picks;
+    void (*changed)(const char* setting);                 // null, or: the window has written this setting. In the frame
+    int in_play;                                          // open() only works while a map is loaded
 };
 struct List { uint32_t size, count; const Mod* mods[32]; };
 
@@ -49,13 +84,13 @@ constexpr uint64_t kAskA = 0x54374B4559533031, kAskB = 0x9D21C0E7A45B1F63, kDone
 #ifdef T7_STAGING5
 constexpr uint32_t kCall = 0x117632C, kCursor = 0x171E090, kSetCursor = 0x171E0B0, kDummy = 0x17AE390, kSplit = 0x177BD10, kChannel = 0x177BEF0, kMerge = 0x177BFE0,
                    kHeading = 0x1166D90, kEnd = 0x1167320, kStyle = 0x120D930, kAddText = 0x178D7B0, kLabelHeight = 0x120E780, kLabel = 0x120E9A0, kTextSize = 0x120DBC0, kKeyText = 0x1166280;
-constexpr uint32_t kUnit = 0x608, kWidth = 0x618, kLeft = 0x628, kRoom = 0x62C, kColumn = 0x700, kInk = 0x784, kLabelInk = 0x610, kDrawList = 0x6A8, kSplitter = 0x800, kHeadParts = 0xF10, kEndParts = 0xC20;
+constexpr uint32_t kUnit = 0x608, kWidth = 0x618, kLeft = 0x628, kRoom = 0x62C, kColumn = 0x700, kInk = 0x784, kLabelInk = 0x610, kDrawList = 0x6A8, kSplitter = 0x800, kHeadParts = 0xF10, kEndParts = 0xC20, kImGui = 0x2065CC8;
 #else
 constexpr uint32_t kCall = 0x12A0FA1, kCursor = 0x1849490, kSetCursor = 0x18494B0, kDummy = 0x18D9790, kSplit = 0x18A7110, kChannel = 0x18A72F0, kMerge = 0x18A73E0,
                    kHeading = 0x12905E0, kEnd = 0x1290B70, kStyle = 0x133BED0, kAddText = 0x18B8BB0, kLabelHeight = 0x133CB80, kLabel = 0x133CDA0, kTextSize = 0x133C160, kKeyText = 0x128FBE0;
-constexpr uint32_t kUnit = 0x3B0, kWidth = 0x3C0, kLeft = 0x3D0, kRoom = 0x3D4, kColumn = 0x5B0, kInk = 0x634, kLabelInk = 0x3B8, kDrawList = 0x408, kSplitter = 0x6B0, kHeadParts = 0xC00, kEndParts = 0x8F0;
+constexpr uint32_t kUnit = 0x3B0, kWidth = 0x3C0, kLeft = 0x3D0, kRoom = 0x3D4, kColumn = 0x5B0, kInk = 0x634, kLabelInk = 0x3B8, kDrawList = 0x408, kSplitter = 0x6B0, kHeadParts = 0xC00, kEndParts = 0x8F0, kImGui = 0x22BA728;
 #endif
-constexpr uint32_t kFolds = kHeadParts + 5 * 8, kLayers = kSplitter + 4;
+constexpr uint32_t kFolds = kHeadParts + 5 * 8, kLayers = kSplitter + 4, kKeyMods = 0x14C, kTyping = 0xFA;      // kImGui: the game's ImGuiContext*, kKeyMods and kTyping: io.KeyMods and io.WantTextInput in it
 using Ask = uint64_t (*)(uint64_t, List*, uint64_t);      // the game's own function takes nothing and leaves these alone
 
 inline const MLApi* g_ml;
@@ -79,13 +114,12 @@ inline const char* Bare(const char* s, size_t n, size_t* len) {   // "Ctrl+Alt+C
     *len = n - (size_t)(b - s);
     return b;
 }
-inline int KeyText(int row, char* out, int n) {
-    const Row& r = g_me.rows[row];
+inline int KeyTextOf(const char* id, const Row& r, char* out, int n) {
     if (!r.setting) return snprintf(out, n, "%s", r.fixed);
     out[0] = 0;
-    g_ml->KeyName(g_me.id, r.setting, out, n);            // only the first of "- or NumpadMinus"
+    g_ml->KeyName(id, r.setting, out, n);                 // only the first of "- or NumpadMinus"
     char all[256] = "";
-    g_ml->Setting(g_me.id, r.setting, all, sizeof all);
+    g_ml->Setting(id, r.setting, all, sizeof all);
     const char* first = all;
     const char* cut = strstr(all, " or ");
     if (!out[0] || !cut) return (int)strlen(out);
@@ -100,18 +134,43 @@ inline int KeyText(int row, char* out, int n) {
     }
     return (int)strlen(out);
 }
+inline int KeyText(int row, char* out, int n) { return KeyTextOf(g_me.id, g_me.rows[row], out, n); }
 
 // The keys of one mod, by a function in its own DLL. false: it faulted, and only its rows are missing
 inline bool Keys(const Mod* m, char (*out)[kKeyRoom]) {
     __try {
-        for (int r = 0; r < m->count; r++) { out[r][0] = 0; m->key(r, out[r], kKeyRoom); out[r][kKeyRoom - 1] = 0; if (!m->rows[r].what || !m->rows[r].when) return false; }
-        return m->name && m->name[0];
+        for (int r = 0; r < m->count; r++) { out[r][0] = 0; m->key(r, out[r], kKeyRoom); out[r][kKeyRoom - 1] = 0; const Row& t = m->rows[r]; if (!t.what || !t.when || strlen(t.what) > 300 || strlen(t.when) > 300) return false; }      // read here, before anything is drawn
+        return m->name && m->name[0] && strlen(m->name) < 100;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+template <class T> T Has(const Mod* m, T Mod::* field) { return m->size >= (size_t)((const char*)&(m->*field) - (const char*)m) + sizeof(T) ? m->*field : T{}; }      // null when that DLL is older than the field
+// The one mod that draws the button and the window: of those that can, the one with the newest file, then the first in the chain. The same for whoever asks
+inline const Mod* Owner(const List* list) {
+    const Mod* best = nullptr;
+    for (uint32_t i = 0; i < list->count && i < 32; i++) if (Has(list->mods[i], &Mod::board) && (!best || list->mods[i]->version > best->version)) best = list->mods[i];
+    return best;
+}
+// All mods of the list by name, each with its keys as they are now, in g_key. The number of mods; total: of their keys
+struct Shown { const Mod* mod; char (*keys)[kKeyRoom]; };
+inline int Collect(const List* list, Shown (&out)[32], int* total) {
+    int n = 0; *total = 0;
+    for (uint32_t i = 0; i < list->count && i < 32; i++) {
+        const Mod* m = list->mods[i];
+        bool bad = false;
+        for (int b = 0; b < g_bads; b++) bad |= g_bad[b] == m;
+        if (bad || m->count < 0 || (!m->count && !Has(m, &Mod::settings)) || m->count > kMostKeys - *total) continue;
+        if (!Keys(m, g_key + *total)) { if (g_bads < 32) g_bad[g_bads++] = m; g_ml->Log(g_me.id, "the keys of one mod could not be read: it is missing in the list of keys until the next start"); continue; }
+        int k = n++;
+        for (; k && _stricmp(out[k - 1].mod->name, m->name) > 0; k--) out[k] = out[k - 1];
+        out[k] = {m, g_key + *total}; *total += m->count;
+    }
+    return n;
 }
 struct Style { void* font; float size; uint32_t color; };   // the game's style 1 is that of its section titles: its bold font, as large as the text of a setting
 struct Words { const char* text; size_t size; };          // the two fields of the game's std::string that the heading reads
 inline void Draw(uint8_t* page, const List* list) {
+    if (const Mod* m = Owner(list)) return m->board(page, list);
     const auto cursor = Fn<uint64_t (*)()>(kCursor);
     const auto set = Fn<void (*)(const uint64_t*)>(kSetCursor), dummy = Fn<void (*)(const uint64_t*)>(kDummy);
     const float fs = At<float>(page, kUnit), width = At<float>(page, kWidth), left = At<float>(page, kLeft) + 1.4f * fs, room = At<float>(page, kRoom), keys = At<float>(page, kColumn);
@@ -119,18 +178,8 @@ inline void Draw(uint8_t* page, const List* list) {
     void* const dl = At<void*>(page, kDrawList);
     if (!(fs > 4 && fs < 200 && width > 10 * fs && room > fs) || !dl) return;
 
-    const Mod* mods[32]; char (*keys_of[32])[kKeyRoom];
-    int n = 0, total = 0;
-    for (uint32_t i = 0; i < list->count && i < 32; i++) {    // by name, whatever order they were loaded in
-        const Mod* m = list->mods[i];
-        bool bad = false;
-        for (int b = 0; b < g_bads; b++) bad |= g_bad[b] == m;
-        if (bad || m->count < 1 || m->count > kMostKeys - total) continue;
-        if (!Keys(m, g_key + total)) { if (g_bads < 32) g_bad[g_bads++] = m; g_ml->Log(g_me.id, "the keys of one mod could not be read: it is missing on the Controls page until the next start"); continue; }
-        int k = n++;
-        for (; k && _stricmp(mods[k - 1]->name, m->name) > 0; k--) { mods[k] = mods[k - 1]; keys_of[k] = keys_of[k - 1]; }
-        mods[k] = m; keys_of[k] = g_key + total; total += m->count;
-    }
+    Shown mods[32]; int total;
+    const int n = Collect(list, mods, &total);
     if (!n) return;
     const int theirs = At<int>(At<uint8_t*>(page, kFolds), 8);     // OPEN ALL and FOLD ALL of the page count for this section too
     if (theirs != g_folds_seen) { if (theirs == 0 || theirs == -1) At<int>(g_fold, 8) = theirs; g_folds_seen = theirs; }
@@ -158,11 +207,11 @@ inline void Draw(uint8_t* page, const List* list) {
         const float head = big + (i ? 1.1f : 0.7f) * fs;
         p = Pack(width, head); dummy(&p);
         const float where[2] = {left, y[1] + head - 0.25f * fs - big};
-        Fn<void (*)(void*, void*, float, const float*, uint32_t, const char*, const char*, float, const void*)>(kAddText)(dl, bold.font, big, where, bold.color, mods[i]->name, nullptr, 0, nullptr);
+        Fn<void (*)(void*, void*, float, const float*, uint32_t, const char*, const char*, float, const void*)>(kAddText)(dl, bold.font, big, where, bold.color, mods[i].mod->name, nullptr, 0, nullptr);
         p = Pack(y[0], y[1] + head); set(&p);
-        for (int r = 0; r < mods[i]->count; r++) {        // a row as the page draws its fixed bindings
-            const Row& row = mods[i]->rows[r];
-            const char* const key = keys_of[i][r];
+        for (int r = 0; r < mods[i].mod->count; r++) {        // a row as the page draws its fixed bindings
+            const Row& row = mods[i].mod->rows[r];
+            const char* const key = mods[i].keys[r];
             c = cursor(); memcpy(y, &c, 8);
             const float need = Fn<float (*)(const char*, const char*, float)>(kLabelHeight)(row.what, row.when, room), h = need > 2 * fs ? need : 2 * fs;
             p = Pack(width, h); dummy(&p);
@@ -217,15 +266,68 @@ inline const Places* FindPlaces() {
         List all = {sizeof(List), 0, {}};
         ((Ask)(call + 5 + to))(kAskA, &all, kAskB);
         for (uint32_t i = 0; i < all.count && i < 32; i++)
-            if (const Mod* m = all.mods[i]; m->size >= offsetof(Mod, places) + sizeof(void*) && m->places && m->places->size >= sizeof(Places)) return m->places;
+            if (const Places* p = Has(all.mods[i], &Mod::places); p && p->size >= sizeof(Places)) return p;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {}
     return nullptr;
 }
-template <int N> bool Start(const MLApi* ml, const char* id, const char* name, const Row (&rows)[N], const Places* places = nullptr) {
+// All of ours that are loaded, this mod too, each with its rows: a mod that wants to know who else has a key asks here and needs no list of the others.
+// Inside the frame only, as above. Their rows are in their DLLs: read them guarded
+inline bool Everyone(List* all) {
+    *all = {sizeof(List), 0, {}};
+    if (!g_next || g_off) return false;
+    __try {
+        const uint8_t* const call = g_ml->game + kCall;
+        if (*call != 0xE8) return false;
+        int32_t to; memcpy(&to, call + 1, 4);
+        ((Ask)(call + 5 + to))(kAskA, all, kAskB);
+        return true;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) { all->count = 0; return false; }
+}
+// Dark Mode's colors, or null. As FindPlaces(); a mod with t7_window.h need not ask, Frame() does
+inline const t7::Palette* FindPalette() {
+    List all;
+    if (Everyone(&all)) __try {
+        for (uint32_t i = 0; i < all.count && i < 32; i++) if (const t7::Palette* p = Has(all.mods[i], &Mod::palette); p && p->size >= sizeof(t7::Palette)) return p;
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return nullptr;
+}
+// A press of one of our keys, in place of ml->KeyPressed. The loader says "pressed" when a key becomes held with just its own Ctrl and Alt. So when the player lets
+// Ctrl of another mod's Ctrl+= go before =, it says that = was pressed. Then Ctrl was down until this question; at a real press it was not.
+//
+//     static t7keys::Press menu{"menu key"};             // one for each key, for as long as the game runs
+//     const bool pressed = menu(ml, MOD);                // in every step or frame, also while the press would not count
+class Press {
+public:
+    constexpr explicit Press(const char* setting) : setting_(setting) {}
+    bool operator()(const MLApi* ml, const char* id) {
+        const bool pressed = ml->KeyPressed(id, setting_) != 0;
+        bool typing = false;                              // also while the window t7 mods waits for a new key
+        const uint32_t down = Down(ml, &typing), other = down | was_;
+        was_ = down;
+        if (typing) return false;
+        if (!pressed || !other) return pressed;
+        char keys[256] = "";                              // Ctrl or Alt of our own key may be down
+        ml->Setting(id, setting_, keys, sizeof keys);
+        _strlwr_s(keys);
+        return !(other & ~((strstr(keys, "ctrl") || strstr(keys, "control") ? kCtrl : 0) | (strstr(keys, "alt") ? kAlt : 0)));
+    }
+private:
+    static constexpr uint32_t kCtrl = 1 << 12, kAlt = 1 << 14;      // as Dear ImGui has them
+    static uint32_t Down(const MLApi* ml, bool* typing) {               // as of the last picture, from the game's Dear ImGui: works in ML_TICK too, and in a mod without ImGui
+        __try { const uint8_t* const ui = *(const uint8_t* const*)(ml->game + kImGui); if (!ui) return 0; *typing = ui[kTyping] == 1; return *(const uint32_t*)(ui + kKeyMods) & (kCtrl | kAlt); }
+        __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+    }
+    const char* setting_;
+    uint32_t was_ = 0;
+};
+inline bool Hook() { return g_ml->HookCall(g_me.id, kCall, kCursor, (void*)&OnCursor, (void**)&g_next) != 0; }      // without it the mod works as before
+template <int N> bool Start(const MLApi* ml, const char* id, const char* name, const Row (&rows)[N], const Places* places = nullptr, const t7::Palette* palette = nullptr, void (*open)() = nullptr, const void* offers = nullptr) {
     if (ml->version < 3 || !t7::MyBuild(ml->game_id)) return false;
     g_ml = ml;
-    g_me = {sizeof(Mod), T7_KEYS_VERSION, id, name, rows, N, &KeyText, &Draw, places};
-    return ml->HookCall(id, kCall, kCursor, (void*)&OnCursor, (void**)&g_next) != 0;      // without it the mod works as before
+    g_me = {sizeof(Mod), T7_KEYS_VERSION, id, name, rows, N, &KeyText, &Draw, places, palette, open, nullptr, offers};
+    return Hook();
 }
 }  // namespace t7keys

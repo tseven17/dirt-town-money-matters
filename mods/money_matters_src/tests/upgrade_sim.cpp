@@ -124,13 +124,14 @@ int main(int argc, char** argv) {
     watched = false; seat = l1; upgrades_buy(5); ticks(1); upgrades_tick(0, false); CHECK(slurp(file).find("level\tstarter\t1") != std::string::npos && slurp(file).find("unsaved") == std::string::npos); ticks(1); CHECK(upgrades_list()[5].level == 1); watched = true; seat = d1;
     {   // the record is held as the game writes the account: for a moment, and then for longer
         account = 1e6; upgrades_buy(1); ticks(1); CHECK(slurp(file).find("unsaved\tpull\t1") != std::string::npos);
+        const DWORD usual = GetPriorityClass(GetCurrentProcess()); SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);      // these few times are measured: a build with low priority beside others would miss them
         HANDLE h = hold(file); std::thread t([&] { Sleep(45); CloseHandle(h); });
         { const Patient p; upgrades_saved(); } t.join(); CHECK(slurp(file).find("unsaved") == std::string::npos && slurp(file).find("level\tpull\t1") != std::string::npos);
         const std::string before = std::string("MoneyMatters upgrades 2\nlevel\tpull\t1\nunsaved\tpull\t1\t35000.00\t1\n");
         upgrades_buy(5); ticks(1); { std::ofstream f(file, std::ios::binary); f << before; } h = hold(file); const ULONGLONG at_ = GetTickCount64();
         { const Patient p; upgrades_saved(); } CHECK(GetTickCount64() - at_ < 160 && slurp(file) == before && fs::exists(file.string() + ".paid"));      // never long
         const ULONGLONG then = GetTickCount64(); CHECK(!write_file(file.wstring(), "x") && GetTickCount64() - then < 60);                             // elsewhere no waiting
-        CloseHandle(h); CHECK(system(("\"\"" + std::string(argv[0]) + "\" again\"").c_str()) == 0);
+        CloseHandle(h); CHECK(system(("\"\"" + std::string(argv[0]) + "\" again\"").c_str()) == 0); SetPriorityClass(GetCurrentProcess(), usual);
     }
     // the last machine of a kind goes during the step: nothing is written to it; back when one is there again
     inside = [&] { at<List>(site, off::kMachines).n = 0; }; ticks(1); CHECK(is(power(), 157500)); inside = [&] { seen = *look; }; at<List>(site, off::kMachines).n = 5; seat = 0; ticks(1); CHECK(power() == 150000 && seen == 150000);

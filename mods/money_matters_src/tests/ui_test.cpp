@@ -9,7 +9,7 @@ static int g_bad;
 #define CHECK(x) do { if (!(x)) { printf("FAIL %d: %s\n", __LINE__, #x); g_bad++; } } while (0)
 static std::map<std::string, std::string> set_{{"panel", "true"}, {"animations", "true"}, {"achievement messages", "true"}, {"panel height", "4"}};
 static bool key_, guest_, free_, other_, game_esc_;        // the mouse is free; another mod's window is open; the game acted on Esc
-static std::vector<std::string> toasts_; static int bought_ = -1;
+static std::vector<std::string> toasts_; static int bought_ = -1; static float scale_ = 1;
 namespace mm {
 const MLApi* ml; bool g_off; std::recursive_mutex g_lock; Store g_store; std::string g_me = "1", g_name = "Tess";
 static View view_;
@@ -44,7 +44,7 @@ int main(int argc, char** argv) {
     for (ImFont* f : fonts) if (!f) { puts("the fonts are not there: no pages drawn"); return 0; }
     auto& st = ImGui::GetStyle(); st.WindowRounding = 0; st.WindowBorderSize = 0; st.ItemSpacing = {6, 5}; st.Colors[ImGuiCol_WindowBg] = {0, 0, 0, 0}; st.Colors[ImGuiCol_Text] = ImGui::ColorConvertU32ToFloat4(paper::kInk);
     static ImGuiContext* c_ = ctx;
-    api.ImGui = [](MLImGui* g) { ImGuiMemAllocFunc a; ImGuiMemFreeFunc f; void* u; ImGui::GetAllocatorFunctions(&a, &f, &u); *g = {}; g->context = c_; g->alloc = (decltype(g->alloc))a; g->free = (decltype(g->free))f; g->user = u; g->font_bold = fonts[0]; g->font_black = fonts[1]; g->font_regular = fonts[2]; g->font_mono = fonts[3]; g->font_mono_bold = fonts[4]; g->scale = 1; return 1; };
+    api.ImGui = [](MLImGui* g) { ImGuiMemAllocFunc a; ImGuiMemFreeFunc f; void* u; ImGui::GetAllocatorFunctions(&a, &f, &u); *g = {}; g->context = c_; g->alloc = (decltype(g->alloc))a; g->free = (decltype(g->free))f; g->user = u; g->font_bold = fonts[0]; g->font_black = fonts[1]; g->font_regular = fonts[2]; g->font_mono = fonts[3]; g->font_mono_bold = fonts[4]; g->scale = scale_; return 1; };
     api.KeyPressed = [](const char*, const char*) { return (int)std::exchange(key_, false); };
     api.KeyName = [](const char*, const char*, char* o, int n) { snprintf(o, n, "F7"); return 1; };
     api.Setting = [](const char*, const char* s, char* o, int n) { const auto i = set_.find(s); snprintf(o, n, "%s", i == set_.end() ? "" : i->second.c_str()); return (int)(i != set_.end()); };
@@ -58,6 +58,8 @@ int main(int argc, char** argv) {
     // the mouse beside the open sheet, and Esc: it closes the sheet, and only then the game hears it
     frame(700, 950); frame(700, 950); CHECK(g_open && free_ && io.WantCaptureMouse);
     esc(); CHECK(!g_open && !free_ && !io.WantCaptureMouse && !game_esc_); esc(); CHECK(game_esc_);
+    // the button OPEN of the window t7 mods: opens this one on the page with the host's rules, and never closes it
+    g_page = Page::Records; panel_ask(); frame(); frame(); CHECK(g_open && free_ && g_page == Page::Now); panel_ask(); frame(); frame(); CHECK(g_open); esc(); CHECK(!g_open && !free_);
     key_ = true; other_ = true; frame(); esc(); CHECK(!other_ && g_open && !game_esc_); esc(); CHECK(!g_open && !game_esc_); key_ = true; frame();
     g_page = Page::Contest; turn(); shot("14_contest"); g_page = Page::Records; turn(); shot("15_records"); g_earlier = true; turn(); shot("16_earlier"); g_earlier = false;
     g_who = "1"; g_card = 1; g_badge = award_index("wins"); turn(); shot("17_badges"); g_who.clear();
@@ -73,6 +75,18 @@ int main(int argc, char** argv) {
     for (float y = 150; y < 990 && bought_ < 0; y += 7) { frame(100, y); frame(100, y, true); frame(100, y); if (!g_who.empty() || g_page != Page::Upgrades) { g_who.clear(); g_page = Page::Upgrades; turn(); frame(); } }
     CHECK(bought_ >= 0);
     g_who = "1"; g_card = 0; turn(); shot("32_card_upgrades"); view_.ups_highest = 3; shot("33_card_upgrades_rest"); g_who.clear();
+    // a full card, the hours, a rival, a contest that runs, and the slip with what hangs under it
+    { auto& p = view_.profiles["1"]; p.hours = 212; p.moved = 5200; p.account = 91250; p.best_game = 48210; p.best_sale = 9642; p.wins = 4; p.cheers = 11; p.games = 6; p.loads = 44; p.driving = "BelAZ 75710"; p.here[(int)Job::Haul] = 5200; p.here[(int)Job::Dig] = 900;
+      for (int i = 0; i < 6; i++) { Machine m; m.name = "m" + std::to_string(i); m.shown = std::pair<const char*, const char*>(i % 2 ? "MJ WP25" : "Kenworth W900 with a long name", "").first; m.hours = 80 - 13 * i; m.tonnes = 900 - 100 * i; m.recoveries = i; m.type = i; p.machines.push_back(m); }
+      for (int j = 0; j < kJobs; j++) p.work.all[j] = {(double)(kJobs - j) * 9000, 120, 4000};
+      view_.profiles["2"] = p; view_.profiles["2"].id = "2"; view_.profiles["2"].name = "Ann"; view_.profiles["2"].hours = 90; view_.doing = Job::Haul; }
+    view_.ups_highest = 10; g_who = "1"; g_page = Page::Now;
+    for (auto [side, name] : {std::pair{0, "34_card"}, {2, "35_card_loads"}, {3, "36_card_hours"}, {4, "37_card_machines"}}) { g_card = side; turn(); shot(name); }
+    g_who = "2"; g_card = 2; turn(); shot("38_rival"); g_card = 0; turn(); shot("39_rival_card"); g_who.clear();
+    { auto& p = view_.profiles["1"]; p.awards["wins"] = {1, {1766000600}}; Contest& c = view_.contest; c.id = 1; c.minutes = 10; c.left = 272; c.by = "1"; c.rows = {row("1", "Tess", 9210, 12), row("2", "Ann", 7874, 10), row("3", "Bo Lindqvist", 910, 2)}; }
+    g_page = Page::Contest; turn(); shot("40_contest_runs"); view_.contest.left = 41; view_.now.rows[0].money += 9000; view_.now.rows[0].ores["blue_ore_2"].value += 9000; g_page = Page::Now; turn(); shot("41_sold", 20); key_ = true; shot("42_small_all", 45);
+    badge_pop({{award_index("wins"), 2}}, false); shot("43_badge_earned", 40); g_pops.clear(); badge_pop({{0, 1}, {1, 1}}, true); shot("44_first_badges", 40); g_pops.clear();
+    io.DisplaySize = {1280, 720}; scale_ = 0.8f; view_.contest = {}; key_ = true; turn(); g_page = Page::Upgrades; turn(); shot("45_upgrades_720p");      // higher than the screen: it scrolls
     for (auto& t : toasts_) CHECK(t.size() < 200);
     printf(g_bad ? "%d FAILED\n" : "ui test passed\n", g_bad);
     return g_bad != 0;

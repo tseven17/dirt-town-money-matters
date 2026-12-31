@@ -1,0 +1,654 @@
+// The window "t7 mods" with the keys and settings of all our loaded mods, and the button for it at the top of the game's page Settings > Controls. Every mod of
+// ours has it (t7_keys.h says how the mods find each other), so that nobody has to open a file to change something:
+//
+//     #include "../../shared/t7_keys/t7_window.h"
+//     #include "t7_settings.h"                                 // kSettings, made from mod.toml by tools\t7_settings.py
+//     t7keys::StartWindow(ml, MOD, "Stronger TNT", kKeys, kSettings, {.open = &OpenMyWindow, .in_play = true});      // once in DllMain, after the check of the build
+//     static void OnFrame(uintptr_t site) { t7keys::Frame(site); ...      // the first line, before any way out: in the main menu too. Then paper::Begin has been called
+//
+// The window writes with SetSetting, so a mod only has to read its settings again: once a second, or at once with {.changed = &f}. Lists of machines: {.picks = &p}.
+// One mod draws for all (Owner). When its window faults, the next one takes over. The window's own key is one line for all mods, mod_configs\t7_mods.ini.
+#pragma once
+#include <cfloat>
+#include <initializer_list>
+#include "t7_keys.h"
+#include "../t7_look.h"
+#pragma comment(lib, "user32.lib")                         // MapVirtualKeyW: what is printed on a key
+
+namespace t7keys {
+constexpr char kFile[] = "t7_mods", kOwnKey[] = "hotkeys window", kOwnDefault[] = "Ctrl+`";      // free in the game, the loader, our mods: DESIGN.md. tools/our_mods.py reads this line
+constexpr float kPartW = 400, kGap = 22, kPad = 14;      // one column, between two, the edge. At scale 1
+constexpr int kMostSettings = 128, kMostPicks = 200;
+struct Window {
+    bool open, freed, broken, guest, play;
+    ULONGLONG asked;                                      // when the others were last asked
+    const Mod* owner;
+    List all;
+    Shown mods[33]; int n, total;
+    char key[64];
+    ImGuiErrorRecoveryState recover;
+    const Mod* unfold;                                    // whose settings show
+    char value[kMostSettings][256];                       // as they are now, of that mod
+    const Setting* inside;                                // whose list of machines or colors shows
+    const Mod* edit; int row, cap; bool more;             // the key that is being changed; more: a second key for it
+    ImGuiKey held; ULONGLONG quiet;                       // the key just pressed: until it is let go no mod and not the game may act on it
+    const Mod* said_mod; int said_row; char said[160];    // a word about the key just set
+    int drag; float to;                                   // the slider in hand
+    ULONGLONG sure;                                       // the button for all defaults was pressed once
+    const char* rival[kMostKeys];                         // for each key: the other mod that has it too
+};
+inline Window g_window = {.drag = -1};
+
+inline void Show(bool on) {
+    Window& w = g_window;
+    w.open = on; w.asked = 0; w.edit = nullptr; w.inside = nullptr; w.said_mod = nullptr; w.drag = -1; w.sure = 0;
+    if (w.freed != on) { w.freed = on; g_ml->FreeMouse(kFile, on); }
+}
+inline void Call(void (*open)()) { __try { open(); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
+inline const Setting* SettingAt(const Mod* m, int i) {
+    const Setting* const s = Has(m, &Mod::settings);
+    const uint32_t size = Has(m, &Mod::setting_size);
+    return s && size >= sizeof(Setting) && i >= 0 && i < Has(m, &Mod::setting_count) && i < kMostSettings ? (const Setting*)((const char*)s + i * size) : nullptr;
+}
+inline const Setting* SettingOf(const Mod* m, const char* name) { for (int i = 0; const Setting* s = SettingAt(m, i); i++) if (name && !strcmp(s->name, name)) return s; return nullptr; }
+inline int Count(const Mod* m, bool own) { int n = 0; for (int i = 0; const Setting* s = SettingAt(m, i); i++) n += own ? s->kind == kOwn : s->kind != kOwn && s->kind != kKey; return n; }
+
+// ---- changing
+inline void Put(const Mod* m, const char* name, const char* value) {
+    if (!g_ml->SetSetting(m->id, name, value)) { g_ml->Toast("Not saved: the game's folder cannot be written"); return; }
+    if (void (*const f)(const char*) = Has(m, &Mod::changed)) { __try { f(name); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
+    g_window.asked = 0;
+}
+inline bool Same(const char* a, const char* b) { return !_stricmp(a, b); }
+inline bool Yes(const char* v) { return Same(v, "true") || Same(v, "on") || Same(v, "yes") || Same(v, "1"); }
+struct Tokens { char t[4][64]; int n; };                  // "Up or O"
+inline Tokens Split(const char* s) {
+    Tokens o = {};
+    while (o.n < 4) {
+        const char* e = s; while (*e && _strnicmp(e, " or ", 4)) e++;
+        const char *a = s, *b = e; while (a < b && *a == ' ') a++; while (b > a && b[-1] == ' ') b--;
+        if (b > a) { snprintf(o.t[o.n], sizeof o.t[0], "%.*s", (int)(b - a), a); if (!Same(o.t[o.n], "none")) o.n++; else o.t[o.n][0] = 0; }
+        if (!*e) break;
+        s = e + 4;
+    }
+    return o;
+}
+inline const char* BareOf(const char* key) { size_t n; return Bare(key, strlen(key), &n); }
+inline bool Family(const Tokens& t) { if (t.n < 2) return false; for (int i = 1; i < t.n; i++) if (!Same(BareOf(t.t[0]), BareOf(t.t[i]))) return false; return true; }      // one key that also counts with Ctrl or Alt
+inline int CapAt(const Tokens& t, int cap) { if (!cap) return 0; for (int i = 1; i < t.n; i++) if (!Same(BareOf(t.t[0]), BareOf(t.t[i]))) return i; return -1; }      // KeyText shows two keys at most
+inline void Join(const Tokens& t, char* out, int n) { out[0] = 0; for (int i = 0; i < t.n; i++) { const size_t at = strlen(out); snprintf(out + at, n - at, "%s%s", i ? " or " : "", t.t[i]); } if (!t.n) snprintf(out, n, "none"); }
+
+// The keys beside the letters: Dear ImGui calls them by their place on an American keyboard, the loader by Windows' virtual key, which sits elsewhere on others
+struct Sign { char name; uint8_t vk, scan; ImGuiKey key; };
+inline constexpr Sign kSigns[] = {{';', 0xBA, 0x27, ImGuiKey_Semicolon}, {'/', 0xBF, 0x35, ImGuiKey_Slash}, {'`', 0xC0, 0x29, ImGuiKey_GraveAccent}, {'[', 0xDB, 0x1A, ImGuiKey_LeftBracket}, {'\\', 0xDC, 0x2B, ImGuiKey_Backslash},
+                                  {']', 0xDD, 0x1B, ImGuiKey_RightBracket}, {'\'', 0xDE, 0x28, ImGuiKey_Apostrophe}, {',', 0xBC, 0x33, ImGuiKey_Comma}, {'.', 0xBE, 0x34, ImGuiKey_Period}, {'-', 0xBD, 0x0C, ImGuiKey_Minus}, {'=', 0xBB, 0x0D, ImGuiKey_Equal}};
+struct Named { ImGuiKey key; const char* name; };         // as the loader calls them
+inline constexpr Named kNamed[] = {{ImGuiKey_CapsLock, "CapsLock"}, {ImGuiKey_MouseMiddle, "Mouse3"}, {ImGuiKey_MouseX1, "Mouse4"}, {ImGuiKey_MouseX2, "Mouse5"}, {ImGuiKey_Tab, "Tab"}, {ImGuiKey_Space, "Space"}, {ImGuiKey_Enter, "Enter"},
+    {ImGuiKey_Backspace, "Backspace"}, {ImGuiKey_Insert, "Insert"}, {ImGuiKey_Delete, "Delete"}, {ImGuiKey_Home, "Home"}, {ImGuiKey_End, "End"}, {ImGuiKey_PageUp, "PageUp"}, {ImGuiKey_PageDown, "PageDown"}, {ImGuiKey_UpArrow, "Up"},
+    {ImGuiKey_DownArrow, "Down"}, {ImGuiKey_LeftArrow, "Left"}, {ImGuiKey_RightArrow, "Right"}, {ImGuiKey_Pause, "Pause"}, {ImGuiKey_ScrollLock, "ScrollLock"}, {ImGuiKey_KeypadAdd, "NumpadPlus"}, {ImGuiKey_KeypadSubtract, "NumpadMinus"},
+    {ImGuiKey_KeypadMultiply, "NumpadStar"}, {ImGuiKey_KeypadDivide, "NumpadSlash"}, {ImGuiKey_KeypadDecimal, "NumpadDot"}};
+inline ImGuiKey Pressed(char* out, int n) {               // the key that went down in this frame, by the loader's name, without Ctrl, Alt and Shift
+    const auto down = [](int k) { return ImGui::IsKeyPressed((ImGuiKey)k, false); };
+    for (const Named& k : kNamed) if (down(k.key)) { snprintf(out, n, "%s", k.name); return k.key; }
+    for (int i = 0; i < 26; i++) if (down(ImGuiKey_A + i)) { snprintf(out, n, "%c", 'A' + i); return (ImGuiKey)(ImGuiKey_A + i); }
+    for (int i = 0; i < 10; i++) { if (down(ImGuiKey_0 + i)) { snprintf(out, n, "%d", i); return (ImGuiKey)(ImGuiKey_0 + i); } if (down(ImGuiKey_Keypad0 + i)) { snprintf(out, n, "Numpad%d", i); return (ImGuiKey)(ImGuiKey_Keypad0 + i); } }
+    for (int i = 0; i < 24; i++) if (down(ImGuiKey_F1 + i)) { snprintf(out, n, "F%d", i + 1); return (ImGuiKey)(ImGuiKey_F1 + i); }
+    for (const Sign& s : kSigns) if (down(s.key)) {
+        const UINT vk = MapVirtualKeyW(s.scan, MAPVK_VSC_TO_VK);
+        if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) { snprintf(out, n, "%c", (char)vk); return s.key; }
+        for (const Sign& t : kSigns) if (t.vk == vk) { snprintf(out, n, "%c", t.name); return s.key; }
+    }
+    return ImGuiKey_None;
+}
+// "Ctrl+[" as it is printed on this keyboard
+inline void Printed(const char* key, char* out, int n) {
+    const size_t len = strlen(key);
+    snprintf(out, n, "%s", key);
+    if (len >= 4 && !strcmp(key + len - 4, "Caps") && (int)len + 5 < n) strcat_s(out, n, " Lock");
+    if (!len || (len > 1 && key[len - 2] != '+') || (int)len + 2 > n) return;
+    for (const Sign& s : kSigns) if (s.name == key[len - 1]) {
+        const UINT c = MapVirtualKeyW(s.vk, MAPVK_VK_TO_CHAR) & 0xFFFF;      // the top bit: an accent key
+        if (c <= 32 || c >= 0x800) return;
+        char* const at = out + len - 1;
+        if (c < 0x80) { at[0] = (char)c; at[1] = 0; } else { at[0] = (char)(0xC0 | c >> 6); at[1] = (char)(0x80 | (c & 63)); at[2] = 0; }
+        return;
+    }
+}
+// The game and its machines hear the bare key, also with Ctrl or Alt held
+inline bool GameHas(const char* key) {
+    const char* const k = BareOf(key);
+    if (!k[1]) return (k[0] >= 'A' && k[0] <= 'Z') || (k[0] >= '1' && k[0] <= '9') || strchr("/,.;'", k[0]);
+    for (const char* n : {"Space", "Tab", "Enter", "Backspace", "Up", "Down", "Left", "Right", "F1", "F7", "F8", "F9", "F10"}) if (Same(k, n)) return true;
+    return false;
+}
+inline void Save(const Mod* m, int row, const Tokens& t) { char all[256]; Join(t, all, sizeof all); Put(m, m->rows[row].setting, all); }
+inline void Assign(const char* key) {                     // the key that was asked for, such as "Ctrl+K"
+    Window& w = g_window;
+    const Mod* const m = w.edit; const int row = w.row; const char* const name = m->rows[row].setting;
+    w.edit = nullptr; w.said_mod = m; w.said_row = row; w.said[0] = 0;
+    char shown[64]; Printed(key, shown, sizeof shown);
+    for (const char* no : {"Alt+F4", "Alt+Tab", "Ctrl+Alt+Delete", "Alt+Space", "Alt+Enter"}) if (Same(key, no)) { snprintf(w.said, sizeof w.said, "Windows uses %s itself. The key stays as it was.", shown); return; }
+    char now[256] = ""; g_ml->Setting(m->id, name, now, sizeof now);
+    const Setting* const s = SettingOf(m, name);
+    Tokens t = Split(now), def = Split(s ? s->def : now);
+    if (Family(def)) {                                    // the talk key: it goes on counting with Ctrl and Alt
+        t = def; key = BareOf(key);
+        for (int i = 0; i < t.n; i++) { char with[64]; snprintf(with, sizeof with, "%.*s%s", (int)(BareOf(def.t[i]) - def.t[i]), def.t[i], key); snprintf(t.t[i], sizeof t.t[0], "%s", with); }
+    } else {
+        const int at = w.more ? t.n : CapAt(t, w.cap);
+        const int i = at < 0 || at > 3 ? 0 : at;
+        for (int j = 0; j < t.n; j++) if (j != i && Same(t.t[j], key)) return;      // it has that one already
+        snprintf(t.t[i], sizeof t.t[0], "%s", key); if (i >= t.n) t.n = i + 1;
+    }
+    Save(m, row, t);
+    char other[64] = "", chip[64] = ""; g_ml->KeyName(m->id, name, chip, sizeof chip);
+    g_ml->KeyName("mod_loader", "spawner menu", other, sizeof other);
+    if (other[0] && Same(other, key)) snprintf(w.said, sizeof w.said, "The mod loader opens its own menu with %s. Better pick another key.", shown);
+    else if (Same(BareOf(key), "F12")) snprintf(w.said, sizeof w.said, "Steam takes a screenshot with F12. Better pick another key.");
+    else if (GameHas(key)) snprintf(w.said, sizeof w.said, "The game or a machine may use %s too. If both react, pick another key.", BareOf(shown));
+}
+inline void Remove() {
+    Window& w = g_window; const Mod* const m = w.edit;
+    char now[256] = ""; g_ml->Setting(m->id, m->rows[w.row].setting, now, sizeof now);
+    Tokens t = Split(now);
+    if (Family(t) || w.more) t.n = 0;
+    else { const int i = CapAt(t, w.cap); if (i >= 0 && i < t.n) { for (int j = i; j + 1 < t.n; j++) memcpy(t.t[j], t.t[j + 1], sizeof t.t[0]); t.n--; } }
+    Save(m, w.row, t); w.edit = nullptr; w.said_mod = nullptr;
+}
+
+// ---- drawing. Every part measures without dl and draws with it
+struct Spot { ImVec2 a, b; };
+// The keys of a row as caps, from the right edge; "A / B" are two. Gives the left end
+inline float Caps(ImDrawList* dl, float right, float y, const char* keys, float most, Spot* spot = nullptr) {
+    if (spot) spot[0] = spot[1] = {};
+    if (!keys[0]) {
+        dark::Font f(dark::fLabel, dark::kSmall);
+        const ImVec2 t = ImGui::CalcTextSize("no key");
+        if (dl) dl->AddText(ImVec2(right - t.x, y), dark::kOff, "no key");
+        if (spot) spot[0] = {ImVec2(right - t.x, y), ImVec2(right, y + t.y)};
+        return right - t.x;
+    }
+    struct { char text[kKeyRoom]; } part[4]; int n = 0;
+    for (const char* s = keys; s && n < 4; n++) {
+        const char* const e = n < 3 ? strstr(s, " / ") : nullptr;
+        char one[kKeyRoom]; snprintf(one, sizeof one, "%.*s", e ? (int)(e - s) : (int)strlen(s), s);
+        Printed(one, part[n].text, sizeof part[n].text);
+        s = e ? e + 3 : nullptr;
+    }
+    const float gap = std::floor(4 * dark::S());
+    float size = dark::kSmall, all = 0;
+    for (;; size -= 1) { all = -gap; for (int i = 0; i < n; i++) all += dark::Cap(nullptr, 0, 0, part[i].text, size) + gap; if (all <= most || size <= 7) break; }      // long keys get smaller
+    float x = right - (all < most ? all : most), h; { dark::Font f(dark::fBold, size); h = ImGui::GetFontSize(); }
+    const float left = x;
+    for (int i = 0; i < n; i++) { const float w = dark::Cap(dl, x, y, part[i].text, size); if (spot && i < 2) spot[i] = {ImVec2(x, y), ImVec2(x + w, y + h)}; x += w + gap; }
+    return left;
+}
+inline void Help(const char* t) {                         // a tip of more than one line
+    if (!t || !t[0] || !ImGui::BeginTooltip()) return;
+    dark::Own();
+    dark::Font f(dark::fLabel, dark::kSmall);
+    ImGui::PushTextWrapPos(300 * dark::S()); ImGui::TextUnformatted(t); ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+inline float Words(ImDrawList* dl, float x, float y, float room, const char* t, float size, ImU32 c) {      // gives its height
+    dark::Font f(dark::fLabel, size);
+    if (dl) dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(x, y), c, t, nullptr, room);
+    return ImGui::CalcTextSize(t, nullptr, false, room).y;
+}
+inline bool Hit(const char* id, ImVec2 a, ImVec2 b) { ImGui::SetCursorScreenPos(a); return ImGui::InvisibleButton(id, ImVec2(b.x - a.x > 1 ? b.x - a.x : 1, b.y - a.y > 1 ? b.y - a.y : 1)); }
+inline void Arrow(ImDrawList* dl, float x, float y, float r, int way, ImU32 c) {      // 0 right, 1 down, 2 left
+    if (way == 1) dl->AddTriangleFilled(ImVec2(x - r, y - r * 0.55f), ImVec2(x + r, y - r * 0.55f), ImVec2(x, y + r * 0.7f), c);
+    else if (way == 0) dl->AddTriangleFilled(ImVec2(x - r * 0.55f, y - r), ImVec2(x + r * 0.7f, y), ImVec2(x - r * 0.55f, y + r), c);
+    else dl->AddTriangleFilled(ImVec2(x + r * 0.55f, y - r), ImVec2(x - r * 0.7f, y), ImVec2(x + r * 0.55f, y + r), c);
+}
+inline bool PickSafely(const Picks* p, const char* name, int i, char* label, int n, bool* on, int* count) {      // code of another DLL
+    __try { if (count) *count = p->count(name); else *on = p->item(name, i, label, n); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { if (count) *count = 0; return false; }
+}
+inline void PickIt(const Picks* p, const char* name, int i, bool on) { __try { p->pick(name, i, on); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
+struct Pair { char value[64], words[64]; };
+inline bool Next(const char*& s, Pair* p) {               // of a choice: "in rollers\nIn rollers\nalways\n..."
+    if (!*s) return false;
+    for (char* o : {p->value, p->words}) { const char* e = strchr(s, '\n'); const size_t n = e ? e - s : strlen(s); snprintf(o, 64, "%.*s", (int)n, s); s += n + (e ? 1 : 0); }
+    return true;
+}
+inline float SettingRow(ImDrawList* dl, const Mod* m, int i, ImVec2 at, float width) {      // one setting; gives its height
+    Window& w = g_window;
+    const Setting& s = *SettingAt(m, i);
+    const float k = dark::S(), ctrl = std::floor(158 * k), x0 = std::floor(at.x + 9 * k), right = at.x + width, room = std::floor(right - ctrl - x0 - 10 * k), h = std::floor(22 * k), top = std::floor(at.y + 2 * k), mid = top + std::floor(h * 0.5f);
+    const char* const v = w.value[i];
+    const bool off = (s.flags & kHost) && w.guest, open = w.inside == &s;
+    float down = top + std::floor(2 * k);
+    down += Words(dl, x0, down, room, s.label, 14.5f, off ? dark::kOff : dark::kInk);
+    if (s.flags & (kRestart | kSession)) down += Words(dl, x0, down, room, s.flags & kRestart ? "After a restart of the game" : "From your next session on", 11.5f, dark::kMuted);
+    float bottom = down > top + h ? down : top + h;
+    if (dl) {
+        ImGui::PushID(i);
+        const auto hover = [&] { if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay | ImGuiHoveredFlags_AllowWhenDisabled)) Help(s.help); };
+        Hit("##help", ImVec2(x0, at.y), ImVec2(right - ctrl - 6 * k, bottom)); hover();
+        if (off) ImGui::BeginDisabled();
+        const ImU32 ink = off ? dark::kOff : dark::kInk;
+        const auto text = [&](float from, float to, const char* t, float size, ImU32 c) {      // in the middle of from..to, smaller when long
+            for (;; size -= 0.5f) { dark::Font f(dark::fBold, size); const ImVec2 b = ImGui::CalcTextSize(t); if (b.x > to - from && size > 9) continue; ImGui::PushClipRect(ImVec2(from, top), ImVec2(to, top + h), true); dl->AddText(ImVec2(std::floor(b.x > to - from ? from : (from + to - b.x) * 0.5f), std::floor(mid - b.y * 0.5f)), c, t); ImGui::PopClipRect(); break; }
+        };
+        if (s.kind == kSwitch) {
+            const bool on = Yes(v); const float pw = std::floor(38 * k), ph = std::floor(18 * k); const ImVec2 a(right - pw, mid - std::floor(ph * 0.5f)), b(right, a.y + ph);
+            if (Hit("##switch", ImVec2(right - ctrl * 0.45f, top), ImVec2(right, top + h))) Put(m, s.name, on ? "false" : "true");
+            const bool over = ImGui::IsItemHovered();
+            dl->AddRectFilled(a, b, off ? dark::kPanel : on ? dark::kOrange : over ? dark::kHover : dark::kRaised, ph * 0.5f);
+            dl->AddRect(a, b, over ? dark::kOrange : dark::kLine, ph * 0.5f, 0, dark::Px(1));
+            dl->AddCircleFilled(ImVec2(on ? b.x - ph * 0.5f : a.x + ph * 0.5f, a.y + ph * 0.5f), ph * 0.5f - 3.5f * k, off ? dark::kOff : on ? dark::kOnOrange : dark::kInk);
+            dark::Font f(dark::fBold, 12); const char* const t = on ? "On" : "Off"; const ImVec2 b2 = ImGui::CalcTextSize(t); dl->AddText(ImVec2(std::floor(a.x - 7 * k - b2.x), std::floor(mid - b2.y * 0.5f)), off ? dark::kOff : dark::kMuted, t);
+        } else if (s.kind == kSlider) {
+            char* end; const float now = (float)strtod(v, &end), say = std::floor(56 * k), r = 6 * k, a = right - ctrl + r, b = right - say - r;
+            const bool number = end != v;
+            Hit("##slider", ImVec2(a - r, top), ImVec2(b + r, top + h));
+            const bool act = ImGui::IsItemActive() && !off, over = ImGui::IsItemHovered();
+            if (act) {
+                float t = (ImGui::GetIO().MousePos.x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t;
+                float to = s.low + t * (s.high - s.low); if (s.step > 0) to = s.low + std::floor((to - s.low) / s.step + 0.5f) * s.step;
+                w.drag = i; w.to = to > s.high ? s.high : to;
+            } else if (w.drag == i) { w.drag = -1; if (w.to != now || !number) { char o[32]; snprintf(o, sizeof o, "%.6g", w.to); Put(m, s.name, o); snprintf(w.value[i], sizeof w.value[i], "%s", o); } }
+            const float val = act ? w.to : now; float t = s.high > s.low ? (val - s.low) / (s.high - s.low) : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const float kx = std::floor(a + (b - a) * t), th = dark::Px(2);
+            dl->AddRectFilled(ImVec2(a, mid - th), ImVec2(b, mid + th), dark::kLine, th); dl->AddRectFilled(ImVec2(a, mid - th), ImVec2(kx, mid + th), off ? dark::kOff : dark::kOrange, th);
+            if (act || (over && !off)) dl->AddCircleFilled(ImVec2(kx, mid), 8.5f * k, dark::Col(dark::kOrange, 0.35f));
+            dl->AddCircleFilled(ImVec2(kx, mid), r, off ? dark::kOff : dark::kInk); if (!off) dl->AddCircleFilled(ImVec2(kx, mid), 2.7f * k, dark::kOrange);
+            char o[64]; if (number || act) snprintf(o, sizeof o, s.form, val); else snprintf(o, sizeof o, "%s", v);
+            text(right - say + 2 * k, right, o, 12.5f, ink);
+        } else if (s.kind == kChoice) {
+            Pair p, before = {}, after = {}, first = {}, last = {}; int n = 0; bool found = false, next = false; const double num = atof(v); const bool numbers = v[0] >= '0' && v[0] <= '9';
+            for (const char* c = s.values; Next(c, &p); n++) {
+                if (!n) first = p;
+                if (next) { after = p; next = false; }
+                if (Same(p.value, v)) { found = next = true; before = last; }
+                last = p;
+            }
+            if (!found && numbers) for (const char* c = s.values; Next(c, &p); ) { if (atof(p.value) < num) before = p; else if (!after.value[0]) after = p; }      // a number that a file had
+            const float a = right - ctrl, side = std::floor(26 * k); int go = 0;
+            if (Hit("##less", ImVec2(a, top), ImVec2(a + side, top + h))) go = -1; const bool o1 = ImGui::IsItemHovered();
+            if (Hit("##more", ImVec2(a + side, top), ImVec2(right, top + h))) go = 1; const bool o2 = ImGui::IsItemHovered();
+            const Pair& to = go < 0 ? before.value[0] || numbers ? before : last : after.value[0] || numbers ? after : first;      // words go round, numbers end
+            if (go && to.value[0]) Put(m, s.name, to.value);
+            dl->AddRectFilled(ImVec2(a, top), ImVec2(right, top + h), off ? dark::kPanel : o1 || o2 ? dark::kHover : dark::kRaised, 4 * k);
+            dl->AddRect(ImVec2(a, top), ImVec2(right, top + h), !off && (o1 || o2) ? dark::kOrange : dark::kLine, 4 * k, 0, dark::Px(1));
+            Arrow(dl, a + side * 0.5f, mid, 5 * k, 2, off ? dark::kOff : o1 ? dark::kOrange : dark::kInk); Arrow(dl, right - side * 0.5f, mid, 5 * k, 0, off ? dark::kOff : o2 ? dark::kOrange : dark::kInk);
+            const char* words = v; Pair q; for (const char* c = s.values; Next(c, &q); ) if (Same(q.value, v)) { words = q.words; break; }
+            text(a + side, right - side, words, 12.5f, ink);
+        } else if (s.kind == kColor) {
+            const unsigned c = strtoul(v[0] == '#' ? v + 1 : v, nullptr, 16); const float sw = std::floor(64 * k);
+            if (Hit("##color", ImVec2(right - sw, top), ImVec2(right, top + h))) w.inside = open ? nullptr : &s;
+            dl->AddRectFilled(ImVec2(right - sw, top), ImVec2(right, top + h), dark::Rgb(c >> 16 & 255, c >> 8 & 255, c & 255), 4 * k);
+            dl->AddRect(ImVec2(right - sw, top), ImVec2(right, top + h), ImGui::IsItemHovered() || open ? dark::kOrange : dark::kLine, 4 * k, 0, dark::Px(1));
+        } else if (s.kind == kPick) {
+            const float bw = std::floor(84 * k);
+            ImGui::SetCursorScreenPos(ImVec2(right - bw, top));
+            if (dark::Button(open ? "Done" : "Choose", ImVec2(bw, 0), open, 11.5f, h)) w.inside = open ? nullptr : &s;
+        }
+        if (off) ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    if (open && s.kind == kColor) {
+        const int across = 12, rows = 4; const float gap = std::floor(3 * k), box = std::floor((right - x0 - gap * (across - 1)) / across), high = std::floor(20 * k);
+        bottom += std::floor(5 * k);
+        for (int j = 0; dl && j < across * rows; j++) {
+            float r, g, b; if (j / across == 3) r = g = b = (j % across) / 11.f; else ImGui::ColorConvertHSVtoRGB((j % across) / 12.f, j / across == 0 ? 0.55f : 0.88f, j / across == 2 ? 0.6f : 0.95f, r, g, b);
+            const ImVec2 a(x0 + (j % across) * (box + gap), bottom + (j / across) * (high + gap)), z(a.x + box, a.y + high);
+            const int R = int(r * 255 + 0.5f), G = int(g * 255 + 0.5f), B = int(b * 255 + 0.5f); char hex[8]; snprintf(hex, sizeof hex, "%02X%02X%02X", R, G, B);
+            ImGui::PushID(1000 + i); ImGui::PushID(j);
+            if (Hit("##c", a, z)) Put(m, s.name, hex);
+            const bool over = ImGui::IsItemHovered();
+            ImGui::PopID(); ImGui::PopID();
+            dl->AddRectFilled(a, z, dark::Rgb(R, G, B), 3 * k); if (over || Same(hex, v)) dl->AddRect(a, z, dark::kInk, 3 * k, 0, dark::Px(2));
+        }
+        bottom += rows * (high + gap);
+    } else if (open && s.kind == kPick) {
+        const Picks* const p = Has(m, &Mod::picks); int n = 0;
+        if (p) PickSafely(p, s.name, 0, nullptr, 0, nullptr, &n);
+        n = n < 0 ? 0 : n > kMostPicks ? kMostPicks : n;
+        bottom += std::floor(3 * k);
+        if (!n) bottom += Words(dl, x0 + 8 * k, bottom, right - x0 - 8 * k, p && p->none ? p->none : "Nothing to pick here now.", 12.5f, dark::kMuted) + 3 * k;
+        const float rh = std::floor(21 * k), c = std::floor(14 * k);
+        for (int j = 0; j < n; j++, bottom += rh) if (dl && ImGui::IsRectVisible(ImVec2(x0, bottom), ImVec2(right, bottom + rh))) {
+            char label[128] = ""; bool on = false;
+            if (!PickSafely(p, s.name, j, label, sizeof label, &on, nullptr)) break;
+            ImGui::PushID(1000 + i); ImGui::PushID(j);
+            if (Hit("##p", ImVec2(x0 + 8 * k, bottom), ImVec2(right, bottom + rh)) && !off) { PickIt(p, s.name, j, !on); w.asked = 0; }
+            const bool over = ImGui::IsItemHovered();
+            ImGui::PopID(); ImGui::PopID();
+            const ImVec2 a(std::floor(x0 + 8 * k), std::floor(bottom + (rh - c) * 0.5f)), z(a.x + c, a.y + c);
+            dl->AddRectFilled(a, z, on ? dark::kOrange : over ? dark::kHover : dark::kRaised, 3 * k); dl->AddRect(a, z, over || on ? dark::kOrange : dark::kLine, 3 * k, 0, dark::Px(1));
+            if (on) { dl->PathLineTo(ImVec2(a.x + c * 0.22f, a.y + c * 0.52f)); dl->PathLineTo(ImVec2(a.x + c * 0.43f, a.y + c * 0.74f)); dl->PathLineTo(ImVec2(a.x + c * 0.79f, a.y + c * 0.28f)); dl->PathStroke(dark::kOnOrange, 0, 2 * k); }
+            ImGui::PushClipRect(ImVec2(z.x, bottom), ImVec2(right, bottom + rh), true); Words(dl, z.x + 7 * k, bottom + 2 * k, 0, label, 13.5f, dark::kInk); ImGui::PopClipRect();
+        }
+    }
+    return std::floor(bottom + 3 * k - at.y);
+}
+// One mod: its name, its keys, its settings behind a fold. flat: only what always shows, for an even split of the columns
+inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false) {
+    Window& w = g_window;
+    const float k = dark::S(), right = at.x + width, x0 = std::floor(at.x + 9 * k);
+    ImDrawList* const dl = draw ? ImGui::GetWindowDrawList() : nullptr;
+    const Shown& s = w.mods[m]; const Mod* const mod = s.mod;
+    float y = at.y;
+    if (dl) ImGui::PushID(m);
+    {
+        float high; { dark::Font f(dark::fBold, dark::kLabel); high = ImGui::CalcTextSize(mod->name).y; if (dl) { dl->AddRectFilled(ImVec2(at.x, y + 3 * k), ImVec2(at.x + dark::Px(3), y + high - 3 * k), dark::kOrange, k); dl->AddText(ImVec2(x0, y), dark::kInk, mod->name); } }
+        if (void (*const open)() = Has(mod, &Mod::open); dl && open) {
+            const bool more = Count(mod, true) > 0, no = Has(mod, &Mod::in_play) && !w.play;
+            const float bw = std::floor((more ? 104 : 58) * k), h = std::floor(20 * k);
+            ImGui::SetCursorScreenPos(ImVec2(right - bw, y + std::floor((high - h) * 0.5f)));
+            if (no) ImGui::BeginDisabled();
+            const bool hit = dark::Button(more ? "Open settings" : "Open", ImVec2(bw, 0), false, 11.5f, h);
+            if (no) { ImGui::EndDisabled(); if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) dark::Tip("Only while you play"); }
+            if (hit && !no) { Show(false); Call(open); }
+        }
+        y += high + std::floor(2 * k);
+        if (dl) dl->AddRectFilled(ImVec2(at.x, y), ImVec2(right, y + dark::Px(1)), dark::kRule);
+        y += std::floor(4 * k);
+    }
+    for (int r = 0; r < mod->count; r++) {
+        const Row& row = mod->rows[r];
+        const bool edit = !flat && w.edit == mod && w.row == r;
+        Spot spot[2];
+        const float left = Caps(dl, right, y + std::floor(3 * k), edit && w.more ? "..." : s.keys[r], width * 0.55f, spot), room = std::floor(left - x0 - 10 * k);
+        float down = y + std::floor(2 * k), what, when, high;
+        { dark::Font f(dark::fLabel, 15); const ImVec2 b = ImGui::CalcTextSize(row.what); what = b.x; high = b.y; }
+        { dark::Font f(dark::fLabel, 12); const ImVec2 b = ImGui::CalcTextSize(row.when); when = b.x; high -= b.y; }
+        const bool beside = what + 9 * k + when <= room;  // the small words behind the others when there is room, else below
+        down += Words(dl, x0, down, room, row.what, 15, dark::kInk);
+        if (row.when[0] && !beside) down += Words(dl, x0, down, room, row.when, when > room && when <= room * 1.12f ? 10.5f : 12, dark::kMuted);      // a little too long: smaller, not two lines
+        else if (row.when[0]) Words(dl, std::floor(x0 + what + 9 * k), std::floor(y + 2 * k + high * 0.75f), 0, row.when, 12, dark::kMuted);
+        if (dl && !row.setting && spot[0].b.x > 0) dl->AddRectFilled(ImVec2(spot[0].a.x - k, spot[0].a.y - 3 * k), ImVec2(right + k, (spot[1].b.y > 0 ? spot[1] : spot[0]).b.y + 5 * k), dark::Col(dark::kPanel, 0.5f));      // a fixed key is paler: it cannot be clicked
+        if (dl && row.setting) {
+            ImGui::PushID(r);
+            for (int c = 0; c < 2; c++) if (spot[c].b.x > 0) {
+                const ImVec2 a(spot[c].a.x - 2 * k, spot[c].a.y - 3 * k), b(spot[c].b.x + 2 * k, spot[c].b.y + 4 * k);
+                ImGui::PushID(c);
+                const bool hit = Hit("##key", a, b), over = ImGui::IsItemHovered(), now = edit && !w.more && w.cap == c;
+                ImGui::PopID();
+                if (over || now) dl->AddRect(a, b, dark::kOrange, 4 * k, 0, dark::Px(now ? 2.f : 1.f));
+                if (over && !edit) dark::Tip("Click to change");
+                if (hit) { if (now) w.edit = nullptr; else { w.edit = mod; w.row = r; w.cap = c; w.more = false; w.said_mod = nullptr; } }
+            }
+            ImGui::PopID();
+        }
+        const float least = y + std::floor(23 * k);
+        y = std::floor((down > least ? down : least) + 3 * k);
+        if (flat) continue;
+        if (edit) {
+            const Setting* const set = SettingOf(mod, row.setting);
+            const float pad = std::floor(8 * k), top = y, bh = std::floor(20 * k); float in = y + std::floor(6 * k);
+            const char* const say = w.more ? "Press the second key now. Esc cancels." : "Press the new key now. Esc cancels.";
+            float th; { dark::Font f(dark::fLabel, 13); th = ImGui::CalcTextSize(say).y; }
+            const float end = in + th + std::floor(5 * k) + bh + std::floor(7 * k);
+            if (dl) {
+                dl->AddRectFilled(ImVec2(x0, top), ImVec2(right, end), dark::kRaised, 4 * k); dl->AddRect(ImVec2(x0, top), ImVec2(right, end), dark::kOrange, 4 * k, 0, dark::Px(1));
+                Words(dl, x0 + pad, in, 0, say, 13, dark::kInk); in += th + std::floor(5 * k);
+                const int keys = !s.keys[r][0] ? 0 : strstr(s.keys[r], " / ") ? 2 : 1;
+                struct { const char* t; bool show; } b[3] = {{"Default", set && set->def[0]}, {"No key", keys > 0}, {"Second key", keys == 1 && !w.more && !(set && Family(Split(set->def)))}};
+                float x = x0 + pad; const float bw = std::floor((right - x0 - 2 * pad - 2 * std::floor(6 * k)) / 3);
+                for (int j = 0; j < 3; j++) if (b[j].show) {
+                    ImGui::SetCursorScreenPos(ImVec2(x, in)); x += bw + std::floor(6 * k);
+                    if (!dark::Button(b[j].t, ImVec2(bw, 0), false, 11.5f, bh)) continue;
+                    if (j == 0) { w.edit = nullptr; Put(mod, row.setting, set->def); } else if (j == 1) Remove(); else w.more = true;
+                }
+            }
+            y = end + std::floor(4 * k);
+        }
+        const int all = int((s.keys - g_key)) + r;
+        const bool said = w.said_mod == mod && w.said_row == r && w.said[0];
+        char also[160] = ""; if (all >= 0 && all < kMostKeys && w.rival[all]) snprintf(also, sizeof also, "%s uses this key too.", w.rival[all]);
+        if (also[0]) y += Words(dl, x0, y - std::floor(2 * k), right - x0, also, 12, dark::kRed) + std::floor(2 * k);
+        if (said) y += Words(dl, x0, y - std::floor(2 * k), right - x0, w.said, 12, dark::kWarn) + std::floor(2 * k);
+    }
+    if (const int n = Count(mod, false)) {
+        const bool open = !flat && w.unfold == mod; const float h = std::floor(22 * k);
+        if (dl) {
+            if (Hit("##fold", ImVec2(at.x, y), ImVec2(right, y + h))) { w.unfold = open ? nullptr : mod; w.inside = nullptr; w.drag = -1; w.sure = 0; w.asked = 0; for (auto& v : w.value) v[0] = 0; }
+            const bool over = ImGui::IsItemHovered();
+            if (over) dl->AddRectFilled(ImVec2(at.x + 4 * k, y), ImVec2(right, y + h), dark::kRaised, 4 * k);
+            Arrow(dl, x0 + 5 * k, y + h * 0.5f, 5 * k, open, over || open ? dark::kOrange : dark::kMuted);
+            Words(dl, x0 + 16 * k, y + 2 * k, 0, mod->count ? "Settings" : n == 1 ? "Setting" : "Settings", 14, over || open ? dark::kInk : dark::kMuted);
+        }
+        y += h + std::floor(2 * k);
+        if (open) {
+            bool host = false; const char* group = "";
+            for (int i = 0; const Setting* x = SettingAt(mod, i); i++) host |= (x->flags & kHost) && x->kind != kOwn && x->kind != kKey;
+            if (host && w.guest) y += Words(dl, x0, y, right - x0, "The gray ones are up to the host of this game.", 12.5f, dark::kWarn) + std::floor(4 * k);
+            for (int i = 0; const Setting* x = SettingAt(mod, i); i++) {
+                if (x->kind == kOwn || x->kind == kKey) continue;
+                if (strcmp(group, x->group)) {
+                    group = x->group; y += std::floor(4 * k);
+                    if (group[0]) { char up[64]; dark::Upper(group, up, sizeof up); dark::Font f(dark::fBold, 11.5f); if (dl) dl->AddText(ImVec2(x0, y), dark::kMuted, up); y += ImGui::CalcTextSize(up).y + std::floor(3 * k); }
+                }
+                y += SettingRow(dl, mod, i, ImVec2(at.x, y), width);
+            }
+            const float bw = std::floor(150 * k), bh = std::floor(20 * k);
+            if (dl) {
+                const ULONGLONG now = GetTickCount64(); const bool sure = w.sure && now - w.sure < 4000;
+                ImGui::SetCursorScreenPos(ImVec2(right - bw, y + std::floor(3 * k)));
+                if (dark::Button(sure ? "Sure? Click again###all" : "Defaults for all###all", ImVec2(bw, 0), sure, 11.5f, bh)) {
+                    if (!sure) w.sure = now;
+                    else { w.sure = 0; for (int i = 0; const Setting* x = SettingAt(mod, i); i++) if (x->kind != kOwn && x->kind != kKey && !((x->flags & kHost) && w.guest) && !Same(w.value[i], x->def)) Put(mod, x->name, x->def); }
+                }
+            }
+            y += bh + std::floor(8 * k);
+        }
+    }
+    if (dl) ImGui::PopID();
+    return std::floor(y - at.y);
+}
+inline float Part(int from, int to, ImVec2 at, float width, bool draw) {      // the mods from..to below each other
+    float y = at.y;
+    for (int m = from; m < to; m++) y += (m > from ? std::floor(9 * dark::S()) : 0) + ModPart(m, ImVec2(at.x, y), width, draw);
+    return y - at.y;
+}
+inline void DrawWindow() {
+#ifdef T7_KEYS_TEST
+    if (T7_KEYS_TEST) *(volatile int*)8 = 1;              // window_test: a fault of this one mod
+#endif
+    Window& w = g_window;
+    const float k = dark::S(), pad = std::floor(kPad * k), gap = std::floor(kGap * k), bar = std::floor(14 * k), between = std::floor(9 * k);
+    const ImVec2 screen = ImGui::GetIO().DisplaySize;
+    const float most = std::floor(screen.y * 0.9f);
+    const int parts = w.n > 1 && screen.x >= (2 * kPartW + kGap + 2 * kPad + 60) * k ? 2 : 1; int half = w.n;
+    float width = std::floor(kPartW * k); if (width > screen.x - 2 * pad - 20) width = screen.x - 2 * pad - 20;
+    if (parts == 2) {                                     // where the two columns are as even as can be, in the order of the names. What is unfolded does not count: nothing jumps
+        float each[33], all = 0, a = 0, best = FLT_MAX;
+        for (int i = 0; i < w.n; i++) all += (each[i] = ModPart(i, ImVec2(0, 0), width, false, true) + between);
+        for (int i = 1; i < w.n; i++) { a += each[i - 1]; const float t = a > all - a ? a : all - a; if (t < best) { best = t; half = i; } }
+    }
+    const float left = Part(0, half, ImVec2(0, 0), width, false), other = parts == 2 ? Part(half, w.n, ImVec2(0, 0), width, false) : 0, tall = left > other ? left : other;
+    static constexpr char note[] = "Click a key to change it. Everything is saved right away.";
+    const float inner = parts * width + (parts - 1) * gap;
+    float foot; { dark::Font f(dark::fLabel, dark::kSmall); foot = ImGui::CalcTextSize(note, nullptr, false, inner).y; }
+    const float head = std::floor((dark::kBarH + dark::kTape + 9) * k), rest = head + foot + 2 * std::floor(9 * k);
+    const bool scrolls = tall + rest > most;
+    const float list = scrolls ? most - rest : tall;
+    dark::Look look;
+    ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, screen.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(std::floor(inner + 2 * pad + bar), std::floor(list + rest)));      // always with room for the scroll bar: unfolding does not move anything
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, 0)); ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
+    if (ImGui::Begin("##t7_mods_keys", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav)) {
+        ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());      // the game's settings and pause menu would come in front of it
+        ImGui::SetWindowPos(dark::KeepOnScreen());
+        dark::Sheet();
+        if (dark::Title("KEYS AND SETTINGS", "Close (Esc)")) Show(false);
+        const ImVec2 at = ImGui::GetWindowPos();
+        ImGui::SetCursorScreenPos(ImVec2(at.x + pad, at.y + head));
+        const bool child = w.open;
+        if (child && ImGui::BeginChild("list", ImVec2(inner + bar, list), ImGuiChildFlags_None, scrolls ? ImGuiWindowFlags_AlwaysVerticalScrollbar : ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+            dark::Own();
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            Part(0, half, p, width, true);
+            if (parts == 2) Part(half, w.n, ImVec2(p.x + width + gap, p.y), width, true);
+            ImGui::SetCursorScreenPos(p); ImGui::Dummy(ImVec2(inner, tall));
+        }
+        if (child) ImGui::EndChild();
+        dark::Font f(dark::fLabel, dark::kSmall);
+        ImDrawList* const dl = ImGui::GetWindowDrawList();
+        const float y = at.y + head + list + std::floor(9 * k);
+        dl->AddRectFilled(ImVec2(at.x + pad, y - std::floor(4 * k)), ImVec2(at.x + pad + inner, y - std::floor(4 * k) + dark::Px(1)), dark::kRule);
+        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(at.x + pad, y), dark::kMuted, note, nullptr, inner);
+    }
+    ImGui::End();
+}
+inline void DrawButton(uint8_t* page) {
+    const float fs = At<float>(page, kUnit), wide = At<float>(page, kWidth);
+    if (!(fs > 4 && fs < 200 && wide > 10 * fs)) return;
+    ImGuiWindow* const w = ImGui::GetCurrentWindow();
+    if (w->SkipItems) return;
+    dark::Look look;
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float s = fs / (20 * dark::S()), k = dark::S() * s;      // as large as the page's own text, which has a scale of its own
+    const float h = std::floor(38 * k), pad = std::floor(8 * k), plate = std::floor(24 * k), tape = dark::Px(dark::kTape);
+    float words, key = 0, mods;
+    { dark::Font f(dark::fBlack, 16 * s); mods = ImGui::CalcTextSize("mods").x; }
+    { dark::Font f(dark::fBold, 16 * s); words = ImGui::CalcTextSize("KEYS AND SETTINGS").x; }
+    char cap[72]; Printed(g_window.key, cap, sizeof cap);
+    if (cap[0]) key = dark::Cap(nullptr, 0, 0, cap, 13 * s);
+    float full = pad * 2 + plate * 1.7f + 6 * k + mods + 34 * k + words + (key ? 26 * k + key : 0); if (full > wide) full = wide;
+    const ImVec2 b(at.x + std::floor(full), at.y + h);
+    ImGui::PushID("t7_mods");
+    if (ImGui::InvisibleButton("##hotkeys", ImVec2(b.x - at.x, h))) Show(!g_window.open);
+    const bool over = ImGui::IsItemHovered();
+    ImGui::PopID();
+    ImDrawList* const dl = w->DrawList;
+    dl->AddRectFilled(at, b, over ? dark::kRaised : dark::kPanel, 6 * k);
+    ImGui::PushClipRect(at, b, true);
+    dark::Tape(dl, ImVec2(at.x + 6 * k, b.y - tape - dark::Px(2)), ImVec2(b.x - 6 * k, b.y - dark::Px(2)));
+    const float mid = at.y + std::floor((h - tape - 2 * k) * 0.5f);
+    float x = at.x + pad;
+    x += dark::Plate(dl, ImVec2(x, mid - std::floor(plate * 0.5f)), plate) + 6 * k;
+    const auto word = [&](ImFont* font, const char* t) { dark::Font f(font, 16 * s); const ImVec2 d = ImGui::CalcTextSize(t); dl->AddText(ImVec2(std::floor(x), std::floor(mid - d.y * 0.5f)), dark::kInk, t); x += d.x; };
+    word(dark::fBlack, "mods");
+    x += 16 * k; dl->AddRectFilled(ImVec2(std::floor(x), mid - 9 * k), ImVec2(std::floor(x) + dark::Px(1), mid + 9 * k), dark::kLine); x += 17 * k;
+    word(dark::fBold, "KEYS AND SETTINGS");
+    if (key) { float t; { dark::Font f(dark::fBold, 13 * s); t = ImGui::GetFontSize(); } dark::Cap(dl, std::floor(b.x - pad - key), std::floor(mid - t * 0.5f), cap, 13 * s); }
+    ImGui::PopClipRect();
+    dl->AddRect(at, b, over ? dark::kOrange : dark::kLine, 6 * k, 0, dark::Px(1));
+    ImGui::SetCursorScreenPos(at); ImGui::Dummy(ImVec2(full, h + 0.5f * fs));
+    ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + h + std::floor(0.5f * fs)));      // the page goes on below
+}
+inline bool Try(uint8_t* page) { __try { page ? DrawButton(page) : DrawWindow(); return true; } __except (EXCEPTION_EXECUTE_HANDLER) { return false; } }
+inline bool Safe(uint8_t* page) {
+    ImGui::ErrorRecoveryStoreState(&g_window.recover);
+    if (Try(page)) return true;
+    ImGui::ErrorRecoveryTryToRecoverState(&g_window.recover);
+    Show(false);
+    g_me.board = nullptr;                                 // the next one of ours that can draws from now on
+    g_ml->Log(g_me.id, "fault in the window with all keys and settings: this mod leaves it to the others until the next start");
+    return false;
+}
+inline bool Ready(MLImGui* g) { *g = {}; if (!g_ml->ImGui(g) || !g->context) return false; paper::Begin(*g); return true; }
+inline void Board(uint8_t* page, const List*) { MLImGui g; if (Ready(&g)) Safe(page); }
+
+inline int OwnText(int, char* out, int n);
+inline const Row kOwnRow[] = {{kOwnKey, nullptr, "Open and close this window", ""}};
+inline const Setting kOwnSetting[] = {{kOwnKey, kOwnDefault, "", "", "", kKey, 0, 0, 0, 0, "", ""}};
+inline const Mod g_own = {sizeof(Mod), T7_KEYS_VERSION, kFile, "This window", kOwnRow, 1, &OwnText, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, kOwnSetting, 1, sizeof(Setting), nullptr, nullptr, 0};
+inline int OwnText(int, char* out, int n) { return KeyTextOf(kFile, kOwnRow[0], out, n); }
+inline void Rivals() {                                    // which keys two of ours have. A mod's key that only shows a fixed text does not count
+    Window& w = g_window;
+    static Tokens t[kMostKeys]; static const char* who[kMostKeys]; int n = 0;
+    for (int m = 0; m < w.n; m++) for (int r = 0; r < w.mods[m].mod->count && n < kMostKeys; r++, n++) {
+        w.rival[n] = nullptr; who[n] = w.mods[m].mod->name; t[n] = {};
+        char all[256] = ""; const Row& row = w.mods[m].mod->rows[r];
+        if (row.setting) { g_ml->Setting(w.mods[m].mod->id, row.setting, all, sizeof all); t[n] = Split(all); }
+    }
+    for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) for (int i = 0; i < t[a].n; i++) for (int j = 0; j < t[b].n; j++)
+        if (Same(t[a].t[i], t[b].t[j])) { w.rival[a] = who[b]; w.rival[b] = who[a]; }
+}
+inline void Values() {                                    // of the mod whose settings show
+    Window& w = g_window;
+    int player = 0; w.guest = g_ml->version >= 5 && g_ml->Session(&player) && player > 0;
+    for (int i = 0; const Setting* s = w.unfold ? SettingAt(w.unfold, i) : nullptr; i++) g_ml->Setting(w.unfold->id, s->name, w.value[i], sizeof w.value[i]);
+}
+inline void Refresh() {                                   // a few times a second while it is open, else once: who is there, their keys, Dark Mode's colors
+    Window& w = g_window;
+    Everyone(&w.all);
+    w.owner = Owner(&w.all);
+    const t7::Palette* p = nullptr;
+    __try { for (uint32_t i = 0; i < w.all.count && i < 32 && !p; i++) if (p = Has(w.all.mods[i], &Mod::palette); p && p->size < sizeof(t7::Palette)) p = nullptr; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { p = nullptr; }
+    dark::g_palette = p;
+    if (w.owner != &g_me) return;
+    char set[64] = "";
+    if (!w.broken && !g_ml->Setting(kFile, kOwnKey, set, sizeof set)) w.broken = !g_ml->SetSetting(kFile, kOwnKey, "Ctrl+`   # Opens the window with the hotkeys of all t7 mods. \"none\" turns it off");      // the first start
+    w.key[0] = 0; g_ml->KeyName(kFile, kOwnKey, w.key, sizeof w.key);
+    if (!w.open) return;
+    Shown found[32]; w.n = Collect(&w.all, found, &w.total);
+    for (int i = 0; i < w.n; i++) w.mods[i] = found[i];
+    if (w.total < kMostKeys) { w.mods[w.n++] = {&g_own, g_key + w.total}; OwnText(0, g_key[w.total++], kKeyRoom); }
+    Values(); Rivals();
+}
+inline void Quiet() { ImGui::GetCurrentContext()->PlatformImeData.WantTextInput = true; }      // as a text box says it: the game, the loader and our mods leave the keys alone
+inline void Catch() {                                     // a new key
+    Window& w = g_window;
+    char bare[32], key[64];
+    const ImGuiKey k = Pressed(bare, sizeof bare);
+    if (!k) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    snprintf(key, sizeof key, "%s%s%s%s", io.KeyCtrl ? "Ctrl+" : "", io.KeyAlt ? "Alt+" : "", io.KeyShift ? "Shift+" : "", bare);
+    w.held = k;
+    Assign(key);
+}
+inline void Frame(uintptr_t site = 1) {
+    if (!g_ml || !g_next) return;
+    g_window.play = site != 0;
+    MLImGui g;
+    if (!Ready(&g)) { if (g_window.open) Show(false); return; }
+    Window& w = g_window;
+    const ULONGLONG now = GetTickCount64();
+    if (!w.asked || now - w.asked >= (w.open ? 300u : 1000u)) { w.asked = now ? now : 1; Refresh(); }
+    dark::Follow();
+    if (w.held) {                                         // the press that picked a key is not a press of it: until some time after it was let go
+        if (ImGui::IsKeyDown(w.held)) w.quiet = now + 200; else if (now > w.quiet) w.held = ImGuiKey_None;
+        Quiet();
+    }
+    if (w.owner != &g_me || !g_me.board) { if (w.open) Show(false); return; }
+    static Press press{kOwnKey};
+    const bool typing = ImGui::GetIO().WantTextInput;
+    if (press(g_ml, kFile) && !typing && !w.edit) { Show(!w.open); if (w.open) { w.asked = now; Refresh(); } }
+    if (!w.open) return;
+    if (!w.n) { w.asked = now; Refresh(); }
+    ImGui::SetNextFrameWantCaptureMouse(true);            // beside the window too: a click or the wheel does nothing in the game
+    const ImGuiID mine = ImHashStr("t7_mods_keys");      // one press of Esc closes one window, and the game does not see it (agent-docs/06, section 3)
+    if ((!typing || w.edit) && ImGui::TestKeyOwner(ImGuiKey_Escape, mine)) {
+        ImGui::SetKeyOwner(ImGuiKey_Escape, mine, ImGuiInputFlags_LockUntilRelease);
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, ImGuiInputFlags_None, mine)) { if (w.edit) w.edit = nullptr; else { Show(false); return; } }
+    }
+    if (w.edit) { Catch(); Quiet(); }
+    if (!w.asked) { w.asked = now; Refresh(); }
+    Safe(nullptr);
+    if (w.edit) Quiet();
+}
+template <int N> bool StartWindow(const MLApi* ml, const char* id, const char* name, const Row (&rows)[N], const Places* places = nullptr, const t7::Palette* palette = nullptr, void (*open)() = nullptr, const void* offers = nullptr) {
+    if (!Start(ml, id, name, rows, places, palette, open, offers)) return false;
+    g_me.board = &Board;
+    return true;
+}
+struct More {                                             // what only some mods have
+    const Places* places; const t7::Palette* palette;
+    void (*open)(); int in_play;                          // the mod's own window; it shows only while a map is loaded
+    const void* offers; const Picks* picks;
+    void (*changed)(const char* setting);
+};
+template <int N, int M> bool StartWindow(const MLApi* ml, const char* id, const char* name, const Row (&rows)[N], const Setting (&settings)[M], const More& more = {}) {
+    if (ml->version < 3 || !t7::MyBuild(ml->game_id)) return false;
+    static void (*open)(); open = more.open;
+    g_ml = ml;
+    g_me = {sizeof(Mod), T7_KEYS_VERSION, id, name, rows, N, &KeyText, &Draw, more.places, more.palette, open ? +[] { dark::g_front = ImGui::GetFrameCount() + 30; open(); } : nullptr, &Board, more.offers,
+            settings, M, sizeof(Setting), more.picks, more.changed, more.in_play};
+    if (Hook()) return true;
+    g_me.board = nullptr;
+    return false;
+}
+// For a mod without keys
+template <int M> bool StartWindow(const MLApi* ml, const char* id, const char* name, const Setting (&settings)[M], const More& more = {}) {
+    static const Row none[1] = {};
+    if (!StartWindow(ml, id, name, none, settings, more)) return false;
+    g_me.count = 0;
+    return true;
+}
+}  // namespace t7keys

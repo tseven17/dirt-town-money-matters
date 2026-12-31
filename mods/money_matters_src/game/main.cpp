@@ -13,7 +13,8 @@
 #include "plain.h"
 #include "file_writer.h"
 #include "save_watch.h"
-#include "t7_keys.h"
+#include "t7_window.h"
+#include "t7_settings.h"
 #include "builds.h"
 #include <algorithm>
 #include <cmath>
@@ -697,6 +698,7 @@ void on_tick(uintptr_t site) {
     __try { tick(site); } __except (EXCEPTION_EXECUTE_HANDLER) { fault("the tick", GetExceptionCode()); }
 }
 void on_frame(uintptr_t site) {
+    t7keys::Frame(site);                                     // the window with the keys of all t7 mods: also in the menu and after a fault of ours
     static bool freed;
     if (g_off) { if (!freed) { freed = true; ml->FreeMouse(MOD, 0); } return; }
     __try { panel_frame(site); } __except (EXCEPTION_EXECUTE_HANDLER) { fault("the panel", GetExceptionCode()); }
@@ -890,6 +892,6 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     if (!(ml = MLBind())) return TRUE;
     if (ml->version < 5 || !t7::MyBuild(ml->game_id)) { if (!t7::Quiet(ml->game_id)) ml->Log(MOD, "made for the game builds " T7_OUR_BUILDS " and loader API 5: off"); return TRUE; }
     start();
-    if (!t7keys::Start(ml, MOD, "Money Matters", kKeys)) ml->Log(MOD, "no list of keys on the Controls page");
+    if (!t7keys::StartWindow(ml, MOD, "Money Matters", kKeys, kSettings, {.open = &mm::panel_ask, .in_play = true})) ml->Log(MOD, "no window with the keys of all t7 mods");
     return TRUE;
 }
