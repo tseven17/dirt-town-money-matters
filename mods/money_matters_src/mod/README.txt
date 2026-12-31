@@ -1,4 +1,4 @@
-MONEY MATTERS 2.3
+MONEY MATTERS 2.4
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL
@@ -15,7 +15,7 @@ Click a player, or yourself, for their card. It has five sides:
   Operator    title and trade, what they drive now, their best badges, favorite machine, earnings, personal bests, upgrade levels and, on your own card, your bank.
   Badges      all of them, with what each is for.
   Loads       loads, ores, and you against them.
-  Hours       what the hours went into, and hours by kind of machine.
+  Hours       what the hours went into, your time in the mud, and hours by kind of machine.
   Machines    hours in each machine.
 Machines go by the name the game shows for them. A modded machine counts as itself, not as the game's machine it is made from, so the favorite is the exact model.
 Playing alone you race your own best game.
@@ -28,6 +28,9 @@ Some need more than the game's own two maps, or friends to play with.
 WHAT THE HOURS WENT INTO
 From version 1.3 on, the mod watches what you do in a machine, not only which one it is: digging, loading, pushing, grading, compacting, rolling without vibration, hauling, driving empty, towing and carrying, running a plant, driving, other work, and engine on but standing. Time on foot is shown apart. "This game" is this save, "All games" is everything measured. Hours from before 1.3 stand in one line, "Before this was measured": nobody knows what they were spent on. Only time with the engine on and you at the controls counts, as in the game's own logbook. Hold the mouse over a line for the machines, tonnes and kilometers.
 It has limits: drilling, breaking and lifting show as "Other work", and a modded roller counts as compacting only if the game says its drum packs the ground.
+
+IN THE MUD
+With T7's mod Mud Town, the Hours side of your card also shows how long you drove in mud, how often you got stuck and for how long, in this game and in all games. It counts the machine you drive yourself, from version 2.4 on. Without Mud Town, or if you were never in mud, this part does not show. It is only for fun: it costs nothing and pays nothing.
 
 CONTESTS AND CHEERS
 Anyone with the mod can start a contest; everyone in the game takes part, and the small panel shows your place and the clock. A winner who has the mod and was not alone gets it on their card. On another player's card are four set phrases to send: "Nice load!", "Race you!", "Need a hand?" and "Good game!". Nobody can type messages to your screen. Contests and cheers need the mod on the host.
@@ -73,7 +76,7 @@ FROM WHEN IT COUNTS
 Deliveries count from the day you install the mod. Your hours are there from the start: they come from the logbook in the running game. Everything an earlier version of the mod has counted stays. A load-out truck that nobody was seen filling is shown as "Made as a crew" and counts for no one.
 
 WITH FRIENDS
-Everyone who wants a full card needs the mod, and the host needs it for the shared board. While you are in a session it sends the scores, your deliveries and your card (name, hours per machine, personal bests, ores, badges, upgrade levels, what the hours went into, the machine you are in) through Steam to the host, whose game passes it on to the players who have the mod. What you have in the bank is only shown to you. Nothing goes anywhere else. With "Friends can see my card" switched off, only your name, score, all-games total, deliveries, contests won and cheers are sent.
+Everyone who wants a full card needs the mod, and the host needs it for the shared board. While you are in a session it sends the scores, your deliveries and your card (name, hours per machine, personal bests, ores, badges, upgrade levels, what the hours went into, your time in the mud, the machine you are in) through Steam to the host, whose game passes it on to the players who have the mod. What you have in the bank is only shown to you. Nothing goes anywhere else. With "Friends can see my card" switched off, only your name, score, all-games total, deliveries, contests won and cheers are sent.
 
 SETTINGS
 To change a key or a setting: press Ctrl+`, or open Settings, Controls and click the t7 mods button at the top. A change counts at once.

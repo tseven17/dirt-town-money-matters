@@ -68,6 +68,7 @@ struct Profile {
     Deeds deeds;
     Work work;                                           // what the hours went into, as far as it was measured
     double here[kJobs] = {};                             // the same in the game they play now, seconds
+    Mud here_mud;
     std::map<int, double> types;                         // hours by class of machine, over all of them
     int ups[8] = {}; bool ups_known = false;             // upgrade levels bought
     mutable std::shared_ptr<const std::string> text;     // as a board's. A new card comes without one

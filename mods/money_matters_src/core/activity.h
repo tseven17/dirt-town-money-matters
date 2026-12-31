@@ -2,6 +2,7 @@
 // game's own logbook's, so pause, menus, another speed of the game and a passenger's seat are right without a word about them here.
 // No game code: tests/activity_tests.inc plays the situations.
 #pragma once
+#include <cstdint>
 #include <deque>
 #include <map>
 #include <string>
@@ -15,9 +16,11 @@ struct JobKind { const char *name, *what, *trade; };     // trade: what someone 
 const JobKind& job_kind(int);
 
 struct Done { double s = 0, t = 0, m = 0; };             // seconds, tonnes, metres
+struct Mud { double s = 0, stuck = 0; int times = 0; void add(const Mud&); };       // driven in mud and stuck in it, seconds; how often. Part of the hours, told by Mud Town
 struct Work {
     Done all[kJobs];
     std::map<std::string, Done> by[kJobs];               // by machine
+    Mud mud;
     double seated() const;
     double loaded_m() const { return all[(int)Job::Haul].m; }
     double driven_m() const;
@@ -49,6 +52,14 @@ struct Look {
     bool vibrates = false;                               // a drum that packs the ground now
 };
 bool hands_on(const float* inputs, int n);                  // a pedal, stick, wheel or a modded machine's own control stands off its middle, in the game's input record
+// Mud Town counts for each machine since the map was loaded, whoever drives it. What it counts while this player has the controls is theirs
+class MudWatch {
+public:
+    void look(uint64_t machine, const Mud& now, Mud& all, Mud& here);      // 0: at no controls
+private:
+    uint64_t machine_ = 0;
+    Mud was_;
+};
 class Detector {
 public:
     Job look(const Look&, Work& all, Work& here);        // books the time since the last look; what it is seen as now

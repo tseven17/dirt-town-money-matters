@@ -50,8 +50,10 @@ void best_first(std::vector<Row>& v) {
 // ---- text: a letter, then tab-separated fields (lines.h)
 void put(std::string& o, const Line& l) { o += l.s; o += '\n'; }
 void put(std::string& o, const Ores& v) { for (auto& [m, a] : v) put(o, Line('O') << m << a.value << a.tonnes); }
+void put(std::string& o, char k, const Mud& w) { if (w.s > 0 || w.times) put(o, Line(k) << w.s << w.stuck << (long long)w.times); }        // since 2.4: older versions skip it
 void put(std::string& o, const Work& w) {
     for (int j = 0; j < kJobs; j++) if (w.all[j].s > 0) put(o, Line('Y') << (long long)j << w.all[j].s << w.all[j].t << w.all[j].m);
+    put(o, 'm', w.mud);
 }
 void put(std::string& o, const Board& b, bool all) {
     put(o, Line('B') << b.uid << (all ? b.save : std::string()) << b.map << b.host << (long long)b.kind << b.created << b.last
@@ -80,7 +82,7 @@ void put(std::string& o, const Profile& p, bool all) {
         if (!all && v.size() > 3) v.resize(3);
         for (auto& [m, d] : v) put(o, Line('y') << (long long)j << m << d.s << d.t << d.m);
     }
-    if (!all) { if (std::any_of(p.here, p.here + kJobs, [](double s) { return s > 0; })) { Line z('Z'); for (double s : p.here) z << s; put(o, z); } return; }
+    if (!all) { if (std::any_of(p.here, p.here + kJobs, [](double s) { return s > 0; })) { Line z('Z'); for (double s : p.here) z << s; put(o, z); } put(o, 'z', p.here_mud); return; }
     if (const Deeds& d = p.deeds; d.told) put(o, Line('b') << (long long)d.told << (long long)d.run << (long long)d.run_best << (long long)d.cheering << (long long)d.races << (long long)d.crew << (long long)d.shared << (long long)d.owned << d.upright_best << d.upright_from << (long long)d.recoveries);
 }
 constexpr const char* kHead = "MoneyMatters 1\n";
@@ -199,6 +201,10 @@ bool read_any(const std::string& text, Store& out) {
             if (const int j = atoi(f[1].c_str()); j >= 0 && j < kJobs) (p ? p->work : b->work).all[j] = {real(f[2]), real(f[3]), real(f[4])};
         } else if (k == 'y' && p && f.size() >= 6) {
             if (const int j = atoi(f[1].c_str()); j >= 0 && j < kJobs && !f[2].empty() && p->work.by[j].size() < kMachines) p->work.by[j][f[2]] = {real(f[3]), real(f[4]), real(f[5])};
+        } else if (k == 'm' && (p || b) && f.size() >= 4) {
+            (p ? p->work : b->work).mud = {real(f[1]), real(f[2]), whole(f[3])};
+        } else if (k == 'z' && p && f.size() >= 4) {
+            p->here_mud = {real(f[1]), real(f[2]), whole(f[3])};
         } else if (k == 'Z' && p) {
             for (int j = 0; j < kJobs && j + 1 < (int)f.size(); j++) p->here[j] = real(f[1 + j]);
         } else if (k == 'b' && p && f.size() >= 12) {

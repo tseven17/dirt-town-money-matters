@@ -408,6 +408,24 @@ void hours_page(const Profile& p, bool own) {
     if (const Done& w = p.work.all[(int)Job::Foot]; w.s > 0) row({(int)Job::Foot, w.s, 0}, p.here[(int)Job::Foot], false);
     ImGui::PopStyleVar();
 
+    if (const Mud &w = p.work.mud, &now_ = p.here_mud; w.s > 0 || w.times) {      // only with Mud Town, and only who was in mud
+        dark::Sub("In the mud");
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
+        auto line = [&](const char* name, const std::string& all, const std::string& game, const char* tip) {
+            a = ImGui::GetCursorScreenPos();
+            ImGui::Dummy(ImVec2(full, 20 * k));
+            if (ImGui::IsItemHovered()) { dl->AddRectFilled(a, ImVec2(a.x + full, a.y + 20 * k), dark::Col(dark::kInk, 0.08f)); Tip(tip); }
+            { dark::Font f(dark::fLabel, 14.5f); dl->AddText(ImVec2(a.x + 2 * k, a.y + 1.5f * k), dark::kInk, name); }
+            dark::Font f(dark::fMonoBold, 13.5f);
+            right(a.x + c1, a.y + 3 * k, all, dark::kInk); right(a.x + c3, a.y + 3 * k, game, game == "-" ? dark::kMuted : dark::kInk);
+        };
+        auto count = [](int n) { return n > 0 ? std::to_string(n) : std::string("-"); };
+        line("Driving in mud", span(w.s), span(now_.s), "Time on the move in soft ground, with the mod Mud Town.\nIt is part of the hours above.");
+        line("Times stuck", count(w.times), count(now_.times), "Dug in: the wheels spin and nothing moves.");
+        line("Time stuck", span(w.stuck), span(now_.stuck), "From getting stuck until the machine rolls again.");
+        ImGui::PopStyleVar();
+    }
+
     dark::Sub("Hours by kind of machine");
     const auto types = types_of(p);
     std::vector<std::pair<int, double>> v(types.begin(), types.end());

@@ -35,14 +35,24 @@ static void awards() {
 
     // the file and the message: everything comes back; a card goes out without what is only for its own game
     p.work.add(Job::Dig, "mj_wp25", {4000, 12, 0}); for (int i = 0; i < 9; i++) p.work.add(Job::Travel, "m" + std::to_string(i), {10. + i, 0, 100}); p.work.add(Job::Foot, "", {50, 0, 60});
-    p.here[(int)Job::Dig] = 77; p.types = {{0, 8}, {2, 51}}; p.deeds.run = 3; p.deeds.run_best = 12; p.deeds.cheering = 4; p.deeds.upright_best = 2.5; p.deeds.recoveries = 12;
+    p.work.mud = {740, 61.5, 3}; p.here_mud = {120, 9, 1}; p.here[(int)Job::Dig] = 77; p.types = {{0, 8}, {2, 51}}; p.deeds.run = 3; p.deeds.run_best = 12; p.deeds.cheering = 4; p.deeds.upright_best = 2.5; p.deeds.recoveries = 12;
     Store s; s.profiles["1"] = p;
-    Board& bd = start_game(s, "C:/a.save", "Valley", -1, 1, "u1"); bd.work.add(Job::Push, "dozer", {500, 30, 200});
+    Board& bd = start_game(s, "C:/a.save", "Valley", -1, 1, "u1"); bd.work.add(Job::Push, "dozer", {500, 30, 200}); bd.work.mud = {120, 9, 1};
     Store t; CHECK(read_store(write_store(s), t) && write_store(t) == write_store(s));
     const Profile& q = t.profiles["1"];
     CHECK(q.machines.size() == 3 && q.machines[1].shown == "MJ WP25" && q.machines[1].type == 0 && q.awards.at("earned").when[1] == 3000 && q.deeds.run_best == 12 && q.deeds.told && q.deeds.recoveries == 12);
     CHECK(near_(q.work.all[0].s, 4000) && q.work.by[(int)Job::Travel].size() == 9 && near_(q.work.all[(int)Job::Foot].m, 60) && near_(q.types.at(2), 51) && t.boards.size() == 1 && near_(t.boards[0].work.all[(int)Job::Push].t, 30));
     const std::string msg = write_message(&s.boards[0], {&s.profiles["1"]});
+    CHECK(near_(q.work.mud.s, 740) && near_(q.work.mud.stuck, 61.5) && q.work.mud.times == 3 && t.boards[0].work.mud.times == 1 && near_(t.boards[0].work.mud.s, 120) && q.here_mud.times == 0);
+    { Store o; CHECK(read_message(msg, o) && near_(o.profiles["1"].work.mud.s, 740) && o.profiles["1"].here_mud.times == 1 && near_(o.profiles["1"].here_mud.stuck, 9) && !o.boards[0].work.mud.times); }
+    { Work sum; sum.add(q.work); sum.add(q.work); CHECK(near_(sum.mud.s, 1480) && sum.mud.times == 6); }
+    { MudWatch w; Mud all, here;                         // only what happens while this player has the controls
+      w.look(7, {100, 20, 2}, all, here); CHECK(all.s == 0 && all.times == 0);                 // from before
+      w.look(7, {100.25, 20, 2}, all, here); w.look(7, {100.5, 20.25, 3}, all, here); CHECK(near_(all.s, 0.5) && near_(all.stuck, 0.25) && all.times == 1 && near_(here.s, 0.5));
+      w.look(8, {900, 90, 9}, all, here); w.look(7, {130, 40, 5}, all, here); CHECK(near_(all.s, 0.5) && all.times == 1);      // another machine, and back: someone else drove it
+      w.look(0, {}, all, here); w.look(7, {131, 40, 5}, all, here); CHECK(near_(all.s, 0.5));  // on foot
+      w.look(7, {0.25, 0, 0}, all, here); w.look(7, {0.5, 0, 0}, all, here); CHECK(near_(all.s, 0.75) && all.times == 1);       // the map was loaded again
+      w.look(7, {NAN, 0, 0}, all, here); w.look(7, {1, 0, 0}, all, here); w.look(7, {1e30, 1e30, 1 << 30}, all, here); CHECK(all.s < 6 && all.stuck < 6 && all.times == 2); }
     Store m; CHECK(read_message(msg, m) && m.profiles["1"].here[0] == 77 && !m.profiles["1"].deeds.told && m.profiles["1"].work.by[(int)Job::Travel].size() == 3 && near_(m.profiles["1"].work.all[(int)Job::Travel].s, p.work.all[(int)Job::Travel].s) && !m.boards[0].work.any());
     CHECK(badge_(m.profiles["1"], "earned", false).step == 2 && badge_(m.profiles["1"], "earned", false).when == 3000 && badge_(m.profiles["1"], "clean", false).step == 0);
     // what an older version does with it: it reads the first fields and skips the letters it does not know. What it sends back has none of this

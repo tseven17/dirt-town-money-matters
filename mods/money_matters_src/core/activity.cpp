@@ -57,7 +57,17 @@ void Work::add(Job job, const std::string& machine, const Done& d, double sign) 
     put(all[j]);
     if (!machine.empty() && (by[j].count(machine) || by[j].size() < kMachinesEach)) put(by[j][machine]);
 }
+void Mud::add(const Mud& o) { s += o.s; stuck += o.stuck; times += o.times; }
+void MudWatch::look(uint64_t m, const Mud& now, Mud& all, Mud& here) {
+    if (!std::isfinite(now.s) || !std::isfinite(now.stuck)) { machine_ = 0; return; }
+    if (m && m == machine_ && now.s >= was_.s && now.stuck >= was_.stuck && now.times >= was_.times) {      // less than before: another map
+        const Mud more{std::min(now.s - was_.s, 5.0), std::min(now.stuck - was_.stuck, 5.0), std::min(now.times - was_.times, 1)};       // it looks a few times a second
+        all.add(more); here.add(more);
+    }
+    machine_ = m; was_ = now;
+}
 void Work::add(const Work& o) {
+    mud.add(o.mud);
     for (int j = 0; j < kJobs; j++) {
         all[j].s += o.all[j].s; all[j].t += o.all[j].t; all[j].m += o.all[j].m;
         for (auto& [n, d] : o.by[j]) if (by[j].count(n) || by[j].size() < kMachinesEach) { Done& b = by[j][n]; b.s += d.s; b.t += d.t; b.m += d.m; }

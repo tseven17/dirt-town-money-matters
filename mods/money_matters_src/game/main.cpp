@@ -15,6 +15,8 @@
 #include "save_watch.h"
 #include "t7_window.h"
 #include "t7_settings.h"
+#include "../../shared/t7_links.h"
+#include "../../shared/t7_cost.h"
 #include "builds.h"
 #include <algorithm>
 #include <cmath>
@@ -546,6 +548,21 @@ void book(uintptr_t site, Board& b) {
     if (n) { g_profile_at = 0; changed(); save_scores(); }      // the card, and a badge that this may be
 }
 
+// Mud Town, when it is there, tells what each machine went through in mud: a few times a second for the one this player drives
+void mud_tick(uintptr_t site, ULONGLONG ms, Board* here) {
+    static MudWatch watch;
+    static ULONGLONG next;
+    if (ms < next || at<uint8_t>(site, off::kResim)) return;
+    next = ms + 250;
+    const t7offers::MudOffer* const mud = t7offers::Links(MOD).mud;
+    const uint64_t m = mud ? ml->Controlled(site) : 0;
+    t7offers::MudMachine is{sizeof is};
+    bool any = false;
+    if (m && !t7offers::Guarded([&] { any = mud->machine(m, &is); })) return;
+    if (!any) is = {sizeof is};                          // never in mud so far
+    Mud nobody;
+    watch.look(m, {is.in_mud, is.stuck_for, is.times_stuck}, g_store.profiles[g_me].work.mud, here ? here->work.mud : nobody);
+}
 void tick(uintptr_t site) {
     std::lock_guard<std::recursive_mutex> l(g_lock);
     int player = 0;
@@ -578,7 +595,7 @@ void tick(uintptr_t site) {
     }
     g_last_tick = t;
     if (ms >= g_profile_at) { g_profile_at = ms + 10000; refresh_profile(site); }
-    if (!g_me.empty()) { Board* own = current(); activity_tick(site, g_player, ms, g_store.profiles[g_me].work, own ? &own->work : nullptr); }
+    if (!g_me.empty()) { Board* own = current(); activity_tick(site, g_player, ms, g_store.profiles[g_me].work, own ? &own->work : nullptr); mud_tick(site, ms, own); }
     if (g_ores.empty()) find_ores(site);
     Board* b = current();
     if (!b) return;
@@ -716,7 +733,7 @@ void start() {
     pay_start();
     respawn_start();                                     // after the lock: it shares the board's hook
     upgrades_start();
-    if (!ml->Subscribe(MOD, ML_TICK, (void*)&on_tick) || !ml->Subscribe(MOD, ML_FRAME, (void*)&on_frame)) { g_off = true; ml->Log(MOD, "no tick or frame event: off"); return; }
+    if (!ml->Subscribe(MOD, ML_TICK, (void*)&t7cost::Tick<&on_tick>) || !ml->Subscribe(MOD, ML_FRAME, (void*)&t7cost::Frame<&on_frame>)) { g_off = true; ml->Log(MOD, "no tick or frame event: off"); return; }
     ml->Log(MOD, "scoreboard on");
 }
 }  // namespace
@@ -812,7 +829,7 @@ std::string net_text(bool guest) {
     if (auto it = g_store.profiles.find(g_me); it != g_store.profiles.end()) {
         me = it->second;
         if (!yes("share profile", false)) { me.machines.clear(); me.hours = me.moved = me.best_sale = me.best_game = 0; me.games = me.maps = me.loads = 0; me.driving.clear(); me.ores.clear(); me.awards.clear(); me.ups_known = false; me.work = {}; me.types.clear(); }
-        else if (const Board* b = current()) for (int j = 0; j < kJobs; j++) me.here[j] = b->work.all[j].s;
+        else if (const Board* b = current()) { for (int j = 0; j < kJobs; j++) me.here[j] = b->work.all[j].s; me.here_mud = b->work.mud; }
         ps.push_back(&me);
     }
     if (!guest)
@@ -879,12 +896,14 @@ void fill_view(View& v, bool big) {
     }
     else v.profiles[v.me].ping = g_ping;
     for (int j = 0; j < kJobs; j++) v.profiles[v.me].here[j] = b->work.all[j].s;
+    v.profiles[v.me].here_mud = b->work.mud;
     v.doing = activity_now(); v.ups_highest = upgrades_highest();
 }
 }  // namespace mm
 
 // for the list of all our mods' keys at the top of the game's page Settings > Controls
 static const t7keys::Row kKeys[] = {{"open key", nullptr, "Open or close the big scoreboard", "While you play"}, {nullptr, "Esc", "Close the big scoreboard", "While it is open"}};
+T7_COST("money_matters")
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     using namespace mm;
     if (why != DLL_PROCESS_ATTACH) return TRUE;
