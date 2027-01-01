@@ -16,6 +16,7 @@ inline constexpr uint32_t kAccountCalls[2] = {0x92BFDD, 0x92C6DE}, kAccountWrite
 inline constexpr uint32_t kStepCalls[2] = {0x9282A6, 0x10AEFAA}, kStep = 0x109F9E0;
 inline constexpr uint32_t kSeatCall = 0x921A47, kSeatSettings = 0xABDBB0;
 inline constexpr uint32_t kFree = 0x1B24C60;
+inline constexpr uint32_t kStepLength = 0x1B5AD90;
 inline constexpr uint32_t kLoadOf = 0x10CC640;
 inline constexpr uint32_t kLoadMachine = 0x10CB230;
 inline constexpr uint32_t kLoadVolumes = 0xEBF500;

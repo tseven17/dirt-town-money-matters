@@ -10,16 +10,19 @@ static int g_bad;
 #define CHECK(x) do { if (!(x)) { printf("FAIL %d: %s\n", __LINE__, #x); g_bad++; } } while (0)
 static std::map<std::string, std::string> set_{{"panel", "true"}, {"animations", "true"}, {"achievement messages", "true"}, {"panel height", "4"}};
 static bool key_, guest_, free_, other_, game_esc_;        // the mouse is free; another mod's window is open; the game acted on Esc
-static std::vector<std::string> toasts_; static int bought_ = -1; static float scale_ = 1;
+static std::vector<std::string> toasts_; static int bought_ = -1, ups_kind_; static float scale_ = 1;
+static const char *why_, *key_name_ = "F7";                 // why the rules do not work, null: they do; the key that opens the panel
 namespace mm {
 const MLApi* ml; bool g_off; std::recursive_mutex g_lock; Store g_store; std::string g_me = "1", g_name = "Tess";
 static View view_;
 void fault(const char* w, unsigned long) { printf("FAIL: fault in %s\n", w); g_bad++; g_off = true; }
 bool yes(const char* s, bool o) { const auto i = set_.find(s); return i == set_.end() ? o : i->second == "true"; }
 bool is_guest() { return guest_; } void act(Act) {} void changed() {} void forget_board(const std::string&) {}
-bool upgrades_available(const char**) { return true; } void upgrades_buy(int k) { bought_ = k; }
-std::vector<UpgradeLine> upgrades_list() { std::vector<UpgradeLine> v; for (int i = 0; i < kUps; i++) { UpgradeLine u; u.name = up_kind((Up)i).name; u.level = i % 4; u.used = std::min(u.level, 2); u.effect = up_effect((Up)i, u.used); u.next = up_effect((Up)i, u.level + 1); u.price = u.left = up_kind((Up)i).price[u.level]; u.can_buy = i != 3; if (i == 3) u.why = "Not enough money"; u.fits = i != 4; if (!i) u.here = "481 to 529 kW"; v.push_back(u); } return v; }
-bool lock_available(const char**) { return true; } bool pay_available(const char**) { return true; } bool respawn_available(const char**) { return true; } double respawn_next() { return 500; }
+bool can(const char** w) { if (w) *w = why_ ? why_ : ""; return !why_; } bool upgrades_available(const char** w) { return can(w); } void upgrades_buy(int k) { bought_ = k; }
+std::vector<UpgradeLine> upgrades_list() { std::vector<UpgradeLine> v;
+    if (ups_kind_) { for (int i = 0; i < kUps; i++) { UpgradeLine u; u.name = up_kind((Up)i).name; u.level = ups_kind_ == 3 ? 10 : 9; u.used = 9; u.effect = up_effect((Up)i, u.used); u.fits = true; u.here = "88888 to 133332 km/h"; if (u.level < 10) { u.next = up_effect((Up)i, 10); u.price = u.left = up_kind((Up)i).price[9]; u.can_buy = ups_kind_ == 1; if (!u.can_buy) u.why = i % 2 ? "A delivery is on its way: wait until it is paid" : "The record of what you bought cannot be read"; } v.push_back(u); } return v; }
+    for (int i = 0; i < kUps; i++) { UpgradeLine u; u.name = up_kind((Up)i).name; u.level = i % 4; u.used = std::min(u.level, 2); u.effect = up_effect((Up)i, u.used); u.next = up_effect((Up)i, u.level + 1); u.price = u.left = up_kind((Up)i).price[u.level]; u.can_buy = i != 3; if (i == 3) u.why = "Not enough money"; u.fits = i != 4; if (!i) u.here = "481 to 529 kW"; v.push_back(u); } return v; }
+bool lock_available(const char** w) { return can(w); } bool pay_available(const char** w) { return can(w); } bool respawn_available(const char** w) { return can(w); } double respawn_next() { return 88888888; }
 void fill_view(View& v, bool) { v = view_; v.guest = guest_; }
 }
 using namespace mm;
@@ -36,18 +39,20 @@ static void esc() { auto& io = ImGui::GetIO(); game_esc_ = false; io.AddKeyEvent
 static const char* g_shots;
 static void shot(const char* name, int frames = 60) { g_view_at = 0; for (int i = 0; i < frames; i++) frame(); if (g_shots) CHECK(Screen((std::string(g_shots) + "\\" + name + ".bmp").c_str())); }
 static Row row(const char* id, const char* name, double m, double t) { Row r; r.id = id; r.name = name; r.money = m; r.tonnes = t; r.loads = 9; r.best = m / 5; r.ores["blue_ore_2"] = {m * 0.8, t * 0.6}; r.ores["dirt"] = {m * 0.2, t * 0.4}; return r; }
+#include "layout_tests.inc"
 int main(int argc, char** argv) {
     if (argc > 1) g_shots = argv[1];
     static MLApi api = {}; api.version = 5; ml = &api;
     ImGuiContext* ctx = ImGui::CreateContext();
     auto& io = ImGui::GetIO(); io.DisplaySize = {760, 1000}; io.IniFilename = nullptr; io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
-    static ImFont* fonts[5]; int nf = 0; for (const char* f : {"arialnb", "ariblk", "arialn", "cour", "courbd"}) { std::ifstream in(std::string("C:\\Windows\\Fonts\\") + f + ".ttf", std::ios::binary); std::string* s = new std::string(std::istreambuf_iterator<char>(in), {}); fonts[nf++] = s->empty() ? nullptr : io.Fonts->AddFontFromMemoryTTF(s->data(), (int)s->size(), 17); }
+    static ImFont* fonts[5]; int nf = 0;                   // the game's Roboto where another program has it, else Arial: up to 2.5 these were the far narrower Arial Narrow, and the tests passed where the game had texts over each other
+    for (auto [game, like] : {std::pair{"Roboto-Bold", "arialbd"}, {"Roboto-Black", "ariblk"}, {"Roboto-Regular", "arial"}, {"", "cour"}, {"", "courbd"}}) { std::ifstream in(std::string("C:\\Program Files (x86)\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Fonts\\") + game + ".ttf", std::ios::binary); if (!*game || !in) { in.close(); in.clear(); in.open(std::string("C:\\Windows\\Fonts\\") + like + ".ttf", std::ios::binary); } std::string* s = new std::string(std::istreambuf_iterator<char>(in), {}); fonts[nf++] = s->empty() ? nullptr : io.Fonts->AddFontFromMemoryTTF(s->data(), (int)s->size(), 17); }
     for (ImFont* f : fonts) if (!f) { puts("the fonts are not there: no pages drawn"); return 0; }
     auto& st = ImGui::GetStyle(); st.WindowRounding = 0; st.WindowBorderSize = 0; st.ItemSpacing = {6, 5}; st.Colors[ImGuiCol_WindowBg] = {0, 0, 0, 0}; st.Colors[ImGuiCol_Text] = ImGui::ColorConvertU32ToFloat4(paper::kInk);
     static ImGuiContext* c_ = ctx;
     api.ImGui = [](MLImGui* g) { ImGuiMemAllocFunc a; ImGuiMemFreeFunc f; void* u; ImGui::GetAllocatorFunctions(&a, &f, &u); *g = {}; g->context = c_; g->alloc = (decltype(g->alloc))a; g->free = (decltype(g->free))f; g->user = u; g->font_bold = fonts[0]; g->font_black = fonts[1]; g->font_regular = fonts[2]; g->font_mono = fonts[3]; g->font_mono_bold = fonts[4]; g->scale = scale_; return 1; };
     api.KeyPressed = [](const char*, const char*) { return (int)std::exchange(key_, false); };
-    api.KeyName = [](const char*, const char*, char* o, int n) { snprintf(o, n, "F7"); return 1; };
+    api.KeyName = [](const char*, const char*, char* o, int n) { snprintf(o, n, "%s", key_name_); return 1; };
     api.Setting = [](const char*, const char* s, char* o, int n) { const auto i = set_.find(s); snprintf(o, n, "%s", i == set_.end() ? "" : i->second.c_str()); return (int)(i != set_.end()); };
     api.SetSetting = [](const char*, const char* s, const char* v) { set_[s] = v; return 1; };
     api.Toast = [](const char* t) { toasts_.push_back(t); }; api.Log = [](const char*, const char*, ...) {}; api.FreeMouse = [](const char*, int on) { free_ = on != 0; };
@@ -100,6 +105,7 @@ int main(int argc, char** argv) {
             }
         view_ = was; g_who.clear(); io.DisplaySize = {1280, 720}; scale_ = 0.8f;
     }
+    layout_tests();
     if (!g_open) { key_ = true; frame(); frame(); } CHECK(g_open && free_); badge_pop({{0, 1}}, false); panel_close(); CHECK(!g_open && !free_ && g_pops.empty() && !g_ask); key_ = false; frame(); CHECK(!g_open && !free_); key_ = true; frame(); frame(); CHECK(g_open && free_);      // the mod's switch
     for (auto& t : toasts_) CHECK(t.size() < 200);
     printf(g_bad ? "%d FAILED\n" : "ui test passed\n", g_bad);

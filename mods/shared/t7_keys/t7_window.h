@@ -8,7 +8,7 @@
 //
 // The window writes with SetSetting, so a mod only has to read its settings again: once a second, or at once with {.changed = &f}. Lists of machines: {.picks = &p}.
 // The switch of each mod is in its head; Frame() turns the mod off and on (Power() in t7_keys.h), so it runs in a mod that is off too.
-// One mod draws for all (Owner). When its window faults, the next one takes over. The window's own key is one line for all mods, mod_configs\t7_mods.ini.
+// A search line at the top finds a mod by its name, a key or the words of a key or setting. One mod draws for all (Owner). When its window faults, the next one takes over. The window's own key is one line for all mods, mod_configs\t7_mods.ini.
 #pragma once
 #include <cfloat>
 #include <initializer_list>
@@ -19,13 +19,15 @@
 namespace t7keys {
 constexpr char kFile[] = "t7_mods", kOwnKey[] = "hotkeys window", kOwnDefault[] = "Ctrl+`";      // free in the game, the loader, our mods: DESIGN.md. tools/our_mods.py reads this line
 constexpr float kPartW = 400, kGap = 22, kPad = 14;      // one column, between two, the edge. At scale 1
-constexpr int kMostSettings = 128, kMostPicks = 200;
+constexpr int kMostSettings = 128, kMostPicks = 200, kFindFrom = 8;      // so many mods have a search line
 struct Window {
     bool open, freed, broken, guest, play;
     ULONGLONG asked;                                      // when the others were last asked
     const Mod* owner;
-    List all;
-    Shown mods[33]; int n, total;
+    Table all;
+    Shown mods[kMostMods + 1]; int n, total;
+    char find[64]; int show[kMostMods + 1], shown;        // what is searched for, and which mods are left then
+    char found[64]; int wipe; bool top; ImGuiID field;    // found: as find was when it was last looked for. wipe: empty it in the next frames. top: back to the start of the list
     char key[64];
     ImGuiErrorRecoveryState recover;
     const Mod* unfold;                                    // whose settings show
@@ -37,7 +39,8 @@ struct Window {
     int drag; float to;                                   // the slider in hand
     ULONGLONG sure;                                       // the button for all defaults was pressed once
     const char* rival[kMostKeys];                         // for each key: the other mod that has it too
-    int half, half_n, half_parts; float keep, tall;       // where the columns split, how high the list is at least: both stay while it is open, so that a switch moves no other switch away
+    struct { const Mod* mod; int row; } warned[32]; int warnings;      // where such a line has shown: its place stays free when the other mod is switched off, or the switch under the mouse would move
+    int parts, cut[4], cut_n, cut_room; float keep, tall; // the columns and where they split, how high the list is at least: all stay while it is open, so that a switch moves no other switch away
     int again;                                            // a mod was switched: it follows in its own next frame, so look again in the next few
 };
 inline Window g_window = {.drag = -1};
@@ -45,7 +48,7 @@ inline Window g_window = {.drag = -1};
 inline void Show(bool on) {
     Window& w = g_window;
     w.open = on; w.asked = 0; w.edit = nullptr; w.inside = nullptr; w.said_mod = nullptr; w.drag = -1; w.sure = 0;
-    w.half = 0; w.keep = 0;
+    w.parts = 0; w.keep = 0; w.warnings = 0; w.find[0] = w.found[0] = 0; w.wipe = 0; w.top = true;
     if (w.freed != on) { w.freed = on; g_ml->FreeMouse(kFile, on); }
 }
 inline void Call(void (*open)()) { __try { open(); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
@@ -435,7 +438,9 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
         const int all = int((s.keys - g_key)) + r;
         const bool said = w.said_mod == mod && w.said_row == r && w.said[0];
         char also[160] = ""; if (all >= 0 && all < kMostKeys && w.rival[all]) snprintf(also, sizeof also, "%s uses this key too.", w.rival[all]);
-        if (also[0]) y += Words(dl, x0, y - std::floor(2 * k), right - x0, also, 12, dark::kRed) + std::floor(2 * k);
+        int place = 0; while (place < w.warnings && (w.warned[place].mod != mod || w.warned[place].row != r)) place++;
+        if (also[0] && place == w.warnings && place < (int)(sizeof w.warned / sizeof w.warned[0])) w.warned[w.warnings++] = {mod, r};
+        if (also[0] || place < w.warnings) y += Words(also[0] ? dl : nullptr, x0, y - std::floor(2 * k), right - x0, also[0] ? also : "x", 12, dark::kRed) + std::floor(2 * k);
         if (said) y += Words(dl, x0, y - std::floor(2 * k), right - x0, w.said, 12, dark::kWarn) + std::floor(2 * k);
     }
     if (const int n = on ? Count(mod, false) : 0) {
@@ -475,34 +480,85 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
     if (dl) ImGui::PopID();
     return std::floor(y - at.y);
 }
-inline float Part(int from, int to, ImVec2 at, float width, bool draw) {      // the mods from..to below each other
+inline float Part(int from, int to, ImVec2 at, float width, bool draw) {      // the mods from..to of those that show below each other
     float y = at.y;
-    for (int m = from; m < to; m++) { if (m > from) y += std::floor(9 * dark::S()); y += ModPart(m, ImVec2(at.x, y), width, draw); }
+    for (int m = from; m < to; m++) { if (m > from) y += std::floor(9 * dark::S()); y += ModPart(g_window.show[m], ImVec2(at.x, y), width, draw); }
     return y - at.y;
+}
+
+// ---- the search
+inline bool In(const char* s, const char* what, size_t n) { for (; s && *s; s++) if (!_strnicmp(s, what, n)) return true; return false; }
+inline bool IsKey(const char* keys, char c) {             // "- / Ctrl+K": one sign means the key itself, or nearly every mod would be found
+    for (const char* s = keys; s; ) { const char* const e = strstr(s, " / "); size_t n; const char* const b = Bare(s, e ? (size_t)(e - s) : strlen(s), &n); if (n == 1 && !_strnicmp(b, &c, 1)) return true; s = e ? e + 3 : nullptr; }
+    return false;
+}
+inline int Finds(const Shown& s, const char* what) {      // 1: this mod has every word of it, 2: one of them only in the settings that unfold here
+    int r = 1;
+    for (const char* p = what; *p; ) {
+        while (*p == ' ') p++;
+        size_t n = 0; while (p[n] && p[n] != ' ') n++;
+        if (!n) break;
+        bool is = n == 1 ? !_strnicmp(s.mod->name, p, 1) : In(s.mod->name, p, n);
+        for (int i = 0; i < s.count && i < s.mod->count && !is; i++) {
+            if (n == 1) { is = IsKey(s.keys[i], *p); continue; }
+            char shown[kKeyRoom]; Printed(s.keys[i], shown, sizeof shown);
+            is = In(s.mod->rows[i].what, p, n) || In(s.mod->rows[i].when, p, n) || In(s.keys[i], p, n) || In(shown, p, n);
+        }
+        if (!is && n > 1) for (int i = 0; const Setting* x = SettingAt(s.mod, i); i++) if ((x->kind == kOwn || Plain(s.mod, x)) && (In(x->label, p, n) || In(x->group, p, n))) { is = true; if (x->kind != kOwn) r = 2; break; }      // one in the mod's own window: its button is here
+        if (!is) return 0;
+        p += n;
+    }
+    return r;
+}
+inline bool Search() {                                    // which mods show. true: what is searched for has changed
+    Window& w = g_window;
+    int how = 0;
+    w.shown = 0;
+    for (int m = 0; m < w.n; m++) if (const int f = Finds(w.mods[m], w.find)) { w.show[w.shown++] = m; how = f; }
+    if (!strcmp(w.find, w.found)) return false;
+    memcpy(w.found, w.find, sizeof w.found); w.top = true; w.edit = nullptr;
+    if (w.shown == 1 && how == 2 && Switch(w.mods[w.show[0]].mod)) { w.unfold = w.mods[w.show[0]].mod; w.inside = nullptr; w.drag = -1; w.sure = 0; for (auto& v : w.value) v[0] = 0; w.asked = 0; }      // it is in its settings: open them
+    return true;
+}
+inline void Columns(float width, int room, float most) {  // how many, and where they are as even as can be, in the order of the names. What is unfolded does not count: nothing jumps
+    Window& w = g_window;
+    static float to[kMostMods + 2]; const int n = w.shown;
+    for (int i = 0; i < n; i++) to[i + 1] = to[i] + ModPart(w.show[i], ImVec2(0, 0), width, false, true) + std::floor(9 * dark::S());
+    const auto cut = [&](int parts) {
+        float best = FLT_MAX; w.cut[0] = 0; w.cut[1] = w.cut[2] = w.cut[3] = n;
+        for (int a = parts > 1 && n > 1 ? 1 : n; a <= n; a++) for (int b = parts > 2 ? a : n; b <= n; b++) {
+            const float x = to[a], y = to[b] - to[a], z = to[n] - to[b], t = x > y ? x > z ? x : z : y > z ? y : z;
+            if (t < best) { best = t; w.cut[1] = a; w.cut[2] = b; }
+        }
+        return best;
+    };
+    if (w.parts && w.parts <= room && w.find[0]) { cut(w.parts); return; }      // a search changes what is in the window, not the window
+    w.parts = room > 1 && w.n > 1 ? 2 : 1;
+    if (const float high = cut(w.parts); room > 2 && w.n > 2 && high > most) cut(w.parts = 3);      // only when two do not fit on the screen
 }
 inline void DrawWindow() {
 #ifdef T7_KEYS_TEST
     if (T7_KEYS_TEST) *(volatile int*)8 = 1;              // window_test: a fault of this one mod
 #endif
     Window& w = g_window;
-    const float k = dark::S(), pad = std::floor(kPad * k), gap = std::floor(kGap * k), bar = std::floor(14 * k), between = std::floor(9 * k);
+    const float k = dark::S(), pad = std::floor(kPad * k), gap = std::floor(kGap * k), bar = std::floor(14 * k);
     const ImVec2 screen = ImGui::GetIO().DisplaySize;
     const float most = std::floor(screen.y * 0.9f);
-    const int parts = w.n > 1 && screen.x >= (2 * kPartW + kGap + 2 * kPad + 60) * k ? 2 : 1;
+    int room = 1; while (room < 3 && screen.x >= ((room + 1) * kPartW + room * kGap + 2 * kPad + 60) * k) room++;
     float width = std::floor(kPartW * k); if (width > screen.x - 2 * pad - 20) width = screen.x - 2 * pad - 20;
-    if (!w.half || w.half_n != w.n || w.half_parts != parts) { w.half = w.half_n = w.n; w.half_parts = parts; if (parts == 2) {      // where the two columns are as even as can be, in the order of the names. What is unfolded does not count: nothing jumps
-        float each[33], all = 0, a = 0, best = FLT_MAX;
-        for (int i = 0; i < w.n; i++) all += (each[i] = ModPart(i, ImVec2(0, 0), width, false, true) + between);
-        for (int i = 1; i < w.n; i++) { a += each[i - 1]; const float t = a > all - a ? a : all - a; if (t < best) { best = t; w.half = i; } }
-    } }
-    const int half = w.half;
-    const float left = Part(0, half, ImVec2(0, 0), width, false), other = parts == 2 ? Part(half, w.n, ImVec2(0, 0), width, false) : 0, need = left > other ? left : other, tall = w.tall = need > w.keep ? need : w.keep;
     static constexpr char note[] = "Click a key to change it. Everything is saved right away.";
+    const bool finds = w.n >= kFindFrom; const float line = finds ? std::floor(28 * k) : 0, above = finds ? line + std::floor(9 * k) : 0;
+    float foot; { dark::Font f(dark::fLabel, dark::kSmall); foot = ImGui::CalcTextSize(note, nullptr, false, width).y; }
+    const float head = std::floor((dark::kBarH + dark::kTape + 9) * k), rest = head + above + foot + 2 * std::floor(9 * k);
+    if (const bool other = Search(); other || !w.parts || w.cut_n != w.n || w.cut_room != room) { Columns(width, room, most - rest); w.cut_n = w.n; w.cut_room = room; }
+    else if (w.cut[3] != w.shown) Columns(width, room, most - rest);      // a key or a switch changed what the search finds
+    const int parts = w.parts;
     const float inner = parts * width + (parts - 1) * gap;
-    float foot; { dark::Font f(dark::fLabel, dark::kSmall); foot = ImGui::CalcTextSize(note, nullptr, false, inner).y; }
-    const float head = std::floor((dark::kBarH + dark::kTape + 9) * k), rest = head + foot + 2 * std::floor(9 * k);
-    const bool scrolls = tall + rest > most;
-    const float list = scrolls ? most - rest : tall;
+    float need = 0; for (int i = 0; i < parts; i++) { const float h = Part(w.cut[i], i + 1 < parts ? w.cut[i + 1] : w.shown, ImVec2(0, 0), width, false); if (h > need) need = h; }
+    if (w.find[0] && w.tall > w.keep) w.keep = w.tall;    // the window stays as it was before the search
+    const float tall = w.tall = need > w.keep ? need : w.keep;
+    const float list = tall + rest > most ? most - rest : tall;
+    const bool scrolls = (w.find[0] ? need : tall) > list;
     dark::Look look;
     ImGui::SetNextWindowPos(ImVec2(screen.x * 0.5f, screen.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(std::floor(inner + 2 * pad + bar), std::floor(list + rest)));      // always with room for the scroll bar: unfolding does not move anything
@@ -513,19 +569,34 @@ inline void DrawWindow() {
         dark::Sheet();
         if (dark::Title("KEYS AND SETTINGS", "Close (Esc)")) Show(false);
         const ImVec2 at = ImGui::GetWindowPos();
-        ImGui::SetCursorScreenPos(ImVec2(at.x + pad, at.y + head));
+        if (finds && w.open) {
+            dark::Font f(dark::fLabel, 15); const ImVec2 p(at.x + pad, at.y + head);
+            ImGui::SetCursorScreenPos(p); ImGui::SetNextItemWidth(inner);
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(std::floor(9 * k), std::floor((line - ImGui::GetFontSize()) * 0.5f))); ImGui::SetNextItemAllowOverlap();
+            ImGui::InputTextWithHint("##find", "Find a mod, key or setting", w.find, sizeof w.find);
+            ImGui::PopStyleVar(); w.field = ImGui::GetItemID();
+            if (w.find[0]) {                              // an x empties it
+                const float c = 4.5f * k; const ImVec2 m(p.x + inner - line * 0.5f, p.y + line * 0.5f);
+                if (Hit("##empty", ImVec2(p.x + inner - line, p.y), ImVec2(p.x + inner, p.y + line))) w.wipe = 2;
+                const bool over = ImGui::IsItemHovered(); if (over) ImGui::SetMouseCursor(ImGuiMouseCursor_Arrow);
+                for (const float s : {-1.f, 1.f}) ImGui::GetWindowDrawList()->AddLine(ImVec2(m.x - c, m.y - s * c), ImVec2(m.x + c, m.y + s * c), over ? dark::kOrange : dark::kMuted, 2 * k);
+            }
+            if (w.wipe) { w.wipe--; w.find[0] = 0; }      // after the field: it would bring its own text back
+        }
         const bool child = w.open;
+        if (child) ImGui::SetCursorScreenPos(ImVec2(at.x + pad, at.y + head + above));
         if (child && ImGui::BeginChild("list", ImVec2(inner + bar, list), ImGuiChildFlags_None, scrolls ? ImGuiWindowFlags_AlwaysVerticalScrollbar : ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
             dark::Own();
+            if (w.top) { ImGui::SetScrollY(0); w.top = false; }
             const ImVec2 p = ImGui::GetCursorScreenPos();
-            Part(0, half, p, width, true);
-            if (parts == 2) Part(half, w.n, ImVec2(p.x + width + gap, p.y), width, true);
-            ImGui::SetCursorScreenPos(p); ImGui::Dummy(ImVec2(inner, tall));
+            for (int i = 0; i < parts; i++) Part(w.cut[i], i + 1 < parts ? w.cut[i + 1] : w.shown, ImVec2(p.x + i * (width + gap), p.y), width, true);
+            if (!w.shown) Words(ImGui::GetWindowDrawList(), p.x, p.y + 4 * k, 0, "Nothing found.", 15, dark::kMuted);
+            ImGui::SetCursorScreenPos(p); ImGui::Dummy(ImVec2(inner, w.find[0] ? need : tall));
         }
         if (child) ImGui::EndChild();
         dark::Font f(dark::fLabel, dark::kSmall);
         ImDrawList* const dl = ImGui::GetWindowDrawList();
-        const float y = at.y + head + list + std::floor(9 * k);
+        const float y = at.y + head + above + list + std::floor(9 * k);
         dl->AddRectFilled(ImVec2(at.x + pad, y - std::floor(4 * k)), ImVec2(at.x + pad + inner, y - std::floor(4 * k) + dark::Px(1)), dark::kRule);
         dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(at.x + pad, y), dark::kMuted, note, nullptr, inner);
     }
@@ -588,11 +659,12 @@ inline const Mod g_own = {sizeof(Mod), T7_KEYS_VERSION, kFile, "This window", kO
 inline int OwnText(int, char* out, int n) { return KeyTextOf(kFile, kOwnRow[0], out, n); }
 inline void Rivals() {                                    // which keys two of ours have. A mod's key that only shows a fixed text does not count
     Window& w = g_window;
-    static Tokens t[kMostKeys]; static const char* who[kMostKeys]; int n = 0;
-    for (int m = 0; m < w.n; m++) for (int r = 0; r < w.mods[m].count && n < kMostKeys; r++, n++) {
-        w.rival[n] = nullptr; who[n] = w.mods[m].mod->name; t[n] = {};
+    static Tokens t[kMostKeys]; static const char* who[kMostKeys]; const int n = w.total;
+    for (int m = 0; m < w.n; m++) for (int r = 0; r < w.mods[m].count; r++) {
+        const int at = (int)(w.mods[m].keys - g_key) + r; // its place in g_key, where ModPart looks: not the order of the names
+        w.rival[at] = nullptr; who[at] = w.mods[m].mod->name; t[at] = {};
         char all[256] = ""; const Row& row = w.mods[m].mod->rows[r];
-        if (row.setting) { g_ml->Setting(w.mods[m].mod->id, row.setting, all, sizeof all); t[n] = Split(all); }
+        if (row.setting) { g_ml->Setting(w.mods[m].mod->id, row.setting, all, sizeof all); t[at] = Split(all); }
     }
     for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) for (int i = 0; i < t[a].n; i++) for (int j = 0; j < t[b].n; j++)
         if (Same(t[a].t[i], t[b].t[j])) { w.rival[a] = who[b]; w.rival[b] = who[a]; }
@@ -607,7 +679,7 @@ inline void Refresh() {                                   // a few times a secon
     Everyone(&w.all);
     w.owner = Owner(&w.all);
     const t7::Palette* p = nullptr;
-    __try { for (uint32_t i = 0; i < w.all.count && i < 32 && !p; i++) if (p = Has(w.all.mods[i], &Mod::palette); p && p->size < sizeof(t7::Palette)) p = nullptr; }
+    __try { for (int i = 0; i < Number(&w.all) && !p; i++) if (p = Has(Nth(&w.all, i), &Mod::palette); p && p->size < sizeof(t7::Palette)) p = nullptr; }
     __except (EXCEPTION_EXECUTE_HANDLER) { p = nullptr; }
     dark::g_palette = p;
     if (w.owner != &g_me) return;
@@ -615,7 +687,7 @@ inline void Refresh() {                                   // a few times a secon
     if (!w.broken && !g_ml->Setting(kFile, kOwnKey, set, sizeof set)) w.broken = !g_ml->SetSetting(kFile, kOwnKey, "Ctrl+`   # Opens the window with the hotkeys of all t7 mods. \"none\" turns it off");      // the first start
     w.key[0] = 0; g_ml->KeyName(kFile, kOwnKey, w.key, sizeof w.key);
     if (!w.open) return;
-    Shown found[32]; w.n = Collect(&w.all, found, &w.total);
+    static Shown found[kMostMods]; w.n = Collect(&w.all, found, &w.total);
     for (int i = 0; i < w.n; i++) w.mods[i] = found[i];
     if (w.total < kMostKeys) { w.mods[w.n++] = {&g_own, g_key + w.total, 1}; OwnText(0, g_key[w.total++], kKeyRoom); }
     if (w.edit && !w.edit->count) w.edit = nullptr;       // it was turned off elsewhere
@@ -655,9 +727,10 @@ inline void Frame(uintptr_t site = 1) {
     if (!w.n) { w.asked = now; Refresh(); }
     ImGui::SetNextFrameWantCaptureMouse(true);            // beside the window too: a click or the wheel does nothing in the game
     const ImGuiID mine = ImHashStr("t7_mods_keys");      // one press of Esc closes one window, and the game does not see it (agent-docs/06, section 3)
-    if ((!typing || w.edit) && ImGui::TestKeyOwner(ImGuiKey_Escape, mine)) {
+    const bool finding = w.field && ImGui::GetActiveID() == w.field;      // its own text box
+    if ((!typing || w.edit || finding) && ImGui::TestKeyOwner(ImGuiKey_Escape, mine)) {
         ImGui::SetKeyOwner(ImGuiKey_Escape, mine, ImGuiInputFlags_LockUntilRelease);
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape, ImGuiInputFlags_None, mine)) { if (w.edit) w.edit = nullptr; else { Show(false); return; } }
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, ImGuiInputFlags_None, mine)) { if (finding) ImGui::ClearActiveID(); if (w.edit) w.edit = nullptr; else if (w.find[0]) w.wipe = 2; else { Show(false); return; } }
     }
     if (w.edit) { Catch(); Quiet(); }
     if (!w.asked) { w.asked = now; Refresh(); }

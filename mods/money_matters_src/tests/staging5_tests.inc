@@ -14,6 +14,7 @@ static void exe(const char* path) {
         {pay_at::kPeerCall, pay_at::kShare}, {respawn_at::kAskCall, respawn_at::kAsk}, {0xCF892E, respawn_at::kClass}, {0xCF89EB, respawn_at::kAway},
         {0xCF894C, respawn_at::kTaskHolds}, {0xEBF884, kLoadVolumes}, {0xEC67D2, 0x3D57B0}})
         if (g[site] != 0xE8 || rel(g, site) != to) { fails++; printf("FAIL call %X\n", site); }
+    CHECK(std::fabs(*(const float*)(g + kStepLength) - 1 / 60.f) < 1e-7f);
     // the numbers as the game's own code has them: where, in how many bytes, which
     static const struct { uint32_t at; int bytes; uint32_t is; } numbers[] = {
         {0xEBF961, 4, pay_at::kCrewCount}, {0xEBF99A, 4, kAccountBox}, {0xEBF9A9, 1, pay_at::kMoney}, {0xEBF9AE, 4, pay_at::kEarned},

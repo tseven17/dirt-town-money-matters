@@ -1,5 +1,5 @@
 // Writes down every text that Dear ImGui draws, with the edges of its letters, whoever draws it. Tests only: build.py puts one line into its copy of imgui_draw.cpp
-// for the test program, at the top of ImDrawList::AddText, where every text comes by.
+// for the test program, at the top of ImDrawList::AddText, where every text comes by. Two more, in AddRect and AddRectFilled, note the boxes.
 #pragma once
 #include "imgui.h"
 #include "imgui_internal.h"
@@ -12,6 +12,9 @@ namespace words {
 struct Word { const ImDrawList* dl; std::string t; ImVec4 ink, full, clip; float px; int alpha; };      // ink: the edges of the letters. full: the room it takes by its measured width
 inline bool on;
 inline std::vector<Word> seen;
+struct Box { const ImDrawList* dl; ImVec4 r; };         // a filled or framed rectangle: a bar, a box, a button
+inline std::vector<Box> boxes;
+inline void box(const ImDrawList* l, const ImVec2& a, const ImVec2& b) { if (!on) return; const ImVec4 c = l->_CmdHeader.ClipRect, r(std::max(a.x, c.x), std::max(a.y, c.y), std::min(b.x, c.z), std::min(b.y, c.w)); if (r.z > r.x && r.w > r.y) boxes.push_back({l, r}); }      // what is seen of it
 struct Note {
     ImDrawList* dl; ImFont* f; float px, wrap; ImVec2 at; ImU32 ink; const char *a, *b; ImVec4 clip; int from;
     Note(ImDrawList* l, ImFont* font, float size, const ImVec2& pos, ImU32 col, const char* begin, const char* end, float w, const ImVec4* fine)

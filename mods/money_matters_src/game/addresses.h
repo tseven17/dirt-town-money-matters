@@ -24,6 +24,7 @@ inline constexpr uint32_t kFree = 0x1CFA970;             // operator delete
 inline constexpr uint32_t kLoadOf = 0x11D6880;           // int (site, net id): the load's number, -1 none
 inline constexpr uint32_t kLoadMachine = 0x11D5460;      // machine* (site, load)
 inline constexpr uint32_t kLoadVolumes = 0xF585C0;       // {double* m3; n; cap}* (out, site, load): m3 by material, rocks too
+inline constexpr uint32_t kStepLength = 0x1D29710;       // float, s: how long a step is, 1/60 or with half-rate physics 1/30. The game sets it at its start, after this DLL is loaded
 }  // namespace rva
 // a line of the game's sale: 16 bytes, and the four after the number are not written: they hold whatever was there (0xF57290 reads 32 bits)
 struct SalePart { uint32_t material, unused; double tonnes; };

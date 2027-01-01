@@ -6,8 +6,8 @@
 #define NAME "money_matters"
 #endif
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 2,5,0,0
-PRODUCTVERSION 2,5,0,0
+FILEVERSION 2,6,0,0
+PRODUCTVERSION 2,6,0,0
 FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
 FILEFLAGS 0
 FILEOS VOS_NT_WINDOWS32
@@ -20,11 +20,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "T7"
             VALUE "FileDescription", "Money Matters, a mod for the game Dirt Town"
-            VALUE "FileVersion", "2.5"
+            VALUE "FileVersion", "2.6"
             VALUE "InternalName", NAME
             VALUE "OriginalFilename", NAME ".dll"
             VALUE "ProductName", "Money Matters"
-            VALUE "ProductVersion", "2.5"
+            VALUE "ProductVersion", "2.6"
             VALUE "Comments", "Source code: https://github.com/tseven17/dirt-town-money-matters"
         END
     END

@@ -2,6 +2,7 @@
 #pragma once
 #include "t7_keys/t7_window.h"
 #include "t7_offers.h"
+#include "t7_find.h"
 #include <initializer_list>
 #include <type_traits>
 
@@ -9,19 +10,20 @@ namespace t7offers {
 struct Found { const MapOffer* map = nullptr; const LiveOffer* live = nullptr; const SmallOffer* corner = nullptr; bool manager = false, old_manager = false; const DriveOffer* drive = nullptr; const MudOffer* mud = nullptr; };      // of the others. manager: the map is Road Manager's; old_manager: one from before 3.0, which has a small map and mini windows of its own
 // Road Manager from before 3.0 says nothing of itself in the chain. Its DLL is loaded and does not have the mark of the newer ones
 #define T7_ROAD_MANAGER_MARK "road_manager_3"
+// Found also when the loader runs it under another name (hot reload: mods\.cache\hot\road_manager.1.dll), and always the one for our game build. Asked at most every 5 seconds: without it that is 65 questions to Windows
 inline bool OldManager() {
-    for (const wchar_t* n : {L"road_manager.dll", L"road_manager_staging5.dll"})
-        if (const HMODULE h = GetModuleHandleW(n)) return !GetProcAddress(h, T7_ROAD_MANAGER_MARK);
-    return false;
+    static ULONGLONG next; static bool old;
+    if (const ULONGLONG now = GetTickCount64(); now >= next) { next = now + 5000; const HMODULE h = t7find::Mod("road_manager"); old = h && !GetProcAddress(h, T7_ROAD_MANAGER_MARK); }
+    return old;
 }
 inline Found Look(const char* self) {
     Found f;
-    t7keys::List all;
+    t7keys::Table all;
     f.old_manager = OldManager();
     if (!t7keys::Everyone(&all)) return f;
     __try {
-        for (uint32_t i = 0; i < all.count && i < 32; i++) {
-            const t7keys::Mod* m = all.mods[i];
+        for (int i = 0; i < t7keys::Number(&all); i++) {
+            const t7keys::Mod* m = t7keys::Nth(&all, i);
             const auto* o = (const Offers*)t7keys::Has(m, &t7keys::Mod::offers);
             if (!o || !m->id || !strcmp(m->id, self)) continue;
             const bool manager = !strcmp(m->id, "road_manager");

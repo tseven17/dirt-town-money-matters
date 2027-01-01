@@ -14,7 +14,7 @@
 //
 // The switch: the player turns each mod off and on in that window. Power() in DllMain, On() at the top of every hook and event: DESIGN.md, "Turning a mod off".
 //
-// Do not change Row, Mod, List, Place, Places or t7::Palette: older DLLs hold them. New fields go at the end of Mod, read only when size says they are there.
+// Do not change Row, Mod, List, Table, Place, Places or t7::Palette: older DLLs hold them. New fields go at the end of Mod, read only when size says they are there.
 #pragma once
 #include <atomic>
 #include <intrin.h>
@@ -28,12 +28,13 @@
 #include "../t7_cost.h"
 #include "../t7_palette.h"
 #ifndef T7_KEYS_VERSION
-#define T7_KEYS_VERSION 6                                 // raise it with every change to what is drawn. 4: the button and the window. 5: keys and settings are changed there. 6: the switch of each mod
+#define T7_KEYS_VERSION 7                                 // raise it with every change to what is drawn. 4: the button and the window. 5: keys and settings are changed there. 6: the switch of each mod. 7: room for more than 32 mods, the search
 #endif
 
 #define T7_KEYS_PLACES                                    // this file has Places: for the test, which mixes in older ones
 #define T7_KEYS_EVERYONE                                  // and Everyone()
 #define T7_KEYS_POWER                                     // and the switch
+#define T7_KEYS_TABLE                                     // and room for more than 32 mods
 namespace t7keys {
 struct Row { const char *setting, *fixed, *what, *when; };        // what: a few words. when: the small line under it, or ""
 struct List;
@@ -86,6 +87,13 @@ struct Mod {
     const char* (*later)();                               // null, or: a short line about what the switch changes only at the next start of the game or map. It gives null while nothing is open
 };
 struct List { uint32_t size, count; const Mod* mods[32]; };
+// DLLs from before version 7 know only List and put themselves in its 32 places. Newer ones see by its size that there is more behind it, and use that: DESIGN.md, 2
+constexpr int kFirst = 32, kRest = 96, kMostMods = kFirst + kRest;
+struct Table : List { uint32_t more, none; const Mod* rest[kRest]; };
+static_assert(sizeof(List) == 264 && sizeof(Table) == 1040);
+inline Table Empty() { Table t = {}; t.size = sizeof t; return t; }
+inline int Number(const List* l) { return (int)(l->count < kFirst ? l->count : kFirst) + (l->size < sizeof(Table) ? 0 : (int)(((const Table*)l)->more < kRest ? ((const Table*)l)->more : kRest)); }      // of the mods in it
+inline const Mod* Nth(const List* l, int i) { const int n = (int)(l->count < kFirst ? l->count : kFirst); return i < n ? l->mods[i] : ((const Table*)l)->rest[i - n]; }
 
 constexpr uint64_t kAskA = 0x54374B4559533031, kAskB = 0x9D21C0E7A45B1F63, kDone = kAskA + 1;      // "T7KEYS01": one of ours is asking, not the game
 // kCall: the page's call of GetCursorScreenPos right before DEVICES, its first section. Then its functions, then where it keeps its values (from its rsp)
@@ -105,9 +113,9 @@ inline const MLApi* g_ml;
 inline Mod g_me;
 inline Ask g_next;
 inline bool g_off;
-constexpr int kMostKeys = 256, kKeyRoom = 128;
+constexpr int kMostKeys = 512, kKeyRoom = 128;
 inline char g_key[kMostKeys][kKeyRoom];                   // all keys of this frame, read before anything is drawn
-inline const Mod* g_bad[32];                              // mods whose keys could not be read: left out until the next start
+inline const Mod* g_bad[kMostMods];                              // mods whose keys could not be read: left out until the next start
 inline int g_bads;
 inline uint8_t g_fold[16];                                // stands in for the page's own fold bits (+8): what we fold never gets into the game's settings
 inline int g_folds_seen = 1;
@@ -150,7 +158,8 @@ inline std::atomic<bool> g_on{true};
 // Is this mod on? The first line of every hook and event: if (!t7keys::On()) return g_next(...). One look at a byte. It only changes between two frames,
 // never while a hook of the main thread runs. What a hook has lent the game it gives back without asking
 inline bool On() { return g_on.load(std::memory_order_relaxed); }
-inline struct { const char* id; void (*turned)(bool on); const char* (*later)(); bool want = true, file = true; ULONGLONG read; Mod full; } g_power;      // file: as the setting was when it was last read
+struct PowerState { const char* id; void (*turned)(bool on); const char* (*later)(); bool want = true, file = true; ULONGLONG read; Mod full; };      // file: as the setting was when it was last read
+inline PowerState g_power;
 inline bool PowerSetting() {
     char v[32] = "";
     g_ml->Setting(g_power.id, kPower, v, sizeof v);
@@ -205,19 +214,35 @@ template <class T> T Has(const Mod* m, T Mod::* field) { return m->size >= (size
 // The one mod that draws the button and the window: of those that can, the one with the newest file, then the first in the chain. The same for whoever asks
 inline const Mod* Owner(const List* list) {
     const Mod* best = nullptr;
-    for (uint32_t i = 0; i < list->count && i < 32; i++) if (Has(list->mods[i], &Mod::board) && (!best || list->mods[i]->version > best->version)) best = list->mods[i];
+    for (int i = 0; i < Number(list); i++) if (const Mod* m = Nth(list, i); Has(m, &Mod::board) && (!best || m->version > best->version)) best = m;
     return best;
+}
+inline bool Gives(const Mod* m) { return Has(m, &Mod::places) || Has(m, &Mod::palette) || Has(m, &Mod::offers); }      // other mods look for this one
+// This mod puts itself in the table of whoever asks
+inline void Enter(List* l) {
+    if (l->size >= sizeof(Table)) { Table* const t = (Table*)l; if (t->more < kRest) t->rest[t->more++] = &g_me; return; }
+    if (l->count < kFirst) { l->mods[l->count++] = &g_me; return; }
+    // An older DLL asks and its places are full. It has to see who draws, or there would be two windows, and who has something for others. One of the rest makes room.
+    // The order of those that stay is kept: it decides who draws (Owner)
+    const Mod* const draws = Owner(l);
+    const bool mine = g_me.board && (!draws || g_me.version > draws->version);
+    if (!mine && !Gives(&g_me)) return;
+    int out = -1;
+    for (int i = 0; i < kFirst; i++) if (!Gives(l->mods[i]) && (mine || l->mods[i] != draws)) out = i;
+    if (out < 0) { if (!mine) return; out = kFirst - 1; }
+    memmove(&l->mods[out], &l->mods[out + 1], (kFirst - 1 - out) * sizeof l->mods[0]);
+    l->mods[kFirst - 1] = &g_me;
 }
 // All mods of the list by name, each with its keys as they are now, in g_key. The number of mods; total: of their keys
 struct Shown { const Mod* mod; char (*keys)[kKeyRoom]; int count; };      // count: of these keys. The mod's own can change before the next look
-inline int Collect(const List* list, Shown (&out)[32], int* total) {
+inline int Collect(const List* list, Shown (&out)[kMostMods], int* total) {
     int n = 0; *total = 0;
-    for (uint32_t i = 0; i < list->count && i < 32; i++) {
-        const Mod* m = list->mods[i];
+    for (int i = 0; i < Number(list); i++) {
+        const Mod* m = Nth(list, i);
         bool bad = false;
         for (int b = 0; b < g_bads; b++) bad |= g_bad[b] == m;
         if (bad || m->count < 0 || (!m->count && !Has(m, &Mod::settings) && !Has(m, &Mod::power)) || m->count > kMostKeys - *total) continue;
-        if (!Keys(m, g_key + *total)) { if (g_bads < 32) g_bad[g_bads++] = m; g_ml->Log(g_me.id, "the keys of one mod could not be read: it is missing in the list of keys until the next start"); continue; }
+        if (!Keys(m, g_key + *total)) { if (g_bads < kMostMods) g_bad[g_bads++] = m; g_ml->Log(g_me.id, "the keys of one mod could not be read: it is missing in the list of keys until the next start"); continue; }
         int k = n++;
         for (; k && _stricmp(out[k - 1].mod->name, m->name) > 0; k--) out[k] = out[k - 1];
         out[k] = {m, g_key + *total, m->count}; *total += m->count;
@@ -235,7 +260,7 @@ inline void Draw(uint8_t* page, const List* list) {
     void* const dl = At<void*>(page, kDrawList);
     if (!(fs > 4 && fs < 200 && width > 10 * fs && room > fs) || !dl) return;
 
-    Shown mods[32]; int total;
+    Shown mods[kMostMods]; int total;
     const int n = Collect(list, mods, &total);
     if (!n) return;
     const int theirs = At<int>(At<uint8_t*>(page, kFolds), 8);     // OPEN ALL and FOLD ALL of the page count for this section too
@@ -284,7 +309,7 @@ inline void Draw(uint8_t* page, const List* list) {
 
 inline void Section(uint8_t* page, const List* l) {
     const Mod* best = &g_me;
-    for (uint32_t i = 1; i < l->count; i++) if (l->mods[i]->version > best->version) best = l->mods[i];
+    for (int i = 0; i < Number(l); i++) if (Nth(l, i)->version > best->version) best = Nth(l, i);
     best->draw(page, l);
 }
 // After a fault: the page splits the same draw list again right after us. Left split, it would lose all it drew so far in this frame
@@ -300,13 +325,13 @@ inline void Guarded(uint8_t* page, const List* l) {
 }
 __declspec(noinline) inline uint64_t OnCursor(uint64_t a, List* l, uint64_t b) {
     if (a == kAskA && b == kAskB) {                       // another of ours collects
-        if (l->count < 32) l->mods[l->count++] = &g_me;
+        Enter(l);
         return g_next(a, l, b);
     }
     if (a == kDone && b == kAskB) return g_next(a, l, b);  // do not draw: the compiler turns these calls into jumps, so the return address alone does not tell
     if (g_off || _ReturnAddress() != g_ml->game + kCall + 5) return g_next(kDone, nullptr, kAskB);
     // The first of ours: the game called it itself. The chain is walked once, as without us: another author's hook in it may draw something too
-    List all = {sizeof(List), 1, {&g_me}};
+    Table all = Empty(); Enter(&all);
     g_next(kAskA, &all, kAskB);
     Guarded((uint8_t*)_AddressOfReturnAddress() + 8, &all);
     return Fn<uint64_t (*)()>(kCursor)();
@@ -320,18 +345,22 @@ inline const Places* FindPlaces() {
         const uint8_t* const call = g_ml->game + kCall;
         if (*call != 0xE8) return nullptr;
         int32_t to; memcpy(&to, call + 1, 4);
-        List all = {sizeof(List), 0, {}};
+        Table all = Empty();
         ((Ask)(call + 5 + to))(kAskA, &all, kAskB);
-        for (uint32_t i = 0; i < all.count && i < 32; i++)
-            if (const Places* p = Has(all.mods[i], &Mod::places); p && p->size >= sizeof(Places)) return p;
+        for (int i = 0; i < Number(&all); i++)
+            if (const Places* p = Has(Nth(&all, i), &Mod::places); p && p->size >= sizeof(Places)) return p;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {}
     return nullptr;
 }
 // All of ours that are loaded, this mod too, each with its rows: a mod that wants to know who else has a key asks here and needs no list of the others.
-// Inside the frame only, as above. Their rows are in their DLLs: read them guarded
-inline bool Everyone(List* all) {
-    *all = {sizeof(List), 0, {}};
+// Inside the frame only, as above. Their rows are in their DLLs: read them guarded.
+//
+//     t7keys::Table all;
+//     if (t7keys::Everyone(&all)) for (int i = 0; i < t7keys::Number(&all); i++) ... t7keys::Nth(&all, i)
+//
+// With a List, as it was before version 7, 32 at most are in it: those that have something for others, and some of the rest
+inline bool AskAll(List* all) {
     if (!g_next || g_off) return false;
     __try {
         const uint8_t* const call = g_ml->game + kCall;
@@ -340,13 +369,15 @@ inline bool Everyone(List* all) {
         ((Ask)(call + 5 + to))(kAskA, all, kAskB);
         return true;
     }
-    __except (EXCEPTION_EXECUTE_HANDLER) { all->count = 0; return false; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+inline bool Everyone(Table* all) { *all = Empty(); if (AskAll(all)) return true; *all = Empty(); return false; }
+inline bool Everyone(List* all) { *all = {sizeof(List), 0, {}}; if (AskAll(all)) return true; all->count = 0; return false; }
 // Dark Mode's colors, or null. As FindPlaces(); a mod with t7_window.h need not ask, Frame() does
 inline const t7::Palette* FindPalette() {
-    List all;
+    Table all;
     if (Everyone(&all)) __try {
-        for (uint32_t i = 0; i < all.count && i < 32; i++) if (const t7::Palette* p = Has(all.mods[i], &Mod::palette); p && p->size >= sizeof(t7::Palette)) return p;
+        for (int i = 0; i < Number(&all); i++) if (const t7::Palette* p = Has(Nth(&all, i), &Mod::palette); p && p->size >= sizeof(t7::Palette)) return p;
     }
     __except (EXCEPTION_EXECUTE_HANDLER) {}
     return nullptr;

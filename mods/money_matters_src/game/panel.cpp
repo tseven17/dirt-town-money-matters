@@ -66,6 +66,29 @@ std::string cut(const std::string& s, float width) {     // to a width, with dot
     return o + "...";
 }
 using dark::Tip;
+// how large a text can be so that it is not wider than room; as large as size, never below least
+float fits(ImFont* font, float size, float least, float room, const char* text) {
+    for (; size > least; size -= 0.5f) { dark::Font f(font, size); if (ImGui::CalcTextSize(text).x <= room) break; }
+    return size;
+}
+std::string dots(const std::string& s, size_t most) { return s.size() <= most ? s : clip(s, most - 3) + "..."; }       // a name for a sentence
+std::string capitals(std::string s) { for (char& c : s) if (c >= 'a' && c <= 'z') c -= 32; return s; }
+float wide(const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; }       // in the font that is on
+float wide(ImFont* font, float size, const std::string& t) { dark::Font f(font, size); return wide(t); }
+// a button over the whole width or w: its words get smaller until they fit, then dots
+bool button(const std::string& text, float w, bool selected, float size, float height = 0) {
+    const float room = w - 8 * dark::S();
+    size = fits(dark::fBold, size, 9, room, capitals(text).c_str());
+    std::string t;
+    { dark::Font f(dark::fBold, size); t = cut(capitals(text), room); }
+    return dark::Button(t.c_str(), ImVec2(w, 0), selected, size, height);
+}
+// a heading that may hold a name of any length
+void heading(const std::string& text) {
+    std::string t;
+    { dark::Font f(dark::fBold, dark::kSmall); t = cut(capitals(dots(text, 60)), ImGui::GetContentRegionAvail().x - 10 * dark::S()); }
+    dark::Sub(t.c_str());
+}
 // one line: text left, value right, dots between; true when clicked
 bool line(int id, const std::string& left, const std::string& right, bool strong, bool click, const char* hint = nullptr) {
     const float k = dark::S(), h = std::floor(25 * k);
@@ -83,7 +106,8 @@ bool line(int id, const std::string& left, const std::string& right, bool strong
         }
     } else ImGui::Dummy(ImVec2(full, h));
     float rw;
-    { dark::Font f(dark::fMonoBold, dark::kMono); const ImVec2 t = ImGui::CalcTextSize(right.c_str()); rw = t.x;
+    const float lw = wide(strong ? dark::fBold : dark::fLabel, dark::kLabel, left);       // the value gets smaller before the words on the left lose letters
+    { dark::Font f(dark::fMonoBold, fits(dark::fMonoBold, dark::kMono, 10, full - 30 * k - std::min(lw + 1, full * 0.5f), right.c_str())); const ImVec2 t = ImGui::CalcTextSize(right.c_str()); rw = t.x;
       dl->AddText(ImVec2(p.x + full - t.x - 4 * k, p.y + (h - t.y) * 0.5f), dark::kInk, right.c_str()); }
     dark::Font f(strong ? dark::fBold : dark::fLabel, dark::kLabel);
     const std::string l = cut(left, full - rw - 30 * k);
@@ -125,6 +149,9 @@ void rows(const std::vector<Row>& v) {
     if (v.empty()) { dark::Note("Nothing delivered yet. Drive a load onto a selling point or fill the load-out."); return; }
     const float k = dark::S(), h = std::floor(41 * k);
     const bool many = v.size() > 8;
+    float tw = 56 * k;                                   // the room for the tonnes at the end of the bars: as wide as the widest
+    double most = 0;                                     // the longest bar
+    { dark::Font f(dark::fMono, 12.5f); for (auto& r : v) { tw = std::max(tw, wide(fmt("%.0f t", r.tonnes))); most = std::max(most, r.money); } tw += 6 * k; }
     if (many) { ImGui::BeginChild("##rows", ImVec2(0, std::ceil((h + ImGui::GetStyle().ItemSpacing.y) * 8))); dark::Own(); }
     for (int i = 0; i < (int)v.size(); i++) {
         const Row& r = v[i];
@@ -151,15 +178,15 @@ void rows(const std::vector<Row>& v) {
         { dark::Font f(dark::fMonoBold, 17); const std::string m = money_text(glide("m" + r.id, r.money, 0, 6)); const ImVec2 s = ImGui::CalcTextSize(m.c_str()); mw = s.x;
           dl->AddText(ImVec2(right - s.x, p.y + 4 * k), dark::kInk, m.c_str()); }
         float nw;
-        { dark::Font f(dark::fBold, 17); const std::string n = cut(r.name, right - x - mw - (me ? 50 : 12) * k); nw = ImGui::CalcTextSize(n.c_str()).x;
+        { dark::Font f(dark::fBold, 17); const std::string n = cut(r.name, right - x - mw - (me ? 50 : 22) * k); nw = ImGui::CalcTextSize(n.c_str()).x;
           dl->AddText(ImVec2(x, p.y + 3 * k), dark::kInk, n.c_str()); }
         if (me) tag(dl, ImVec2(x + nw + 7 * k, p.y + 5 * k), "YOU");
         else if (g_view.online.count(r.id)) dl->AddCircleFilled(ImVec2(x + nw + 9 * k, p.y + 13 * k), 3.5f * k, dark::kGood, 12);
-        const float y = p.y + 25 * k, tw = 62 * k, bar = right - tw - x;                // earnings next to the leader's
+        const float y = p.y + 25 * k, bar = right - tw - x;                // earnings next to the leader's
         { dark::Font f(dark::fMono, 12.5f); const std::string t = fmt("%.0f t", r.tonnes); const ImVec2 s = ImGui::CalcTextSize(t.c_str());
           dl->AddText(ImVec2(right - s.x, y - 3 * k), dark::kMuted, t.c_str()); }
         dl->AddRectFilled(ImVec2(x, y), ImVec2(x + bar, y + 7 * k), dark::Col(dark::kInk, 0.10f));
-        const float part = (float)glide("b" + r.id, v[0].money > 0 ? r.money / v[0].money : 0, 0, 7);
+        const float part = (float)glide("b" + r.id, most > 0 ? r.money / most : 0, 0, 7);
         if (part > 0) dl->AddRectFilled(ImVec2(x, y), ImVec2(x + std::max(2 * k, bar * part), y + 7 * k), me ? dark::kOrange : dark::Col(dark::kInk, 0.72f));
     }
     if (many) ImGui::EndChild();
@@ -202,6 +229,9 @@ void ores(const Ores& all, const Board* of) {
         dl->AddRectFilled(ImVec2(p.x + full * a * out, p.y + 2 * k), ImVec2(p.x + full * b * out, p.y + 14 * k), ore_ink(o.name));
     }
     ImGui::Dummy(ImVec2(full, 15 * k));
+    float tw = 0, mw = 0;                                // the columns are as wide as the widest in them, and the name gets the rest
+    { dark::Font f(dark::fMonoBold, 14.5f); for (auto& o : v) { tw = std::max(tw, wide(fmt("%.1f t", o.tonnes))); mw = std::max(mw, wide(money_text(o.value))); } }
+    const float tons = full - mw - 18 * k;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     for (auto& o : v) {
         p = ImGui::GetCursorScreenPos();
@@ -212,10 +242,10 @@ void ores(const Ores& all, const Board* of) {
             if (!who.empty()) Tip(who.c_str());
         }
         dl->AddRectFilled(ImVec2(p.x + 1 * k, p.y + 5 * k), ImVec2(p.x + 11 * k, p.y + 15 * k), ore_ink(o.name));
-        { dark::Font f(dark::fLabel, 15.5f); dl->AddText(ImVec2(p.x + 18 * k, p.y + 1 * k), dark::kInk, cut(o.name, full * 0.42f).c_str()); }
+        { const float room = tons - tw - 26 * k, size = fits(dark::fLabel, 15.5f, 12.5f, room, o.name.c_str()); dark::Font f(dark::fLabel, size); dl->AddText(ImVec2(p.x + 18 * k, p.y + (16.5f - size) * k), dark::kInk, cut(o.name, room).c_str()); }
         dark::Font f(dark::fMonoBold, 14.5f);
         const std::string t = fmt("%.1f t", o.tonnes), m = money_text(o.value);
-        dl->AddText(ImVec2(p.x + full * 0.70f - ImGui::CalcTextSize(t.c_str()).x, p.y + 3 * k), dark::kMuted, t.c_str());
+        dl->AddText(ImVec2(p.x + tons - wide(t), p.y + 3 * k), dark::kMuted, t.c_str());
         dl->AddText(ImVec2(p.x + full - 4 * k - ImGui::CalcTextSize(m.c_str()).x, p.y + 3 * k), dark::kInk, m.c_str());
     }
     ImGui::PopStyleVar();
@@ -246,11 +276,6 @@ void board(const Board& b, bool live = false) {
         dark::Sub("What was delivered");
         ores(ores_of(b), &b);
     }
-}
-// how large a text can be so that it is not wider than room; as large as size, never below least
-float fits(ImFont* font, float size, float least, float room, const char* text) {
-    for (; size > least; size -= 0.5f) { dark::Font f(font, size); if (ImGui::CalcTextSize(text).x <= room) break; }
-    return size;
 }
 // from the top of a line in the font that is on to the top and to the end of its figures and capitals
 ImVec2 figures() {
@@ -299,19 +324,20 @@ void stamp(const char* over, const std::string& text, const std::string& under) 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const ImU32 ink = dark::Col(dark::kOrange, 0.9f);
-    std::string up = text;
-    for (char& c : up) if (c >= 'a' && c <= 'z') c -= 32;
+    std::string up = capitals(text), below = under;
+    const float room = full - 60 * k;
     const int first = dl->VtxBuffer.Size;
     float w, size = 24;
     ImVec2 s;
-    for (;; size -= 1) { dark::Font f(dark::fBlack, size); s = ImGui::CalcTextSize(up.c_str()); if (s.x <= full - 60 * k || size <= 12) break; }
-    { dark::Font f(dark::fBlack, 11.5f); w = std::max({s.x, ImGui::CalcTextSize(over).x, ImGui::CalcTextSize(under.c_str()).x}) + 30 * k; }
+    size = fits(dark::fBlack, size, 12, room, up.c_str());
+    { dark::Font f(dark::fBlack, size); up = cut(up, room); s = ImGui::CalcTextSize(up.c_str()); }
+    { dark::Font f(dark::fBlack, 11.5f); below = cut(below, room); w = std::max({s.x, ImGui::CalcTextSize(over).x, wide(below)}) + 30 * k; }
     const float x = p.x + (full - w) * 0.5f, y = p.y + 9 * k, h = 65 * k;
     dl->AddRect(ImVec2(x, y), ImVec2(x + w, y + h), ink, 5 * k, 0, 2.6f * k);
     dl->AddRect(ImVec2(x + 4 * k, y + 4 * k), ImVec2(x + w - 4 * k, y + h - 4 * k), ink, 3 * k, 0, 1.1f * k);
     { dark::Font f(dark::fBlack, 11); const float t = ImGui::CalcTextSize(over).x; dl->AddText(ImVec2(x + (w - t) * 0.5f, y + 7 * k), ink, over); }
     { dark::Font f(dark::fBlack, size); dl->AddText(ImVec2(x + (w - s.x) * 0.5f, y + 18 * k + (26 * k - s.y) * 0.5f), ink, up.c_str()); }
-    { dark::Font f(dark::fBlack, 11.5f); const float t = ImGui::CalcTextSize(under.c_str()).x; dl->AddText(ImVec2(x + (w - t) * 0.5f, y + 45 * k), ink, under.c_str()); }
+    { dark::Font f(dark::fBlack, 11.5f); dl->AddText(ImVec2(x + (w - wide(below)) * 0.5f, y + 45 * k), ink, below.c_str()); }
     // it comes down on the card a moment after the card is there
     const float t = g_moving ? std::min(1.0f, std::max(0.0f, (float)(ImGui::GetTime() - g_turned - 0.35) / 0.16f)) : 1;
     const float grow = 1 + 0.9f * (1 - t) * (1 - t), lean = -0.035f - 0.12f * (1 - t), co = grow * std::cos(lean), si = grow * std::sin(lean);
@@ -333,7 +359,8 @@ void versus(const char* what, double mine, double theirs, const std::string& m, 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p = ImGui::GetCursorScreenPos();
     ImGui::Dummy(ImVec2(full, 29 * k));
-    { dark::Font f(dark::fMonoBold, 14.5f);
+    const float room = (full - wide(dark::fBold, 11, what)) * 0.5f - 6 * k;       // beside the words in the middle
+    { dark::Font f(dark::fMonoBold, std::min(fits(dark::fMonoBold, 14.5f, 8, room, m.c_str()), fits(dark::fMonoBold, 14.5f, 8, room, t.c_str())));
       dl->AddText(p, mine >= theirs ? dark::kOrange : dark::kInk, m.c_str());
       dl->AddText(ImVec2(p.x + full - ImGui::CalcTextSize(t.c_str()).x, p.y), dark::kInk, t.c_str()); }
     { dark::Font f(dark::fBold, 11); dl->AddText(ImVec2(p.x + (full - ImGui::CalcTextSize(what).x) * 0.5f, p.y + 2 * k), dark::kMuted, what); }
@@ -410,7 +437,7 @@ void profile(const std::string& id) {
         static const Profile nobody;
         auto m = g_view.profiles.find(g_view.me);
         const Profile& me = m == g_view.profiles.end() ? nobody : m->second;
-        dark::Sub(clip("You against " + name, 60).c_str());
+        heading("You against " + name);
         versus("THIS GAME", my_here, here, money_text(my_here), money_text(here));
         versus("ALL GAMES", mine.money, p.money, money_text(mine.money), money_text(p.money));
         versus("BIGGEST LOAD", std::max(mine.best, me.best_sale), std::max(all.best, p.best_sale), money_text(std::max(mine.best, me.best_sale)), money_text(std::max(all.best, p.best_sale)));
@@ -512,10 +539,15 @@ void contest_page() {
     if (g_view.no_host_mod) { dark::Note("The host runs the contests, and this host has no Money Matters."); return; }
     static const char* const goals[] = {"Most money", "Most tonnes", "Biggest load"};
     if (const int hit = dark::ButtonRow(goals, goal, 50); hit >= 0) goal = hit;
-    for (int i = 0; i < (int)g_view.ores.size(); i++) {
-        if (i) ImGui::SameLine(0, 5 * k);
-        const float w = std::floor((full - 5 * k * (g_view.ores.size() - 1)) / g_view.ores.size());
-        if (dark::Button(("Most " + g_view.ores[i]).c_str(), ImVec2(w, 0), goal == 3 + i, dark::kCaps * 0.88f, std::floor(26 * k))) goal = 3 + i;
+    const int n = (int)g_view.ores.size();
+    const float third = std::floor((full - 5 * k * (n - 1)) / std::max(1, n));
+    bool beside = true;                                  // one beside the other, or with long names one below the other
+    for (auto& o : g_view.ores) beside &= wide(dark::fBold, 10, capitals("Most " + o)) <= third - 8 * k;
+    for (int i = 0; i < n; i++) {
+        if (i && beside) ImGui::SameLine(0, 5 * k);
+        ImGui::PushID(70 + i);
+        if (button("Most " + g_view.ores[i], beside ? third : full, goal == 3 + i, dark::kCaps * 0.88f, std::floor(26 * k))) goal = 3 + i;
+        ImGui::PopID();
     }
     static const char* const times[] = {"10 minutes", "20 minutes", "30 minutes"};
     if (const int hit = dark::ButtonRow(times, minutes, 60); hit >= 0) minutes = hit;
@@ -552,7 +584,7 @@ void pay_lines() {                                        // the host's rule: wh
     }
     if (!g_view.pay || g_view.shared.empty()) return;
     std::string t = "Still paid a share of everything, until they have Money Matters 1.2 or newer: ";
-    for (size_t i = 0; i < g_view.shared.size(); i++) t += (i ? ", " : "") + clip(g_view.shared[i], 40);
+    for (size_t i = 0; i < g_view.shared.size(); i++) t += (i ? ", " : "") + dots(g_view.shared[i], 40);
     dark::Note((t + ".").c_str());
 }
 void respawn_lines() {                                   // the host's rule for Backspace and the station's RESPAWN
@@ -603,7 +635,7 @@ void upgrades_page() {
         else if (!u.here.empty() && u.used) dark::Note(("In this machine now: " + u.here + ".").c_str());
         const std::string offer = u.price > 0 ? "Level " + std::to_string(u.level + 1) + ", " + u.next + ": " + money_text(u.price) : "";
         static ULONGLONG calm;                           // a double click is one purchase
-        if (u.can_buy) { if (dark::Button(offer.c_str(), ImVec2(full, 0), false, dark::kCaps * 0.88f) && GetTickCount64() >= calm) { calm = GetTickCount64() + 1000; upgrades_buy(i); } }
+        if (u.can_buy) { if (button(offer, full, false, dark::kCaps * 0.88f) && GetTickCount64() >= calm) { calm = GetTickCount64() + 1000; upgrades_buy(i); } }
         else if (!offer.empty()) {
             dark::Note((offer + (work && u.why != told && !u.why.empty() ? ". " + u.why + "." : "")).c_str());
             if (!open) told = u.why;
@@ -617,7 +649,7 @@ void earlier() {
     for (auto& o : g_view.past) if (o.uid == g_board) b = &o;
     if (b) {
         static std::string sure;                     // the board the first click was for
-        dark::Sub((clip(b->map, 44) + ", " + day(b->last)).c_str());
+        heading(dots(b->map, 44) + ", " + day(b->last));
         board(*b);
         if (dark::Button("Back", ImVec2(0, 0), false)) { g_board.clear(); sure.clear(); turn(); return; }
         ImGui::SameLine();
@@ -653,7 +685,7 @@ void opened() {
     }
     if (g_page == Page::Now) {
         badge_strip();
-        dark::Sub(clip(g_view.now.map, 60).c_str());
+        heading(g_view.now.map);
         board(g_view.now, true);
         if (g_view.now.rows.size() <= 1 && my_money() > 0.5) best_game(my_money());   // nothing earned here yet: only this game's $0
         if (g_view.no_host_mod) dark::Note("The host has no Money Matters: this board starts when you join, and nobody is named for the load-out's trucks.");
@@ -698,7 +730,7 @@ void small_sheet() {
     const Row* who = nullptr;                             // the latest delivery, for a few seconds
     for (auto& r : v) if (glow(r.id) > 0 && (!who || g_gains[r.id].at > g_gains[who->id].at)) who = &r;
     static bool more;                                    // something hangs under it
-    float x = a.x + 8 * k;
+    float x = a.x + 8 * k, need = 0;                     // need: how wide the slip and what hangs under it want to be
     if (mine >= 0) {
         if (const float g = glow(v[mine].id); g > 0) dl->AddRectFilled(a, ImVec2(a.x + s.x, a.y + h), dark::Col(dark::kGold, 0.22f * g), dark::kRound * k, more ? ImDrawFlags_RoundCornersTop : 0);
         medal(dl, ImVec2(x + 8.5f * k, a.y + h * 0.5f), 8.5f * k, v[mine].money > 0.5 ? mine + 1 : 0);
@@ -719,7 +751,7 @@ void small_sheet() {
         dl->AddText(ImVec2(b + 8 * k, y - t.y * 0.5f), dark::kOnOrange, g_key.c_str());
         const float r = a.x + s.x - 11 * k;
         dl->AddTriangleFilled(ImVec2(r - 3 * k, y - 4.5f * k), ImVec2(r + 3.5f * k, y), ImVec2(r - 3 * k, y + 4.5f * k), dark::kOnOrange);
-        g_small_w = std::ceil((x - a.x + w) / k);
+        need = x - a.x + w;
     }
     ImGui::Dummy(ImVec2(1, h - 16 * k));                   // the window adds 8 above and below
     const float up = (float)glide("gain", who != nullptr, 0, 12);
@@ -732,7 +764,7 @@ void small_sheet() {
         const float drop = 20 * k * up, y = a.y + h;
         dl->PushClipRect(ImVec2(a.x, y), ImVec2(a.x + s.x, y + drop));
         dl->AddRectFilled(ImVec2(a.x, y), ImVec2(a.x + s.x, y + drop), dark::kGold, 5 * k, race ? ImDrawFlags_RoundCornersNone : ImDrawFlags_RoundCornersBottom);
-        { dark::Font f(dark::fBlack, 12.5f); dl->AddText(ImVec2(a.x + 8 * k, y + 3 * k), dark::kPaper, cut(said, s.x - 16 * k).c_str()); }
+        { dark::Font f(dark::fBlack, 12.5f); if (who) need = std::max(need, wide(said) + 17 * k); dl->AddText(ImVec2(a.x + 8 * k, y + 3 * k), dark::kPaper, cut(said, s.x - 16 * k).c_str()); }
         dl->PopClipRect();
     }
     if (race) {      // a running contest: your place and the clock
@@ -745,8 +777,9 @@ void small_sheet() {
         const std::string left = clock_text(c.left), t = at ? "#" + std::to_string(at) + " " + goal_name(c) : goal_name(c);
         float w;
         { dark::Font f(dark::fMonoBold, 13); w = ImGui::CalcTextSize(left.c_str()).x; dl->AddText(ImVec2(a.x + s.x - w - 6 * k, p.y + 3.5f * k), c.left < 60 ? dark::kRed : dark::kInk, left.c_str()); }
-        { dark::Font f(dark::fBlack, 12); dl->AddText(ImVec2(a.x + 8 * k, p.y + 3 * k), dark::kInk, cut(t, s.x - w - 20 * k).c_str()); }
+        { dark::Font f(dark::fBlack, 12); need = std::max(need, wide(t) + w + 21 * k); dl->AddText(ImVec2(a.x + 8 * k, p.y + 3 * k), dark::kInk, cut(t, s.x - w - 20 * k).c_str()); }
     }
+    g_small_w = std::ceil(std::min(need, std::max(x - a.x, 360 * k)) / k);      // a very long name gets dots
     more = strips > 0;
     if (more) ImGui::Dummy(ImVec2(1, std::max(1.0f, strips - ImGui::GetStyle().ItemSpacing.y)));
     CURSORINFO mouse = {sizeof mouse};                   // while the game has the mouse, a click digs and does not mean this
@@ -841,7 +874,7 @@ void panel_frame(uintptr_t site) {
                 }
         if (was.uid == g_view.now.uid && was.rows.size() > 1 && !g_view.now.rows.empty()) {
             const Row had = ranked(was)[0], now_ = ranked(g_view.now)[0];
-            if (had.id != now_.id && glow(now_.id) > 0.9f) ml->Toast((now_.id == g_view.me ? "You take first place!" : clip(now_.name, 40) + " takes first place").c_str());
+            if (had.id != now_.id && glow(now_.id) > 0.9f) ml->Toast((now_.id == g_view.me ? "You take first place!" : dots(now_.name, 40) + " takes first place").c_str());
         }
     }
     if (!site || !g_view.ready || !ui) g_open = false;

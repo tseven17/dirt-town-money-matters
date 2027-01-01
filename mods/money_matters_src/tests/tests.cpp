@@ -252,6 +252,7 @@ static void exe(const char* path) {
         slot(0x1F3F870, 0x1BE5E80); slot(0x1F43720, 0xCCAD80);
         has(kTranslate, {0x53, 0x48, 0x83, 0xEC, 0x50});
     }
+    CHECK(std::fabs(*(const float*)(g + kStepLength) - 1 / 60.f) < 1e-7f);
     has(0xC28CFF - 0xD, {0x80, 0xBD, 0xBC, 0x1B, 0, 0, 0});          // the net pass is the function we read
 }
 #endif

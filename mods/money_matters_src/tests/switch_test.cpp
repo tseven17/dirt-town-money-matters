@@ -91,7 +91,7 @@ static void step(int n = 1) {
         on_tick(site); on_frame(site);
     }
 }
-static void run(int ms) { for (const ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end; Sleep(10)) step(); }
+static void run(int ms) { int n = 0; for (const ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end || n < ms / 20; Sleep(10), n++) step(); }      // never only a few steps because the computer was busy
 static void turn(int on) { t7keys::SetPower(on); on_frame(site); CHECK(t7keys::On() == (on != 0)); }
 static void slot(const char* s) {
 #ifdef T7_STAGING5
@@ -212,6 +212,19 @@ static void guest() {
     menu();
 }
 
+// On foot there is no logbook: the time is the game's steps, and a step is as long as the game says, twice as long with half-rate physics
+static void on_foot() {
+    static uintptr_t walker[0x200]; static uintptr_t machines[1] = {(uintptr_t)walker}; static double at_x; at_x = 0;
+    walker[0] = (uintptr_t)img + act_at::kWalkerKind; *(uintptr_t*)(img + act_at::kWalkerKind + off::kPosSlot) = (uintptr_t)(void*)+[](double* o, uintptr_t) { o[0] = at_x; o[1] = o[2] = 0; return (void*)o; };
+    at<List>(site, off::kMachines) = {(uintptr_t)machines, 1}; at<int>(site, act_at::kDriven) = 0; at<int>(site, act_at::kSeat) = 2; const auto had = api_.Controlled; api_.Controlled = [](uintptr_t) -> uintptr_t { return (uintptr_t)machines[0]; };
+    ULONGLONG ms = GetTickCount64() + 100000;
+    for (const auto& [length, steps] : {std::pair{1 / 60.f, 12}, {1 / 30.f, 6}, {0.f, 12}, {99.f, 12}}) {      // the last two: a number that cannot be right counts as the usual
+        activity_drop(); *(float*)(img + rva::kStepLength) = length; Work all, here;
+        for (int i = 0; i <= 50; i++) { at<int>(site, off::kTick) += steps; at_x += 0.3; ms += 210; activity_tick(site, 0, ms, all, &here); }      // ten seconds of walking at 1.5 m/s
+        const Done &w = all.all[(int)Job::Foot], &h = here.all[(int)Job::Foot]; if (std::fabs(w.s - 10) > 0.01 || std::fabs(h.s - 10) > 0.01) printf("   ten seconds on foot with steps of %.4f s count as %.2f\n", length, w.s); CHECK(std::fabs(w.s - 10) < 0.01 && std::fabs(h.s - 10) < 0.01 && w.m > 12);
+    }
+    activity_drop(); api_.Controlled = had; at<List>(site, off::kMachines) = {}; at<int>(site, act_at::kSeat) = 0; *(float*)(img + rva::kStepLength) = 1 / 60.f;
+}
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     img = (uint8_t*)VirtualAlloc(nullptr, 0x2400000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -229,7 +242,7 @@ int main() {
     CreateDirectoryW(mod_configs().c_str(), nullptr); DeleteFileW(scores_file().c_str());
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG { printf("CRASH %lx at +%llx, line %d\n", e->ExceptionRecord->ExceptionCode, (unsigned long long)((uintptr_t)e->ExceptionRecord->ExceptionAddress - (uintptr_t)GetModuleHandleW(nullptr)), line_); return EXCEPTION_EXECUTE_HANDLER; });
     DllMain(GetModuleHandleW(nullptr), DLL_PROCESS_ATTACH, nullptr); CHECK(!g_off && t7keys::On() && g_saves_seen && g_account_seen);
-    puts("alone"); alone(); puts("as host"); host(); puts("as guest"); guest(); CHECK(!g_off);
+    puts("alone"); alone(); puts("as host"); host(); puts("as guest"); guest(); puts("on foot"); on_foot(); CHECK(!g_off);
     printf(fails ? "%d FAILED\n" : "switch passed\n", fails);
     fflush(stdout); TerminateProcess(GetCurrentProcess(), fails != 0);
 }

@@ -11,8 +11,13 @@ enum Type { kExcavators, kShovels, kLoaders, kDozers, kHaulers, kGraders, kRolle
             kDigBuckets, kGradeBuckets, kRockBuckets, kBuckets, kGrapples, kLifting, kBreakers, kBlades, kRippers, kPlates, kCouplers, kSweepers, kTreeTools, kBodies,
             kRail, kBridges, kDrains, kConcrete, kHouseParts, kPlantParts, kOtherTools,
             // trailers; a towed crusher, roller or feeder is with the machines of its kind
-            kDumpTrailers, kDeckTrailers, kTankTrailers, kLogTrailers, kDollies, kLiving, kTowed, kOtherTrailers, kTypes };
+            kDumpTrailers, kDeckTrailers, kTankTrailers, kLogTrailers, kDollies, kLiving, kTowed, kOtherTrailers,
+            // vehicles again: new types go at the end
+            kAircraft, kTypes };
 const char* type_name(int);
+int in_order(int i);                                     // the types as the lists show them: OTHER is the last one
+std::vector<int> choices(int kind);                      // what a player can put an item of this kind under. None for the materials: they have only one
+int type_named(const std::string& name, int kind);       // of those, -1: none
 
 struct Parts {                                           // of a machine's own file
     std::set<std::string> tables;                        // the tables it has: "track_pair", "container"

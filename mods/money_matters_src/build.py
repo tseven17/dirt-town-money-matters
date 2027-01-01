@@ -38,6 +38,12 @@ def make(t, end, flag, exe):
     top, draw = "const char* text_begin, const char* text_end, float wrap_width, const ImVec4* cpu_fine_clip_rect)\n{\n", (IM / "imgui_draw.cpp").read_text(encoding="utf-8")
     if draw.count(top) != 1: sys.exit("ImDrawList::AddText looks different: tests/words.h cannot note the texts")
     pathlib.Path(t, "noted_draw.cpp").write_text(draw.replace('#include "imgui_internal.h"\n', '#include "imgui_internal.h"\n#include "words.h"\n', 1).replace(top, top + "    words::Note note(this, font, font_size, pos, col, text_begin, text_end, wrap_width, cpu_fine_clip_rect);\n"), encoding="utf-8")
+    note = pathlib.Path(t, "noted_draw.cpp").read_text(encoding="utf-8")
+    for rect in ("AddRect(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, float thickness, ImDrawFlags flags)\n{\n", "AddRectFilled(const ImVec2& p_min, const ImVec2& p_max, ImU32 col, float rounding, ImDrawFlags flags)\n{\n"):
+        at = "void ImDrawList::" + rect
+        if note.count(at) != 1: sys.exit("ImDrawList::AddRect looks different: tests/words.h cannot note the boxes")
+        note = note.replace(at, at + "    words::box(this, p_min, p_max);\n")
+    pathlib.Path(t, "noted_draw.cpp").write_text(note, encoding="utf-8")
     noted = im.replace(f'"{IM}\\imgui_draw.cpp"', f'/I "{SRC}\\tests" noted_draw.cpp')
     pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} {noted} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n')
     pair = (f'mkdir pair\n{cl.replace(" /guard:cf", "")} /Fopair\\ {ui.replace("imgui_parts.h", "../../sdk/imconfig_game.h")} /DIMGUI_DISABLE_DEBUG_TOOLS /I "{TYPES}\\..\\game" "{SRC}\\tests\\pair_test.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\game\\catalog.cpp" "{SRC}\\core\\lock_rules.cpp" {core} "{TYPES}\\..\\game\\bar.cpp" "{TYPES}\\favourites.cpp" "{TYPES}\\match.cpp" "{TYPES}\\spec.cpp" "{TYPES}\\stock.cpp" "{TYPES}\\toml.cpp" {im} /Fe:pair\\pair.exe /link user32.lib || exit /b 1\n'

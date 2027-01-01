@@ -27,6 +27,10 @@ bool g_mine_known, g_pulls;
 std::vector<uintptr_t> g_behind;                         // trailers that came along
 
 uintptr_t base() { return (uintptr_t)ml->game; }
+double step_length() {                                   // seconds: half-rate physics takes half the steps, each twice as long. One that cannot be right counts as the usual
+    const float s = at<float>(base(), rva::kStepLength);
+    return s >= 0.005f && s <= 0.1f ? s : 1 / 60.0;
+}
 uint32_t kind_at(uintptr_t m) { return (uint32_t)(at<uintptr_t>(m) - base()); }
 double soil(uintptr_t load) {                            // m3 in its columns
     const List c = at<List>(load, off::kCells);
@@ -105,7 +109,7 @@ bool look(uintptr_t site, int player, ULONGLONG ms, Look& l) {
         for (int k = 0; k < (int)kInputs4; k++) { if (std::fabs(f[k] - g_hands[k]) > 0.01f) l.turned = true; g_hands[k] = f[k]; }
         l.pressed = hands_on(f, (int)kInputs4);
     }
-    if (kind_at(m) == kWalkerKind) { l.machine = "walker"; l.s = at<int>(site, off::kTick) / 60.0; return true; }
+    if (kind_at(m) == kWalkerKind) { l.machine = "walker"; l.s = at<int>(site, off::kTick) * step_length(); return true; }
     l.seated = true;
     const uintptr_t key = (uint64_t)i < keys.n ? at<uintptr_t>(keys.p + (uint64_t)i * 8) : 0;
     if (!key) return false;
