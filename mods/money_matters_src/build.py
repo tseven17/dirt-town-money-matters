@@ -4,7 +4,7 @@ Objects and the test exe go to a temp dir. Needs MSVC and the two builds of the 
 import pathlib, re, shutil, subprocess, sys, tempfile, zipfile
 SRC = pathlib.Path(__file__).resolve().parent
 OUT = SRC.parent / "money_matters"
-TYPES = SRC.parent / "vehicle_search_src/core"            # its rules for what type a machine is
+TYPES = SRC.parent / "vehicle_search_src/core"            # Vehicle Search, for the test of both mods together
 KEYS = SRC.parent / "shared/t7_keys"
 LOADER = SRC.parents[1] / "vendor/DirtTownModLoader"
 VC = r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
@@ -27,11 +27,11 @@ def shown(f):
 if bad := [f"{f.name}: {w}" for f in [SRC / "NEXUS_PAGE.txt", *SRC.glob("mod/*.t*"), *SRC.glob("core/*"), *SRC.glob("game/*")] for w in re.findall(BRITISH, shown(f))]: sys.exit("not American English: " + ", ".join(bad))
 def make(t, end, flag, exe):
     """Tests and builds the DLL for one game build in the folder t."""
-    cl = f'cl /nologo /O2 /Gw /MT /guard:cf /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS{flag} /W3 /I "{SRC}\\core" /I "{SRC}\\game" /I "{TYPES}" /I "{KEYS}"'
-    core = " ".join(f'"{SRC}\\core\\{f}.cpp"' for f in ("scores", "activity", "awards", "machine_types", "upgrade_rules")) + f' "{TYPES}\\types.cpp"'
+    cl = f'cl /nologo /O2 /Gw /MT /guard:cf /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /D_USE_STD_VECTOR_ALGORITHMS=0{flag} /W3 /I "{SRC}\\core" /I "{SRC}\\game" /I "{KEYS}"'
+    core = " ".join(f'"{SRC}\\core\\{f}.cpp"' for f in ("scores", "activity", "awards", "machine_types", "upgrade_rules"))
     ui = f'/I "{LOADER}\\sdk" /I "{IM}" /DIMGUI_USER_CONFIG="\\"imgui_parts.h\\""'
     im = " ".join(f'"{IM}\\{f}.cpp"' for f in ("imgui", "imgui_draw", "imgui_tables", "imgui_widgets"))
-    dll = f'rc /nologo{flag.replace("/D", "/d ")} /fo version.res "{SRC}\\mod\\version.rc" || exit /b 1\n{cl} /Brepro /experimental:deterministic /pathmap:"{t}"=src\\build\\obj /pathmap:"{SRC.parents[1]}"=src /DNDEBUG {ui} "{SRC}\\game\\*.cpp" "{SRC}\\core\\*.cpp" "{TYPES}\\types.cpp" {im} version.res /LD /Fe:money_matters{end}.dll /link /Brepro /guard:cf /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib ucrt.lib user32.lib || exit /b 1\n'        # as in the public repo's build.bat, which says what they are for: both must give the same file
+    dll = f'rc /nologo{flag.replace("/D", "/d ")} /fo version.res "{SRC}\\mod\\version.rc" || exit /b 1\n{cl} /Brepro /experimental:deterministic /pathmap:"{t}"=src\\build\\obj /pathmap:"{SRC.parents[1]}"=src /DNDEBUG {ui} "{SRC}\\game\\*.cpp" "{SRC}\\core\\*.cpp" {im} version.res /LD /Fe:money_matters{end}.dll /link /Brepro /guard:cf /OPT:REF /OPT:ICF /NODEFAULTLIB:libucrt.lib ucrt.lib user32.lib || exit /b 1\n'        # as in the public repo's build.bat, which says what they are for: both must give the same file
     shots = f'"{SHOTS}"' if SHOTS else ""
     if SHOTS: SHOTS.mkdir(parents=True, exist_ok=True)
     # The test of the panel notes every text that is drawn (tests/words.h): one line more in its own copy of imgui_draw.cpp
@@ -46,7 +46,7 @@ def make(t, end, flag, exe):
     pathlib.Path(t, "noted_draw.cpp").write_text(note, encoding="utf-8")
     noted = im.replace(f'"{IM}\\imgui_draw.cpp"', f'/I "{SRC}\\tests" noted_draw.cpp')
     pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} {noted} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n')
-    pair = (f'mkdir pair\n{cl.replace(" /guard:cf", "")} /Fopair\\ {ui.replace("imgui_parts.h", "../../sdk/imconfig_game.h")} /DIMGUI_DISABLE_DEBUG_TOOLS /I "{TYPES}\\..\\game" "{SRC}\\tests\\pair_test.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\game\\catalog.cpp" "{SRC}\\core\\lock_rules.cpp" {core} "{TYPES}\\..\\game\\bar.cpp" "{TYPES}\\favourites.cpp" "{TYPES}\\match.cpp" "{TYPES}\\spec.cpp" "{TYPES}\\stock.cpp" "{TYPES}\\toml.cpp" {im} /Fe:pair\\pair.exe /link user32.lib || exit /b 1\n'
+    pair = (f'mkdir pair\n{cl.replace(" /guard:cf", "")} /Fopair\\ {ui.replace("imgui_parts.h", "../../sdk/imconfig_game.h")} /DIMGUI_DISABLE_DEBUG_TOOLS /I "{TYPES}" /I "{TYPES}\\..\\game" "{SRC}\\tests\\pair_test.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\game\\catalog.cpp" "{SRC}\\core\\lock_rules.cpp" {core} "{TYPES}\\types.cpp" "{TYPES}\\..\\game\\bar.cpp" "{TYPES}\\favourites.cpp" "{TYPES}\\match.cpp" "{TYPES}\\spec.cpp" "{TYPES}\\stock.cpp" "{TYPES}\\toml.cpp" {im} /Fe:pair\\pair.exe /link user32.lib || exit /b 1\n'
             f'.\\pair\\pair.exe "{exe}" money_matters || exit /b 1\n.\\pair\\pair.exe "{exe}" vehicle_search || exit /b 1\n')      # with the other mod of the same pages, in both load orders
     others = " ".join(f'"{SRC}\\game\\{f}.cpp"' for f in ("catalog", "lock", "net", "panel", "pay", "respawn", "together", "upgrades", "watch"))
     power = (f'mkdir power\n{cl} /Fopower\\ {ui} "{SRC}\\tests\\switch_test.cpp" {others} {core} "{SRC}\\core\\lock_rules.cpp" {im} /Fe:power\\power.exe /link user32.lib || exit /b 1\n.\\power\\power.exe || exit /b 1\n')      # the whole mod but Steam: switched off and on

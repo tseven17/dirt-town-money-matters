@@ -36,18 +36,18 @@ struct Window {
     const Mod* edit; int row, cap; bool more;             // the key that is being changed; more: a second key for it
     ImGuiKey held; ULONGLONG quiet;                       // the key just pressed: until it is let go no mod and not the game may act on it
     const Mod* said_mod; int said_row; char said[160];    // a word about the key just set
-    int drag; float to;                                   // the slider in hand
+    int drag; float to;                                   // the slider in hand: its number + 1, 0: none
     ULONGLONG sure;                                       // the button for all defaults was pressed once
     const char* rival[kMostKeys];                         // for each key: the other mod that has it too
     struct { const Mod* mod; int row; } warned[32]; int warnings;      // where such a line has shown: its place stays free when the other mod is switched off, or the switch under the mouse would move
     int parts, cut[4], cut_n, cut_room; float keep, tall; // the columns and where they split, how high the list is at least: all stay while it is open, so that a switch moves no other switch away
     int again;                                            // a mod was switched: it follows in its own next frame, so look again in the next few
 };
-inline Window g_window = {.drag = -1};
+inline Window g_window;                                  // all zero at the start: one other value here would put the whole 42 KB into every DLL
 
 inline void Show(bool on) {
     Window& w = g_window;
-    w.open = on; w.asked = 0; w.edit = nullptr; w.inside = nullptr; w.said_mod = nullptr; w.drag = -1; w.sure = 0;
+    w.open = on; w.asked = 0; w.edit = nullptr; w.inside = nullptr; w.said_mod = nullptr; w.drag = 0; w.sure = 0;
     w.parts = 0; w.keep = 0; w.warnings = 0; w.find[0] = w.found[0] = 0; w.wipe = 0; w.top = true;
     if (w.freed != on) { w.freed = on; g_ml->FreeMouse(kFile, on); }
 }
@@ -262,8 +262,8 @@ inline float SettingRow(ImDrawList* dl, const Mod* m, int i, ImVec2 at, float wi
             if (act) {
                 float t = (ImGui::GetIO().MousePos.x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t;
                 float to = s.low + t * (s.high - s.low); if (s.step > 0) to = s.low + std::floor((to - s.low) / s.step + 0.5f) * s.step;
-                w.drag = i; w.to = to > s.high ? s.high : to;
-            } else if (w.drag == i) { w.drag = -1; if (w.to != now || !number) { char o[32]; snprintf(o, sizeof o, "%.6g", w.to); Put(m, s.name, o); snprintf(w.value[i], sizeof w.value[i], "%s", o); } }
+                w.drag = i + 1; w.to = to > s.high ? s.high : to;
+            } else if (w.drag == i + 1) { w.drag = 0; if (w.to != now || !number) { char o[32]; snprintf(o, sizeof o, "%.6g", w.to); Put(m, s.name, o); snprintf(w.value[i], sizeof w.value[i], "%s", o); } }
             const float val = act ? w.to : now; float t = s.high > s.low ? (val - s.low) / (s.high - s.low) : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
             const float kx = std::floor(a + (b - a) * t), th = dark::Px(2);
             dl->AddRectFilled(ImVec2(a, mid - th), ImVec2(b, mid + th), dark::kLine, th); dl->AddRectFilled(ImVec2(a, mid - th), ImVec2(kx, mid + th), off ? dark::kOff : dark::kOrange, th);
@@ -359,7 +359,7 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
                 w.again = 3; w.keep = w.keep > w.tall ? w.keep : w.tall;
                 if (w.edit == mod) w.edit = nullptr;
                 if (w.said_mod == mod) w.said_mod = nullptr;
-                if (w.unfold == mod) { w.unfold = nullptr; w.inside = nullptr; w.drag = -1; w.sure = 0; }
+                if (w.unfold == mod) { w.unfold = nullptr; w.inside = nullptr; w.drag = 0; w.sure = 0; }
             }
             Pill(dl, right, mid, on, over, false);
             end = right - std::floor(80 * k);
@@ -446,7 +446,7 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
     if (const int n = on ? Count(mod, false) : 0) {
         const bool open = !flat && w.unfold == mod; const float h = std::floor(22 * k);
         if (dl) {
-            if (Hit("##fold", ImVec2(at.x, y), ImVec2(right, y + h))) { w.unfold = open ? nullptr : mod; w.inside = nullptr; w.drag = -1; w.sure = 0; w.asked = 0; for (auto& v : w.value) v[0] = 0; }
+            if (Hit("##fold", ImVec2(at.x, y), ImVec2(right, y + h))) { w.unfold = open ? nullptr : mod; w.inside = nullptr; w.drag = 0; w.sure = 0; w.asked = 0; for (auto& v : w.value) v[0] = 0; }
             const bool over = ImGui::IsItemHovered();
             if (over) dl->AddRectFilled(ImVec2(at.x + 4 * k, y), ImVec2(right, y + h), dark::kRaised, 4 * k);
             Arrow(dl, x0 + 5 * k, y + h * 0.5f, 5 * k, open, over || open ? dark::kOrange : dark::kMuted);
@@ -517,7 +517,7 @@ inline bool Search() {                                    // which mods show. tr
     for (int m = 0; m < w.n; m++) if (const int f = Finds(w.mods[m], w.find)) { w.show[w.shown++] = m; how = f; }
     if (!strcmp(w.find, w.found)) return false;
     memcpy(w.found, w.find, sizeof w.found); w.top = true; w.edit = nullptr;
-    if (w.shown == 1 && how == 2 && Switch(w.mods[w.show[0]].mod)) { w.unfold = w.mods[w.show[0]].mod; w.inside = nullptr; w.drag = -1; w.sure = 0; for (auto& v : w.value) v[0] = 0; w.asked = 0; }      // it is in its settings: open them
+    if (w.shown == 1 && how == 2 && Switch(w.mods[w.show[0]].mod)) { w.unfold = w.mods[w.show[0]].mod; w.inside = nullptr; w.drag = 0; w.sure = 0; for (auto& v : w.value) v[0] = 0; w.asked = 0; }      // it is in its settings: open them
     return true;
 }
 inline void Columns(float width, int room, float most) {  // how many, and where they are as even as can be, in the order of the names. What is unfolded does not count: nothing jumps

@@ -1,5 +1,5 @@
-// Money Matters: the classes of machines on a card, and how each works. The rules are Vehicle Search's (its core/types.*):
-// they read a machine's name. No game code.
+// Money Matters: the classes of machines on a card, and how each works. The class comes from the machine's
+// name. No game code.
 #pragma once
 #include "activity.h"
 #include <string>
