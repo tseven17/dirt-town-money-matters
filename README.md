@@ -50,7 +50,6 @@ Some comments name DESIGN.md or RE_NOTES.md. Those are my own working notes and 
 | Folder | Content |
 |---|---|
 | `mods/money_matters_src` | The mod's own source code and its tests |
-| `mods/vehicle_search_src/core` | The rules that tell what type a vehicle is, shared with my mod Vehicle Search |
 | `mods/shared/t7_keys` | The two game builds and the list of keys on the game's Controls page, shared by all T7 mods |
 | `vendor/DirtTownModLoader/sdk` | Headers of the Dirt Town Mod Loader, by veilednet (MIT licence) |
 | `vendor/DirtTownModLoader/third_party` | Dear ImGui, by Omar Cornut (MIT licence) |
