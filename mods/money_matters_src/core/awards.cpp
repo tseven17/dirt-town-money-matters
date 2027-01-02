@@ -7,58 +7,58 @@
 
 namespace mm {
 const char* group_name(int g) {
-    static const char* const n[kGroups] = {"Deliveries", "Money", "Ores and soil", "Machines and hours", "Work done", "Playing together", "Contests", "No mishaps", "Upgrades and machines", "Out and about", "Jobs and companies"};
+    static const char* const n[kGroups] = {TrMark("Deliveries"), TrMark("Money"), TrMark("Ores and soil"), TrMark("Machines and hours"), TrMark("Work done"), TrMark("Playing together"), TrMark("Contests"), TrMark("No mishaps"), TrMark("Upgrades and machines"), TrMark("Out and about"), TrMark("Jobs and companies")};
     return g >= 0 && g < kGroups ? n[g] : "";
 }
 const std::vector<AwardKind>& award_kinds() {
     using enum Group;
     static const std::vector<AwardKind> v = {
-        {"first", Deliver, "First load", "Deliver a load", 'n', {1}},
-        {"loads", Deliver, "Regular run", "Deliver # loads", 'n', {10, 100, 1000}},
-        {"tonnes", Deliver, "Heavy haulage", "Deliver #", 't', {100, 1000, 10000}},
-        {"bigload", Deliver, "Full to the brim", "Deliver one load worth #", '$', {2500, 7500, 12500}},
-        {"earned", Money, "Big earner", "Earn # in all games together", '$', {1e5, 1e6, 1e7}},
-        {"game", Money, "Boom town", "Earn # in one save", '$', {5e4, 2.5e5, 1e6}},
-        {"bank", Money, "Rainy day fund", "Have # in the bank", '$', {1e5, 5e5, 2e6}},
-        {"iron", Ores, "Rust belt", "Deliver # of ironstone", 't', {50, 500, 5000}},
-        {"azurite", Ores, "Into the blue", "Deliver # of azurite", 't', {50, 500, 5000}},
-        {"quartz", Ores, "Crystal clear", "Deliver # of quartz or quartz gravel", 't', {50, 500, 5000}},
-        {"soil", Ores, "Groundwork", "Deliver # of dirt, sand, gravel or rock", 't', {50, 500, 5000}},
-        {"kinds", Ores, "Mixed load", "Deliver # different materials", 'n', {3, 5, 7}},
-        {"hours", Machines, "Clocked in", "Spend # in machines", 'h', {10, 100, 500}},
-        {"allround", Machines, "All-rounder", "Spend an hour or more in # different machines", 'n', {3, 6, 10}},
-        {"friend", Machines, "Old friend", "Spend # in one machine", 'h', {10, 50, 200}},
-        {"moved", Machines, "Earth mover", "Move # of ground with your machines", 't', {1000, 50000, 500000}},
-        {"oops", Machines, "Rubber side down", "Have your machines recovered # times", 'n', {10, 50, 200}},
-        {"dig", Group::Work, "Digger", "Dig for #", 'h', {1, 10, 50}},
-        {"load", Group::Work, "Loading crew", "Load trucks and hoppers for #", 'h', {1, 10, 50}},
-        {"push", Group::Work, "Blade hand", "Push ground for #", 'h', {1, 10, 50}},
-        {"roll", Group::Work, "Steamroller", "Compact ground for #", 'h', {1, 10, 50}},
-        {"haul", Group::Work, "Long haul", "Drive # with a loaded bed", 'k', {10, 100, 1000}},
-        {"trades", Group::Work, "Jack of all trades", "Do # kinds of work for ten minutes each", 'n', {3, 5, 7}},
-        {"crew", Together, "Good company", "Play with # different people", 'n', {1, 5, 15}},
-        {"shared", Together, "Team player", "Deliver in # games with others", 'n', {1, 5, 20}},
-        {"cheered", Together, "Crowd favorite", "Be cheered on # times", 'n', {1, 10, 50}},
-        {"cheering", Together, "Good sport", "Cheer others on # times", 'n', {1, 10, 50}},
-        {"wins", Contests, "Champion", "Win # contests against others", 'n', {1, 5, 25}},
-        {"races", Contests, "Contender", "Deliver in # contests", 'n', {1, 10, 50}},
-        {"clean", Clean, "Not a crumb", "Deliver # loads in a row without losing one", 'n', {10, 30, 100}, true},
-        {"upright", Clean, "Shiny side up", "Spend # in machines without one being recovered", 'h', {2, 10, 40}},
-        {"levels", Upgrades, "Workshop regular", "Buy # upgrade levels", 'n', {1, 15, 50}},
-        {"tuned", Upgrades, "Finely tuned", "Bring one upgrade to level #", 'n', {3, 6, 10}},
-        {"eight", Upgrades, "Full service", "Bring all eight upgrades to level #", 'n', {1, 3, 6}},
-        {"fleet", Upgrades, "Full yard", "Own # kinds of machines and tools", 'n', {10, 16, 24}},
-        {"maps", Explore, "Surveyor", "Earn money on # maps", 'n', {2, 3, 5}},
-        {"games", Explore, "New ground", "Deliver in # different saves or sessions", 'n', {3, 10, 30}},
-        {"driven", Explore, "Road trip", "Drive # in machines", 'k', {10, 100, 1000}},
-        {"walked", Explore, "Boots on the ground", "Walk #", 'k', {1, 5, 25}},
-        {"jobs", Jobs, "Signed and sealed", "Finish # jobs", 'n', {1, 10, 50}, true},
-        {"bonus", Jobs, "Extra on top", "Earn # in job bonuses", '$', {1e4, 1e5, 1e6}, true},
-        {"rush", Jobs, "Against the clock", "Finish # rush jobs in time", 'n', {1, 10, 30}, true},
-        {"tidy", Jobs, "Clean sheet", "Finish # clean runs", 'n', {1, 5, 20}, true},
-        {"joint", Jobs, "Many hands", "Finish # jobs for a company", 'n', {1, 10, 50}, true},
-        {"name", Jobs, "A good name", "Reach level # with your own jobs", 'n', {2, 5, 8}, true},
-        {"firm", Jobs, "Going concern", "Be in a company of level #", 'n', {2, 5, 8}, true},
+        {"first", Deliver, TrMark("First load"), TrMark("Deliver a load"), 'n', {1}},
+        {"loads", Deliver, TrMark("Regular run"), TrMark("Deliver # loads"), 'n', {10, 100, 1000}},
+        {"tonnes", Deliver, TrMark("Heavy haulage"), TrMark("Deliver #"), 't', {100, 1000, 10000}},
+        {"bigload", Deliver, TrMark("Full to the brim"), TrMark("Deliver one load worth #"), '$', {2500, 7500, 12500}},
+        {"earned", Money, TrMark("Big earner"), TrMark("Earn # in all games together"), '$', {1e5, 1e6, 1e7}},
+        {"game", Money, TrMark("Boom town"), TrMark("Earn # in one save"), '$', {5e4, 2.5e5, 1e6}},
+        {"bank", Money, TrMark("Rainy day fund"), TrMark("Have # in the bank"), '$', {1e5, 5e5, 2e6}},
+        {"iron", Ores, TrMark("Rust belt"), TrMark("Deliver # of ironstone"), 't', {50, 500, 5000}},
+        {"azurite", Ores, TrMark("Into the blue"), TrMark("Deliver # of azurite"), 't', {50, 500, 5000}},
+        {"quartz", Ores, TrMark("Crystal clear"), TrMark("Deliver # of quartz or quartz gravel"), 't', {50, 500, 5000}},
+        {"soil", Ores, TrMark("Groundwork"), TrMark("Deliver # of dirt, sand, gravel or rock"), 't', {50, 500, 5000}},
+        {"kinds", Ores, TrMark("Mixed load"), TrMark("Deliver # different materials"), 'n', {3, 5, 7}},
+        {"hours", Machines, TrMark("Clocked in"), TrMark("Spend # in machines"), 'h', {10, 100, 500}},
+        {"allround", Machines, TrMark("All-rounder"), TrMark("Spend an hour or more in # different machines"), 'n', {3, 6, 10}},
+        {"friend", Machines, TrMark("Old friend"), TrMark("Spend # in one machine"), 'h', {10, 50, 200}},
+        {"moved", Machines, TrMark("Earth mover"), TrMark("Move # of ground with your machines"), 't', {1000, 50000, 500000}},
+        {"oops", Machines, TrMark("Rubber side down"), TrMark("Have your machines recovered # times"), 'n', {10, 50, 200}},
+        {"dig", Group::Work, TrMark("Digger"), TrMark("Dig for #"), 'h', {1, 10, 50}},
+        {"load", Group::Work, TrMark("Loading crew"), TrMark("Load trucks and hoppers for #"), 'h', {1, 10, 50}},
+        {"push", Group::Work, TrMark("Blade hand"), TrMark("Push ground for #"), 'h', {1, 10, 50}},
+        {"roll", Group::Work, TrMark("Steamroller"), TrMark("Compact ground for #"), 'h', {1, 10, 50}},
+        {"haul", Group::Work, TrMark("Long haul"), TrMark("Drive # with a loaded bed"), 'k', {10, 100, 1000}},
+        {"trades", Group::Work, TrMark("Jack of all trades"), TrMark("Do # kinds of work for ten minutes each"), 'n', {3, 5, 7}},
+        {"crew", Together, TrMark("Good company"), TrMark("Play with # different people"), 'n', {1, 5, 15}},
+        {"shared", Together, TrMark("Team player"), TrMark("Deliver in # games with others"), 'n', {1, 5, 20}},
+        {"cheered", Together, TrMark("Crowd favorite"), TrMark("Be cheered on # times"), 'n', {1, 10, 50}},
+        {"cheering", Together, TrMark("Good sport"), TrMark("Cheer others on # times"), 'n', {1, 10, 50}},
+        {"wins", Contests, TrMark("Champion"), TrMark("Win # contests against others"), 'n', {1, 5, 25}},
+        {"races", Contests, TrMark("Contender"), TrMark("Deliver in # contests"), 'n', {1, 10, 50}},
+        {"clean", Clean, TrMark("Not a crumb"), TrMark("Deliver # loads in a row without losing one"), 'n', {10, 30, 100}, true},
+        {"upright", Clean, TrMark("Shiny side up"), TrMark("Spend # in machines without one being recovered"), 'h', {2, 10, 40}},
+        {"levels", Upgrades, TrMark("Workshop regular"), TrMark("Buy # upgrade levels"), 'n', {1, 15, 50}},
+        {"tuned", Upgrades, TrMark("Finely tuned"), TrMark("Bring one upgrade to level #"), 'n', {3, 6, 10}},
+        {"eight", Upgrades, TrMark("Full service"), TrMark("Bring all eight upgrades to level #"), 'n', {1, 3, 6}},
+        {"fleet", Upgrades, TrMark("Full yard"), TrMark("Own # kinds of machines and tools"), 'n', {10, 16, 24}},
+        {"maps", Explore, TrMark("Surveyor"), TrMark("Earn money on # maps"), 'n', {2, 3, 5}},
+        {"games", Explore, TrMark("New ground"), TrMark("Deliver in # different saves or sessions"), 'n', {3, 10, 30}},
+        {"driven", Explore, TrMark("Road trip"), TrMark("Drive # in machines"), 'k', {10, 100, 1000}},
+        {"walked", Explore, TrMark("Boots on the ground"), TrMark("Walk #"), 'k', {1, 5, 25}},
+        {"jobs", Jobs, TrMark("Signed and sealed"), TrMark("Finish # jobs"), 'n', {1, 10, 50}, true},
+        {"bonus", Jobs, TrMark("Extra on top"), TrMark("Earn # in job bonuses"), '$', {1e4, 1e5, 1e6}, true},
+        {"rush", Jobs, TrMark("Against the clock"), TrMark("Finish # rush jobs in time"), 'n', {1, 10, 30}, true},
+        {"tidy", Jobs, TrMark("Clean sheet"), TrMark("Finish # clean runs"), 'n', {1, 5, 20}, true},
+        {"joint", Jobs, TrMark("Many hands"), TrMark("Finish # jobs for a company"), 'n', {1, 10, 50}, true},
+        {"name", Jobs, TrMark("A good name"), TrMark("Reach level # with your own jobs"), 'n', {2, 5, 8}, true},
+        {"firm", Jobs, TrMark("Going concern"), TrMark("Be in a company of level #"), 'n', {2, 5, 8}, true},
     };
     return v;
 }
@@ -120,24 +120,24 @@ static std::string number(char unit, double v, bool named) {
     std::string s = unit == 'n' || v >= 100 || v == std::floor(v) ? money_text(std::floor(v + 1e-9)).substr(1) : "";
     if (s.empty()) { char t[32]; print(t, sizeof t, "%.1f", std::floor(v * 10 + 1e-9) / 10); s = t; }        // 9.97 is not 10 yet
     if (!named || unit == 'n') return s;
-    return s + (unit == 't' ? " t" : unit == 'k' ? " km" : v == 1 ? " hour" : " hours");
+    return form(unit == 't' ? Tr("%s t") : unit == 'k' ? Tr("%s km") : Trn(v == 1 ? 1 : 2, "%s hour", "%s hours"), s.c_str());
 }
 std::string award_text(const AwardKind& k, int step) {
-    std::string s = k.how;
+    std::string s = TrOf(k.how);
     const size_t i = s.find('#');
     const double v = k.at[std::clamp(step, 1, k.steps()) - 1];
     if (i == std::string::npos) return s;
     s.replace(i, 1, number(k.unit, v, true));
-    if (k.unit == 'n' && v == 1)                         // "1 games", "1 times"
+    if (k.unit == 'n' && v == 1)                         // "1 games", "1 times". English only: the other languages say it in a way that fits every number
         for (auto [many, one] : std::initializer_list<std::pair<const char*, const char*>>{{"1 different people", "someone else"}, {"1 games", "a game"}, {"1 times", "once"}, {"1 contests", "a contest"}, {"1 upgrade levels", "an upgrade level"}, {"1 jobs", "a job"}, {"1 rush jobs", "a rush job"}, {"1 clean runs", "a clean run"}})
             if (const size_t a = s.find(many); a != std::string::npos) s.replace(a, strlen(many), one);
     return s;
 }
 std::string award_progress(const AwardKind& k, double v, int step) {
     const double to = k.at[std::clamp(step, 1, k.steps()) - 1];
-    return number(k.unit, std::min(v, to), false) + " of " + number(k.unit, to, true);
+    return form(Tr("%s of %s"), number(k.unit, std::min(v, to), false).c_str(), number(k.unit, to, true).c_str());
 }
-const char* step_name(const AwardKind& k, int step) { static const char* const n[] = {"", "bronze", "silver", "gold"}; return k.steps() == 1 ? "" : n[std::clamp(step, 0, 3)]; }
+const char* step_name(const AwardKind& k, int step) { static const char* const n[] = {"", TrMark("bronze"), TrMark("silver"), TrMark("gold")}; return k.steps() == 1 ? "" : n[std::clamp(step, 0, 3)]; }
 
 static int step_at(const AwardKind& k, double v) {
     int s = 0;

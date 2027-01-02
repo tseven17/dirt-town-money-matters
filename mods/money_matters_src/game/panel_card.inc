@@ -111,27 +111,27 @@ void emblem(ImDrawList* dl, ImVec2 c, float r, const Badge& b, float pop, bool o
     picture(Pen{dl, ImVec2(c.x, c.y - (marks ? size * 0.08f : 0)), size * 0.42f, dark::Col(sign, pop), dark::Col(inner, pop)}, kind.group);
     for (int i = 0; marks && i < b.step; i++) dl->AddCircleFilled(ImVec2(c.x + (i - (b.step - 1) * 0.5f) * size * 0.2f, c.y + size * 0.55f), size * 0.07f, dark::Col(sign, pop), 10);
 }
-std::string since(const Badge& b) { return b.when ? "earned " + day(b.when) : "earned before Money Matters 1.3"; }
-std::string title_of_badge(const Badge& b) { const AwardKind& k = award_kinds()[b.kind]; const std::string s = step_name(k, b.step); return std::string(k.name) + (b.step && !s.empty() ? ", " + s : ""); }
+std::string since(const Badge& b) { return b.when ? form(Tr("earned %s"), day(b.when).c_str()) : std::string(Tr("earned before Money Matters 1.3")); }
+std::string title_of_badge(const Badge& b) { const AwardKind& k = award_kinds()[b.kind]; const std::string s = TrOf(step_name(k, b.step)); return std::string(TrOf(k.name)) + (b.step && !s.empty() ? ", " + s : ""); }
 std::string about(const Badge& b, bool own) {
     const AwardKind& k = award_kinds()[b.kind];
     std::string t = title_of_badge(b);
-    if (b.step) t += "\n" + award_text(k, b.step) + ": " + since(b);
-    if (b.next > 0 && (own || !b.step)) t += "\n" + std::string(b.step ? "Next: " : "") + award_text(k, b.step + 1) + (own ? ". " + award_progress(k, b.figure, b.step + 1) : "");
+    if (b.step) t += "\n" + award_text(k, b.step) + colon() + since(b);
+    if (b.next > 0 && (own || !b.step)) t += "\n" + (b.step ? form(Tr("Next: %s"), award_text(k, b.step + 1).c_str()) : award_text(k, b.step + 1)) + (own ? ". " + award_progress(k, b.figure, b.step + 1) : "");
     return t;
 }
 float popped(int i) { return g_moving ? std::min(1.0f, std::max(0.0f, (float)(ImGui::GetTime() - g_turned - 0.15 - 0.04 * i) / 0.15f)) : 1; }
 bool hovering(ImVec2 a, ImVec2 b) { return ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(a, b); }
 int earned(const std::vector<Badge>& v) { return (int)std::count_if(v.begin(), v.end(), [](const Badge& b) { return b.step > 0; }); }
 // a goal: emblem, what to do, a bar and the figures
-bool goal_line(const Badge& b, const char* over_text, int id) {
+bool goal_line(const Badge& b, bool fresh, const char* over_text, int id) {        // fresh: it was just earned
     const float k = dark::S(), full = ImGui::GetContentRegionAvail().x, x0 = 47 * k, room = full - x0 - 3 * k;
     const AwardKind& kind = award_kinds()[b.kind];
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 p = ImGui::GetCursorScreenPos();
-    const bool fresh = !over_text[0] || !strcmp(over_text, "NEWEST BADGE");
+    const char* const name = TrOf(kind.name);
     const std::string how = award_text(kind, fresh ? b.step : b.step + 1);
-    const float nw = wide(dark::fBold, 15.5f, kind.name), hw = wide(dark::fLabel, 12.5f, how);
+    const float ns = fits(dark::fBold, 15.5f, 11, room, name), nw = wide(dark::fBold, ns, name), hw = wide(dark::fLabel, 12.5f, how);
     const bool below = nw + 8 * k + hw > room;           // what to do does not fit beside the name: it gets a line of its own
     const float more = below ? 14 * k : 0, h = std::floor(44 * k + more);
     ImGui::PushID(id);
@@ -143,9 +143,9 @@ bool goal_line(const Badge& b, const char* over_text, int id) {
     if (!fresh) ghost.step = 0;
     emblem(dl, ImVec2(p.x + 21 * k, p.y + 22 * k + more * 0.5f), 18 * k, ghost, popped(0), over);
     const float x = p.x + x0, right = p.x + full - 3 * k;
-    const std::string step = step_name(kind, fresh ? b.step : b.step + 1);
-    { dark::Font f(dark::fBold, 11); std::string t = over_text; if (!step.empty()) { t += ", "; for (char c : step) t += (char)(c - 32); } dl->AddText(ImVec2(x, p.y + 2 * k), fresh ? dark::kGold : dark::kMuted, t.c_str()); }
-    { dark::Font f(dark::fBold, 15.5f); dl->AddText(ImVec2(x, p.y + 13 * k), dark::kInk, kind.name); }
+    const char* const step = TrOf(step_name(kind, fresh ? b.step : b.step + 1));
+    { dark::Font f(dark::fBold, 11); std::string t = over_text; if (*step) t += ", " + capitals(step); dl->AddText(ImVec2(x, p.y + 1 * k), fresh ? dark::kGold : dark::kMuted, t.c_str()); }
+    { dark::Font f(dark::fBold, ns); dl->AddText(ImVec2(x, p.y + 13 * k), dark::kInk, name); }
     { dark::Font f(dark::fLabel, fits(dark::fLabel, 12.5f, 9, below ? room : room - nw - 8 * k, how.c_str())); dl->AddText(below ? ImVec2(x, p.y + 30 * k) : ImVec2(x + nw + 8 * k, p.y + 15.5f * k), dark::kMuted, how.c_str()); }
     if (fresh) { dark::Font f(dark::fLabel, 12.5f); dl->AddText(ImVec2(x, p.y + 29 * k + more), dark::kMuted, since(b).c_str()); return hit; }
     float tw;
@@ -166,7 +166,7 @@ void badge_strip() {
     const auto next = next_goals(all);
     if (!b && next.empty()) return;
     const Badge& e = b ? *b : next[0];
-    if (goal_line(e, b ? "NEWEST BADGE" : "NEXT BADGE", 70)) to_badges(e.kind);
+    if (goal_line(e, b != nullptr, b ? Tr("NEWEST BADGE") : Tr("NEXT BADGE"), 70)) to_badges(e.kind);
 }
 // on the card's first side: how many, the five best, and the two nearest
 void badge_row(const Profile& p, bool own) {
@@ -175,8 +175,8 @@ void badge_row(const Profile& p, bool own) {
     const float k = dark::S(), full = ImGui::GetContentRegionAvail().x;
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImVec2 a = ImGui::GetCursorScreenPos();
-    { dark::Font f(dark::fBlack, 16); dl->AddText(ImVec2(a.x, a.y + 2 * k), dark::kOrange, "BADGES"); }
-    { dark::Font f(dark::fMonoBold, 15); const std::string t = std::to_string(earned(all)) + " of " + std::to_string(all.size()); dl->AddText(ImVec2(a.x + full - ImGui::CalcTextSize(t.c_str()).x, a.y + 3 * k), dark::kInk, t.c_str()); }
+    { dark::Font f(dark::fBlack, 16); dl->AddText(ImVec2(a.x, a.y + 2 * k), dark::kOrange, Tr("BADGES")); }
+    { dark::Font f(dark::fMonoBold, 15); const std::string t = form(Tr("%d of %d"), earned(all), (int)all.size()); dl->AddText(ImVec2(a.x + full - ImGui::CalcTextSize(t.c_str()).x, a.y + 3 * k), dark::kInk, t.c_str()); }
     dark::Leader(dl, a.x + 72 * k, a.x + full - 80 * k, a.y + 14 * k, 0.32f);
     ImGui::Dummy(ImVec2(full, 21 * k));
     if (!best.empty()) {
@@ -190,17 +190,21 @@ void badge_row(const Profile& p, bool own) {
             emblem(dl, ImVec2(x + each * 0.5f, a.y + r + 1 * k), r, best[i], popped(i), over);
             {   // its name, on two lines when it is long
                 dark::Font f(dark::fLabel, 12);
-                std::string t = award_kinds()[best[i].kind].name, u;
-                if (const size_t s = t.rfind(' '); s != std::string::npos && ImGui::CalcTextSize(t.c_str()).x > each - 4 * k) { u = t.substr(s + 1); t.resize(s); }
+                std::string t = TrOf(award_kinds()[best[i].kind].name), u;
+                if (wide(t) > each - 4 * k) {            // where both lines are the shortest
+                    size_t at = std::string::npos; float least = 1e9f;
+                    for (size_t s = t.find(' '); s != std::string::npos; s = t.find(' ', s + 1)) if (const float w = std::max(wide(t.substr(0, s)), wide(t.substr(s + 1))); w <= least) { least = w; at = s; }
+                    if (at != std::string::npos) { u = t.substr(at + 1); t.resize(at); }
+                }
                 float y = a.y + 2 * r + 4 * k;
                 for (const std::string& l : {t, u}) { const std::string c = cut(l, each - 2 * k); dl->AddText(ImVec2(x + (each - ImGui::CalcTextSize(c.c_str()).x) * 0.5f, y), dark::kInk, c.c_str()); y += 12 * k; }
             }
             if (over) { Tip(about(best[i], own).c_str()); if (hit) { g_card = 1; turn(); g_badge = best[i].kind; } }
         }
-    } else dark::Note(own ? "None yet. The first one is a delivered load away." : "None that their card shows.");
+    } else dark::Note(own ? Tr("None yet. The first one is a delivered load away.") : Tr("None that their card shows."));
     if (!own) return;
     const auto next = next_goals(all);
-    for (int i = 0; i < 2 && i < (int)next.size(); i++) if (goal_line(next[i], "NEXT", 80 + i)) { g_card = 1; turn(); g_badge = next[i].kind; }
+    for (int i = 0; i < 2 && i < (int)next.size(); i++) if (goal_line(next[i], false, Tr("NEXT"), 80 + i)) { g_card = 1; turn(); g_badge = next[i].kind; }
 }
 // the side with all of them: the one looked at on top, then by group
 void badge_page(const Profile& p, bool own) {
@@ -224,7 +228,7 @@ void badge_page(const Profile& p, bool own) {
         e.have = b.step >= s; e.what = award_text(kind, s);
         const auto it = p.awards.find(kind.id);
         const long long when = e.have && it != p.awards.end() ? it->second.when[s - 1] : 0;
-        e.said = e.have ? (when ? day(when) : "done") : own && s == b.step + 1 ? award_progress(kind, b.figure, s) : "";
+        e.said = e.have ? (when ? day(when) : Tr("done")) : own && s == b.step + 1 ? award_progress(kind, b.figure, s) : "";
         dark::Font f(e.have ? dark::fBold : dark::fLabel, 13);
         e.saidw = e.said.empty() ? 0 : wide(e.said) + 8 * k; e.room = full - 94 * k - 14 * k - e.saidw;
         h += e.high = std::max(15 * k, std::ceil(ImGui::CalcTextSize(e.what.c_str(), nullptr, false, e.room).y));
@@ -232,7 +236,7 @@ void badge_page(const Profile& p, bool own) {
     h = std::max(96 * k, std::ceil(h + (own && b.next > 0 ? 21 : 7) * k));
     dark::Card(dl, a, ImVec2(a.x + full, a.y + h));
     emblem(dl, ImVec2(a.x + 44 * k, a.y + h * 0.5f), 36 * k, b, 1, false);
-    { dark::Font f(dark::fBlack, 20); dl->AddText(ImVec2(x, a.y + 6 * k), dark::kInk, cut(kind.name, full - 94 * k).c_str()); }
+    { dark::Font f(dark::fBlack, fits(dark::fBlack, 20, 14, full - 94 * k, TrOf(kind.name))); dl->AddText(ImVec2(x, a.y + 6 * k), dark::kInk, cut(TrOf(kind.name), full - 94 * k).c_str()); }
     float y = a.y + 30 * k;
     for (int s = 1; s <= shown && s <= 3; y += steps_[s - 1].high, s++) {
         const auto& [have, what, d, dw, room, high] = steps_[s - 1];
@@ -248,7 +252,7 @@ void badge_page(const Profile& p, bool own) {
     ImGui::Dummy(ImVec2(full, h + 1 * k));
     int steps = 0, most = 0;
     for (auto& e : all) { steps += e.step; most += award_kinds()[e.kind].past ? e.step : award_kinds()[e.kind].steps(); }
-    line(1998, "Badges earned", std::to_string(earned(all)) + " of " + std::to_string(all.size()) + ", " + std::to_string(steps) + " of " + std::to_string(most) + " steps", true, false);
+    line(1998, Tr("Badges earned"), form(Tr("%d of %d, %d of %d steps"), earned(all), (int)all.size(), steps, most), true, false);
     // the groups, two side by side where they fit: seven to a line
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     const float each = full / 7, r = 20 * k, tall = 2 * r + 22 * k;
@@ -256,7 +260,7 @@ void badge_page(const Profile& p, bool own) {
     int n = 0;
     auto group = [&](int g, float left, float top) {         // one of whose badges none is there has no heading either
         if (std::none_of(all.begin(), all.end(), [&](const Badge& e) { return (int)award_kinds()[e.kind].group == g; })) return 0;
-        { dark::Font f(dark::fBold, 11.5f); std::string t = group_name(g); for (char& c : t) if (c >= 'a' && c <= 'z') c -= 32; dl->AddText(ImVec2(left + 4 * k, top + 2 * k), dark::kMuted, t.c_str()); }
+        { dark::Font f(dark::fBold, 11.5f); const std::string t = capitals(TrOf(group_name(g))); dl->AddText(ImVec2(left + 4 * k, top + 2 * k), dark::kMuted, t.c_str()); }
         int i = 0;
         for (auto& e : all) {
             if ((int)award_kinds()[e.kind].group != g) continue;
@@ -275,7 +279,7 @@ void badge_page(const Profile& p, bool own) {
         if (had + more) ImGui::Dummy(ImVec2(full, tall));
     }
     ImGui::PopStyleVar();
-    if (!own) dark::Note("Grayed ones are not earned yet, or their card does not say.");
+    if (!own) dark::Note(Tr("Grayed ones are not earned yet, or their card does not say."));
 }
 
 // ---- upgrades: a box a level. Bought and at work, bought but not at work in this game, to come
@@ -291,8 +295,8 @@ void pips(ImVec2 a, float width, float h, float gap, int level, int used) {
 void upgrade_card(const Profile& p) {
     int sum = 0;
     for (int l : p.ups) sum += l;
-    dark::Sub(p.ups_known ? ("Upgrades: " + std::to_string(sum) + " of " + std::to_string(kUps * kUpLevels) + " levels").c_str() : "Upgrades");
-    if (!p.ups_known) { dark::Note("Not known. It needs version 1.3 on their side, and that they share their card."); return; }
+    dark::Sub(p.ups_known ? form(Tr("Upgrades: %d of %d levels"), sum, kUps * kUpLevels).c_str() : Tr("Upgrades"));
+    if (!p.ups_known) { dark::Note(Tr("Not known. It needs version 1.3 on their side, and that they share their card.")); return; }
     const bool here = p.id == g_view.me || g_view.online.count(p.id);
     const int most = here ? g_view.ups_highest : kUpLevels;
     const float k = dark::S(), full = ImGui::GetContentRegionAvail().x, wide = (full - 14 * k) / 2, h = std::floor(26 * k);
@@ -303,19 +307,20 @@ void upgrade_card(const Profile& p) {
         const ImVec2 q(a.x + (i % 2) * (wide + 14 * k), a.y + (i / 2) * h);
         const int level = p.ups[i], used = std::min(level, most);
         rests |= used < level;
-        { dark::Font f(dark::fLabel, 13.5f); dl->AddText(q, level ? dark::kInk : dark::kMuted, up_kind((Up)i).name); }
-        { dark::Font f(dark::fMonoBold, 12.5f); const std::string t = std::to_string(level) + " of " + std::to_string(kUpLevels); dl->AddText(ImVec2(q.x + wide - ImGui::CalcTextSize(t.c_str()).x, q.y + 1 * k), level ? dark::kInk : dark::kMuted, t.c_str()); }
+        const std::string of = form(Tr("%d of %d"), level, kUpLevels); const char* const name = TrOf(up_kind((Up)i).name);
+        { dark::Font f(dark::fLabel, fits(dark::fLabel, 13.5f, 10, wide - ::mm::wide(dark::fMonoBold, 12.5f, of) - 6 * k, name)); dl->AddText(q, level ? dark::kInk : dark::kMuted, name); }
+        { dark::Font f(dark::fMonoBold, 12.5f); dl->AddText(ImVec2(q.x + wide - ImGui::CalcTextSize(of.c_str()).x, q.y + 1 * k), level ? dark::kInk : dark::kMuted, of.c_str()); }
         pips(ImVec2(q.x, q.y + 16 * k), wide, 6 * k, 2 * k, level, used);
         if (hovering(q, ImVec2(q.x + wide, q.y + h))) {
-            std::string t = std::string(up_kind((Up)i).name) + ": " + std::to_string(level) + " of " + std::to_string(kUpLevels) + (level ? ", " + up_effect((Up)i, level) : "");
-            if (used < level) t += used ? ". In this game: " + up_effect((Up)i, used) : ". Not at work in this game";
+            std::string t = std::string(name) + colon() + of + (level ? ", " + up_effect((Up)i, level) : "");
+            if (used < level) t += ". " + (used ? form(Tr("In this game: %s"), up_effect((Up)i, used).c_str()) : std::string(Tr("Not at work in this game")));
             Tip(t.c_str());
         }
     }
     ImGui::Dummy(ImVec2(full, h * (kUps / 2)));
-    if (!here) dark::Note(("As last seen on " + day(p.seen) + ".").c_str());
-    else if (!most) dark::Note(sum ? "Upgrades are off in this game: the levels are kept, but do nothing here." : "Upgrades are off in this game.");
-    else if (rests) dark::Note(("The host allows up to level " + std::to_string(most) + ": the gray levels rest in this game.").c_str());
+    if (!here) dark::Note(form(Tr("As last seen on %s."), day(p.seen).c_str()).c_str());
+    else if (!most) dark::Note(sum ? Tr("Upgrades are off in this game: the levels are kept, but do nothing here.") : Tr("Upgrades are off in this game."));
+    else if (rests) dark::Note(form(Tr("The host allows up to level %d: the gray levels rest in this game."), most).c_str());
 }
 
 // ---- hours
@@ -346,24 +351,24 @@ std::map<int, double> types_of(const Profile& p) {       // a card from before 1
     return v;
 }
 std::string trade_word(const Profile& p) {
-    if (const std::string t = trade_of(p); !t.empty()) return t;
-    static const char* const word[kClasses] = {"Digger", "Loader", "Dozer hand", "Hauler", "Grader hand", "Roller hand", "Road builder", "Plant operator", "Miner", "Crane driver", "Trucker", "Driver", "Forester", ""};
+    if (const std::string t = trade_of(p); !t.empty()) return TrOf(t.c_str());
+    static const char* const word[kClasses] = {TrMark("Digger"), TrMark("Loader"), TrMark("Dozer hand"), TrMark("Hauler"), TrMark("Grader hand"), TrMark("Roller hand"), TrMark("Road builder"), TrMark("Plant operator"), TrMark("Miner"), TrMark("Crane driver"), TrMark("Trucker"), TrMark("Driver"), TrMark("Forester"), ""};
     const auto v = types_of(p);
     const auto m = std::max_element(v.begin(), v.end(), [](auto& a, auto& b) { return a.second < b.second; });
-    return m == v.end() || m->second <= 0 || m->first >= kClasses ? "" : word[std::max(0, m->first)];
+    return m == v.end() || m->second <= 0 || m->first >= kClasses ? "" : TrOf(word[std::max(0, m->first)]);
 }
-std::string span(double s) { return s <= 0 ? "-" : s < 3540 ? std::to_string((int)std::ceil(s / 60)) + " min" : fmt(s < 360000 ? "%.1f h" : "%.0f h", s / 3600); }
+std::string span(double s) { return s <= 0 ? "-" : s < 3540 ? form(Tr("%d min"), (int)std::ceil(s / 60)) : fmt(s < 360000 ? Tr("%.1f h") : Tr("%.0f h"), s / 3600); }
 std::string job_detail(const Profile& p, const Part& e) {
-    std::string t = std::string(job_kind(e.job).name) + ": " + job_kind(e.job).what;
+    std::string t = std::string(TrOf(job_kind(e.job).name)) + colon() + TrOf(job_kind(e.job).what);
     if (e.job >= kJobs) return t;
     const Done& d = p.work.all[e.job];
     std::string sums;
-    if (d.t >= 1) sums += money_text(d.t).substr(1) + (e.job == (int)Job::Haul ? " t loaded" : " t moved");
-    if (d.m >= 100) sums += (sums.empty() ? "" : ", ") + fmt("%.1f km", d.m / 1000);
+    if (d.t >= 1) sums += form(e.job == (int)Job::Haul ? Tr("%s t loaded") : Tr("%s t moved"), money_text(d.t).c_str() + 1);
+    if (d.m >= 100) sums += (sums.empty() ? "" : ", ") + fmt(Tr("%.1f km"), d.m / 1000);
     if (!sums.empty()) t += "\n" + sums;
     std::vector<std::pair<std::string, Done>> v(p.work.by[e.job].begin(), p.work.by[e.job].end());
     std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second.s > b.second.s; });
-    for (size_t i = 0; i < v.size() && i < 5; i++) t += "\n  " + dots(machine_name(p, v[i].first), 40) + ": " + span(v[i].second.s) + (v[i].second.t >= 1 ? ", " + money_text(v[i].second.t).substr(1) + " t" : "");
+    for (size_t i = 0; i < v.size() && i < 5; i++) t += "\n  " + dots(machine_name(p, v[i].first), 40) + colon() + span(v[i].second.s) + (v[i].second.t >= 1 ? ", " + form(Tr("%s t"), money_text(v[i].second.t).c_str() + 1) : "");
     return t;
 }
 void hours_page(const Profile& p, bool own) {
@@ -374,9 +379,9 @@ void hours_page(const Profile& p, bool own) {
     if (known > 0) for (auto& e : parts) e.share = e.job == kJobs ? 0 : e.s / known;
     double here = 0;
     for (int j = 0; j < kSeated; j++) here += p.here[j];
-    dark::Sub("What the hours went into");
-    if (own) dark::Note(g_view.doing == Job::None ? "Right now: nothing that counts." : (std::string("Right now: ") + [](std::string s) { for (char& c : s) if (c >= 'A' && c <= 'Z') c += 32; return s; }(job_kind((int)g_view.doing).name) + ".").c_str());
-    if (p.work.seated() <= 0) dark::Note(own ? "Measured from version 1.3 on. Your next minutes in a machine show here." : "Not measured yet: it needs version 1.3 on their side.");
+    dark::Sub(Tr("What the hours went into"));
+    if (own) dark::Note(g_view.doing == Job::None ? Tr("Right now: nothing that counts.") : form(Tr("Right now: %s."), lower(TrOf(job_kind((int)g_view.doing).name)).c_str()).c_str());
+    if (p.work.seated() <= 0) dark::Note(own ? Tr("Measured from version 1.3 on. Your next minutes in a machine show here.") : Tr("Not measured yet: it needs version 1.3 on their side."));
     {
         const ImVec2 b = ImGui::GetCursorScreenPos();
         const float out = (float)glide("work", 1, 0, 4), h = 18 * k;
@@ -400,7 +405,7 @@ void hours_page(const Profile& p, bool own) {
     auto right = [&](float x, float y, const std::string& t, ImU32 c) { dl->AddText(ImVec2(x - ImGui::CalcTextSize(t.c_str()).x, y), c, t.c_str()); };
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     ImVec2 a = ImGui::GetCursorScreenPos();
-    { dark::Font f(dark::fBold, 11); right(a.x + c1, a.y, "ALL GAMES", dark::kMuted); right(a.x + c3, a.y, "THIS GAME", dark::kMuted); ImGui::Dummy(ImVec2(full, 14 * k)); }
+    { dark::Font f(dark::fBold, 11); right(a.x + c1, a.y, Tr("ALL GAMES"), dark::kMuted); right(a.x + c3, a.y, Tr("THIS GAME"), dark::kMuted); ImGui::Dummy(ImVec2(full, 14 * k)); }
     auto row = [&](const Part& e, double now_, bool share) {
         a = ImGui::GetCursorScreenPos();
         const float h = std::floor(22 * k);
@@ -408,7 +413,7 @@ void hours_page(const Profile& p, bool own) {
         if (ImGui::IsItemHovered()) { dl->AddRectFilled(a, ImVec2(a.x + full, a.y + h), dark::Col(dark::kInk, 0.08f)); Tip(job_detail(p, e).c_str()); }
         dl->AddRectFilled(ImVec2(a.x + 1 * k, a.y + 2 * k), ImVec2(a.x + 19 * k, a.y + 20 * k), job_ink(e.job), 3 * k);
         picture(Pen{dl, ImVec2(a.x + 10 * k, a.y + 11 * k), 7 * k, e.job == kJobs ? dark::kInk : dark::kPaper, job_ink(e.job)}, e.job);
-        { dark::Font f(dark::fLabel, 14.5f); dl->AddText(ImVec2(a.x + 26 * k, a.y + 2.5f * k), dark::kInk, cut(job_kind(e.job).name, c1 - wide(dark::fMonoBold, 13.5f, span(e.s)) - 32 * k).c_str()); }
+        { const char* const name = TrOf(job_kind(e.job).name); const float room = c1 - wide(dark::fMonoBold, 13.5f, span(e.s)) - 32 * k; dark::Font f(dark::fLabel, fits(dark::fLabel, 14.5f, 12, room, name)); dl->AddText(ImVec2(a.x + 26 * k, a.y + 2.5f * k), dark::kInk, cut(name, room).c_str()); }
         dark::Font f(dark::fMonoBold, 13.5f);
         right(a.x + c1, a.y + 4 * k, span(e.s), dark::kInk);
         if (share) right(a.x + c2, a.y + 4 * k, e.share < 0.005 ? "<1%" : fmt("%.0f%%", e.share * 100), dark::kMuted);
@@ -418,13 +423,13 @@ void hours_page(const Profile& p, bool own) {
     a = ImGui::GetCursorScreenPos();
     dl->AddRectFilled(ImVec2(a.x, a.y + 1 * k), ImVec2(a.x + full, a.y + 2 * k), dark::Col(dark::kInk, 0.5f));
     { double sum = 0; for (auto& e : parts) sum += e.s;
-      dark::Font f(dark::fBold, 14); dl->AddText(ImVec2(a.x + 26 * k, a.y + 4 * k), dark::kInk, "In machines"); dark::Font g(dark::fMonoBold, 13.5f); right(a.x + c1, a.y + 5 * k, span(sum), dark::kInk); right(a.x + c3, a.y + 5 * k, span(here), dark::kInk); }
+      dark::Font f(dark::fBold, 14); dl->AddText(ImVec2(a.x + 26 * k, a.y + 4 * k), dark::kInk, Tr("In machines")); dark::Font g(dark::fMonoBold, 13.5f); right(a.x + c1, a.y + 5 * k, span(sum), dark::kInk); right(a.x + c3, a.y + 5 * k, span(here), dark::kInk); }
     ImGui::Dummy(ImVec2(full, 22 * k));
     if (const Done& w = p.work.all[(int)Job::Foot]; w.s > 0) row({(int)Job::Foot, w.s, 0}, p.here[(int)Job::Foot], false);
     ImGui::PopStyleVar();
 
     if (const Mud &w = p.work.mud, &now_ = p.here_mud; w.s > 0 || w.times) {      // only with Mud Town, and only who was in mud
-        dark::Sub("In the mud");
+        dark::Sub(Tr("In the mud"));
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
         auto line = [&](const char* name, const std::string& all, const std::string& game, const char* tip) {
             a = ImGui::GetCursorScreenPos();
@@ -435,13 +440,13 @@ void hours_page(const Profile& p, bool own) {
             right(a.x + c1, a.y + 3 * k, all, dark::kInk); right(a.x + c3, a.y + 3 * k, game, game == "-" ? dark::kMuted : dark::kInk);
         };
         auto count = [](int n) { return n > 0 ? std::to_string(n) : std::string("-"); };
-        line("Driving in mud", span(w.s), span(now_.s), "Time on the move in soft ground, with the mod Mud Town.\nIt is part of the hours above.");
-        line("Times stuck", count(w.times), count(now_.times), "Dug in: the wheels spin and nothing moves.");
-        line("Time stuck", span(w.stuck), span(now_.stuck), "From getting stuck until the machine rolls again.");
+        line(Tr("Driving in mud"), span(w.s), span(now_.s), Tr("Time on the move in soft ground, with the mod Mud Town.\nIt is part of the hours above."));
+        line(Tr("Times stuck"), count(w.times), count(now_.times), Tr("Dug in: the wheels spin and nothing moves."));
+        line(Tr("Time stuck"), span(w.stuck), span(now_.stuck), Tr("From getting stuck until the machine rolls again."));
         ImGui::PopStyleVar();
     }
 
-    dark::Sub("Hours by kind of machine");
+    dark::Sub(Tr("Hours by kind of machine"));
     const auto types = types_of(p);
     std::vector<std::pair<int, double>> v(types.begin(), types.end());
     std::erase_if(v, [](auto& e) { return e.second <= 0; });
@@ -449,7 +454,7 @@ void hours_page(const Profile& p, bool own) {
     if (v.size() > 7) { double rest = 0; while (v.size() > 6) { rest += v.back().second; v.pop_back(); } v.push_back({-1, rest}); }
     float hw = 0;
     double most = 0;                                     // everything else together can be more than the first
-    { dark::Font f(dark::fMonoBold, 13.5f); for (auto& [t, h] : v) { hw = std::max(hw, wide(fmt("%.1f h", h))); most = std::max(most, h); } }
+    { dark::Font f(dark::fMonoBold, 13.5f); for (auto& [t, h] : v) { hw = std::max(hw, wide(fmt(Tr("%.1f h"), h))); most = std::max(most, h); } }
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     for (auto& [t, h] : v) {
         a = ImGui::GetCursorScreenPos();
@@ -457,15 +462,15 @@ void hours_page(const Profile& p, bool own) {
         if (ImGui::IsItemHovered()) {
             std::string s;
             int n = 0;
-            for (auto& m : p.machines) if ((m.type < 0 ? class_of(m.name, machine_name(m)) : m.type) == t && ++n <= 6) s += (s.empty() ? "" : "\n") + machine_name(m) + fmt(": %.1f h", m.hours);
-            if (n > 6) s += "\nand " + std::to_string(n - 6) + " more";
+            for (auto& m : p.machines) if ((m.type < 0 ? class_of(m.name, machine_name(m)) : m.type) == t && ++n <= 6) s += (s.empty() ? "" : "\n") + machine_name(m) + fmt(Tr(": %.1f h"), m.hours);
+            if (n > 6) s += "\n" + form(Tr("and %d more"), n - 6);
             if (!s.empty()) Tip(s.c_str());
         }
-        { dark::Font f(dark::fLabel, 13.5f); dl->AddText(ImVec2(a.x + 2 * k, a.y + 1 * k), dark::kInk, t < 0 ? "Everything else" : class_name(t)); }
+        { const char* const name = t < 0 ? Tr("Everything else") : TrOf(class_name(t)); dark::Font f(dark::fLabel, fits(dark::fLabel, 13.5f, 10, full * 0.46f - 6 * k, name)); dl->AddText(ImVec2(a.x + 2 * k, a.y + 1 * k), dark::kInk, name); }
         const float x = a.x + full * 0.46f, w = std::min(full * 0.36f, c3 - hw - 8 * k - full * 0.46f);       // up to the widest figure
         dl->AddRectFilled(ImVec2(x, a.y + 6 * k), ImVec2(x + w, a.y + 13 * k), dark::Col(dark::kInk, 0.10f));
         dl->AddRectFilled(ImVec2(x, a.y + 6 * k), ImVec2(x + std::max(2 * k, w * (float)glide("t" + std::to_string(t), h / most, 0, 5)), a.y + 13 * k), dark::Col(dark::kInk, 0.72f));
-        dark::Font f(dark::fMonoBold, 13.5f); right(a.x + c3, a.y + 2 * k, fmt("%.1f h", h), dark::kInk);
+        dark::Font f(dark::fMonoBold, 13.5f); right(a.x + c3, a.y + 2 * k, fmt(Tr("%.1f h"), h), dark::kInk);
     }
     ImGui::PopStyleVar();
 }
@@ -499,17 +504,17 @@ void draw_pop() {
         const float hit = !g_moving ? 1 : std::min(1.0f, std::max(0.0f, (t - 0.35f) / 0.14f));       // the stamp
         if (hit > 0) emblem(dl, ImVec2(a.x + 46 * k, a.y + h * 0.5f), 33 * k * (1 + 0.8f * (1 - hit) * (1 - hit)), b, hit, false);
         const float x = a.x + 90 * k, room = w - 100 * k;
-        std::string over = "BADGE EARNED", name, how;
+        std::string over = Tr("BADGE EARNED"), name, how;
         if (pop.kind < 0) {
-            over = pop.first ? "WELCOME TO THE BADGES" : "BADGES EARNED";
-            name = std::to_string(pop.n) + (pop.n == 1 ? " badge" : " badges");
-            how = pop.first ? "for all you did before. See your card." : "at once. See your card.";
+            over = pop.first ? Tr("WELCOME TO THE BADGES") : Tr("BADGES EARNED");
+            name = form(Trn(pop.n, "%d badge", "%d badges"), pop.n);
+            how = pop.first ? Tr("for all you did before. See your card.") : Tr("at once. See your card.");
         } else {
-            name = kinds[b.kind].name; how = award_text(kinds[b.kind], b.step);
-            if (const std::string s = step_name(kinds[b.kind], b.step); !s.empty()) { over += ": "; for (char c : s) over += (char)(c - 32); }
+            name = TrOf(kinds[b.kind].name); how = award_text(kinds[b.kind], b.step);
+            if (const char* const s = TrOf(step_name(kinds[b.kind], b.step)); *s) over += colon() + capitals(s);
         }
-        { dark::Font f(dark::fBlack, 12.5f); dl->AddText(ImVec2(x, a.y + 13 * k), dark::kOrange, over.c_str()); }
-        { dark::Font f(dark::fBlack, 23); dl->AddText(ImVec2(x, a.y + 27 * k), dark::kInk, cut(name, room).c_str()); }
+        { dark::Font f(dark::fBlack, fits(dark::fBlack, 12.5f, 9, room, over.c_str())); dl->AddText(ImVec2(x, a.y + 13 * k), dark::kOrange, over.c_str()); }
+        { dark::Font f(dark::fBlack, fits(dark::fBlack, 23, 15, room, name.c_str())); dl->AddText(ImVec2(x, a.y + 27 * k), dark::kInk, cut(name, room).c_str()); }
         const float size = fits(dark::fLabel, 14, 12.5f, room, how.c_str());       // long ones on two lines
         { dark::Font f(dark::fLabel, size); const bool two = wide(how) > room; dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(x, a.y + (two ? 51 : 56) * k), dark::kInk, how.c_str(), nullptr, room); }
         dl->PopClipRect();

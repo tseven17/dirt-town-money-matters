@@ -15,6 +15,7 @@
 #include "save_watch.h"
 #include "t7_window.h"
 #include "t7_settings.h"
+#include "t7_words.h"
 #include "../../shared/t7_links.h"
 #include "../../shared/t7_cost.h"
 #include "builds.h"

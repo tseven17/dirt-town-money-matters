@@ -10,6 +10,7 @@
 #include "awards.h"
 #include "machine_types.h"
 #include "plain.h"
+#include "say.h"
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -53,7 +54,8 @@ std::string day(long long t) {
     tm d = {};
     time_t v = (time_t)t;
     char s[24] = "";
-    if (t > 0 && !localtime_s(&d, &v)) print_date(s, sizeof s, "%d %b %Y", d);
+    const char *const c = t7lang::g_code, *const way = !strncmp(c, "en", 2) ? "%d %b %Y" : !strncmp(c, "fr", 2) ? "%d/%m/%Y" : "%d.%m.%Y";       // the names of the months are only there in English
+    if (t > 0 && !localtime_s(&d, &v)) print_date(s, sizeof s, way, d);
     return s;
 }
 std::string cut(const std::string& s, float width) {     // to a width, with dots, never inside a UTF-8 letter
@@ -72,7 +74,17 @@ float fits(ImFont* font, float size, float least, float room, const char* text) 
     return size;
 }
 std::string dots(const std::string& s, size_t most) { return s.size() <= most ? s : clip(s, most - 3) + "..."; }       // a name for a sentence
-std::string capitals(std::string s) { for (char& c : s) if (c >= 'a' && c <= 'z') c -= 32; return s; }
+std::string capitals(const std::string& s) { std::string o; for (const char* p = s.c_str(); *p;) { char c[4]; o.append(c, (size_t)t7lang::Put(t7lang::Capital(t7lang::Next(p)), c)); } return o; }
+std::string lower(const std::string& s) {                // the other way: for a name in the middle of a sentence
+    std::string o;
+    for (const char* p = s.c_str(); *p;) { unsigned u = t7lang::Next(p); if ((u >= 'A' && u <= 'Z') || (u >= 0xC0 && u <= 0xDE && u != 0xD7) || (u >= 0x410 && u < 0x430)) u += 32; else if (u >= 0x400 && u < 0x410) u += 80; char c[4]; o.append(c, (size_t)t7lang::Put(u, c)); }
+    return o;
+}
+std::string ore_word(const std::string& name) { return TrOf(name.c_str()); }                 // ores are English wherever they are kept, compared or sent
+std::string map_word(const std::string& map) {           // "Stonefall Canyon (save 3)", as the scores file has it
+    const size_t i = map.rfind(" (save ");
+    return i == std::string::npos || map.back() != ')' ? map : form(Tr("%s (save %s)"), map.substr(0, i).c_str(), map.substr(i + 7, map.size() - i - 8).c_str());
+}
 float wide(const std::string& t) { return ImGui::CalcTextSize(t.c_str()).x; }       // in the font that is on
 float wide(ImFont* font, float size, const std::string& t) { dark::Font f(font, size); return wide(t); }
 // a button over the whole width or w: its words get smaller until they fit, then dots
@@ -86,7 +98,7 @@ bool button(const std::string& text, float w, bool selected, float size, float h
 // a heading that may hold a name of any length
 void heading(const std::string& text) {
     std::string t;
-    { dark::Font f(dark::fBold, dark::kSmall); t = cut(capitals(dots(text, 60)), ImGui::GetContentRegionAvail().x - 10 * dark::S()); }
+    { dark::Font f(dark::fBold, dark::kSmall); t = cut(capitals(dots(text, 120)), ImGui::GetContentRegionAvail().x - 10 * dark::S()); }
     dark::Sub(t.c_str());
 }
 // one line: text left, value right, dots between; true when clicked
@@ -146,12 +158,12 @@ float tag(ImDrawList* dl, ImVec2 p, const char* t) {
 }
 
 void rows(const std::vector<Row>& v) {
-    if (v.empty()) { dark::Note("Nothing delivered yet. Drive a load onto a selling point or fill the load-out."); return; }
+    if (v.empty()) { dark::Note(Tr("Nothing delivered yet. Drive a load onto a selling point or fill the load-out.")); return; }
     const float k = dark::S(), h = std::floor(41 * k);
     const bool many = v.size() > 8;
     float tw = 56 * k;                                   // the room for the tonnes at the end of the bars: as wide as the widest
     double most = 0;                                     // the longest bar
-    { dark::Font f(dark::fMono, 12.5f); for (auto& r : v) { tw = std::max(tw, wide(fmt("%.0f t", r.tonnes))); most = std::max(most, r.money); } tw += 6 * k; }
+    { dark::Font f(dark::fMono, 12.5f); for (auto& r : v) { tw = std::max(tw, wide(fmt(Tr("%.0f t"), r.tonnes))); most = std::max(most, r.money); } tw += 6 * k; }
     if (many) { ImGui::BeginChild("##rows", ImVec2(0, std::ceil((h + ImGui::GetStyle().ItemSpacing.y) * 8))); dark::Own(); }
     for (int i = 0; i < (int)v.size(); i++) {
         const Row& r = v[i];
@@ -167,10 +179,10 @@ void rows(const std::vector<Row>& v) {
         if (const float g = glow(r.id); g > 0) dl->AddRectFilled(p, ImVec2(p.x + full, p.y + h - 2 * k), dark::Col(dark::kGold, 0.25f * g));
         if (over) {
             dl->AddRectFilled(p, ImVec2(p.x + full, p.y + h - 2 * k), dark::Col(dark::kInk, 0.10f));
-            std::string s = std::to_string(r.loads) + (r.loads == 1 ? " load" : " loads") + (r.best > 0 ? ", the biggest " + money_text(r.best) : "");
+            std::string s = form(Trn(r.loads, "%d load", "%d loads"), r.loads) + (r.best > 0 ? form(Tr(", the biggest %s"), money_text(r.best).c_str()) : "");
             const auto o = ore_lines(r.ores);
-            if (!o.empty()) s += ", mostly " + o[0].name;
-            Tip((s + ". Click for the operator's card").c_str());
+            if (!o.empty()) s += form(Tr(", mostly %s"), TrOf(o[0].name.c_str()));
+            Tip((s + Tr(". Click for the operator's card")).c_str());
         }
         medal(dl, ImVec2(p.x + 16 * k, p.y + 18 * k), (13 + 2 * (float)glide("o" + r.id, over, 0, 16)) * k, r.money > 0.5 ? i + 1 : 0);
         const float x = p.x + (38 + 4 * (float)glide("o" + r.id, over, 0, 0)) * k, right = p.x + full - 4 * k;
@@ -178,12 +190,12 @@ void rows(const std::vector<Row>& v) {
         { dark::Font f(dark::fMonoBold, 17); const std::string m = money_text(glide("m" + r.id, r.money, 0, 6)); const ImVec2 s = ImGui::CalcTextSize(m.c_str()); mw = s.x;
           dl->AddText(ImVec2(right - s.x, p.y + 4 * k), dark::kInk, m.c_str()); }
         float nw;
-        { dark::Font f(dark::fBold, 17); const std::string n = cut(r.name, right - x - mw - (me ? 50 : 22) * k); nw = ImGui::CalcTextSize(n.c_str()).x;
+        { dark::Font f(dark::fBold, 17); const float you = me ? std::max(50 * k, wide(dark::fBlack, 11, Tr("YOU")) + 24 * k) : 22 * k; const std::string n = cut(r.name, right - x - mw - you); nw = ImGui::CalcTextSize(n.c_str()).x;
           dl->AddText(ImVec2(x, p.y + 3 * k), dark::kInk, n.c_str()); }
-        if (me) tag(dl, ImVec2(x + nw + 7 * k, p.y + 5 * k), "YOU");
+        if (me) tag(dl, ImVec2(x + nw + 7 * k, p.y + 5 * k), Tr("YOU"));
         else if (g_view.online.count(r.id)) dl->AddCircleFilled(ImVec2(x + nw + 9 * k, p.y + 13 * k), 3.5f * k, dark::kGood, 12);
         const float y = p.y + 25 * k, bar = right - tw - x;                // earnings next to the leader's
-        { dark::Font f(dark::fMono, 12.5f); const std::string t = fmt("%.0f t", r.tonnes); const ImVec2 s = ImGui::CalcTextSize(t.c_str());
+        { dark::Font f(dark::fMono, 12.5f); const std::string t = fmt(Tr("%.0f t"), r.tonnes); const ImVec2 s = ImGui::CalcTextSize(t.c_str());
           dl->AddText(ImVec2(right - s.x, y - 3 * k), dark::kMuted, t.c_str()); }
         dl->AddRectFilled(ImVec2(x, y), ImVec2(x + bar, y + 7 * k), dark::Col(dark::kInk, 0.10f));
         const float part = (float)glide("b" + r.id, most > 0 ? r.money / most : 0, 0, 7);
@@ -193,7 +205,7 @@ void rows(const std::vector<Row>& v) {
 }
 void crew(double money, const char* why) {
     if (money <= 0.5) return;
-    line(1000, "Made as a crew", money_text(money), false, false);
+    line(1000, Tr("Made as a crew"), money_text(money), false, false);
     dark::Note(why);
 }
 ImU32 ore_ink(const std::string& n) {                  // mixed from the look's own, which can change while the game runs
@@ -213,10 +225,10 @@ void ores(const Ores& all, const Board* of) {
     std::vector<OreLine> v = ore_lines(all);
     double sum = 0;
     for (auto& o : v) sum += o.value;
-    if (sum <= 0) { dark::Note("Which ores these were is not known. New deliveries will show theirs."); return; }
+    if (sum <= 0) { dark::Note(Tr("Which ores these were is not known. New deliveries will show theirs.")); return; }
     const size_t most = 6;
     if (v.size() > most) {
-        OreLine rest{"Everything else", 0, 0};
+        OreLine rest{TrMark("Everything else"), 0, 0};
         while (v.size() >= most) { rest.value += v.back().value; rest.tonnes += v.back().tonnes; v.pop_back(); }
         v.push_back(rest);
     }
@@ -230,7 +242,7 @@ void ores(const Ores& all, const Board* of) {
     }
     ImGui::Dummy(ImVec2(full, 15 * k));
     float tw = 0, mw = 0;                                // the columns are as wide as the widest in them, and the name gets the rest
-    { dark::Font f(dark::fMonoBold, 14.5f); for (auto& o : v) { tw = std::max(tw, wide(fmt("%.1f t", o.tonnes))); mw = std::max(mw, wide(money_text(o.value))); } }
+    { dark::Font f(dark::fMonoBold, 14.5f); for (auto& o : v) { tw = std::max(tw, wide(fmt(Tr("%.1f t"), o.tonnes))); mw = std::max(mw, wide(money_text(o.value))); } }
     const float tons = full - mw - 18 * k;
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
     for (auto& o : v) {
@@ -238,13 +250,13 @@ void ores(const Ores& all, const Board* of) {
         ImGui::Dummy(ImVec2(full, h));
         if (of && ImGui::IsItemHovered()) {
             std::string who;
-            for (auto& r : ranked(*of)) for (auto& l : ore_lines(r.ores)) if (l.name == o.name) who += (who.empty() ? "" : "\n") + r.name + fmt(": %.1f t", l.tonnes);
+            for (auto& r : ranked(*of)) for (auto& l : ore_lines(r.ores)) if (l.name == o.name) who += (who.empty() ? "" : "\n") + r.name + fmt(Tr(": %.1f t"), l.tonnes);
             if (!who.empty()) Tip(who.c_str());
         }
         dl->AddRectFilled(ImVec2(p.x + 1 * k, p.y + 5 * k), ImVec2(p.x + 11 * k, p.y + 15 * k), ore_ink(o.name));
-        { const float room = tons - tw - 26 * k, size = fits(dark::fLabel, 15.5f, 12.5f, room, o.name.c_str()); dark::Font f(dark::fLabel, size); dl->AddText(ImVec2(p.x + 18 * k, p.y + (16.5f - size) * k), dark::kInk, cut(o.name, room).c_str()); }
+        { const std::string name = ore_word(o.name); const float room = tons - tw - 26 * k, size = fits(dark::fLabel, 15.5f, 12.5f, room, name.c_str()); dark::Font f(dark::fLabel, size); dl->AddText(ImVec2(p.x + 18 * k, p.y + (16.5f - size) * k), dark::kInk, cut(name, room).c_str()); }
         dark::Font f(dark::fMonoBold, 14.5f);
-        const std::string t = fmt("%.1f t", o.tonnes), m = money_text(o.value);
+        const std::string t = fmt(Tr("%.1f t"), o.tonnes), m = money_text(o.value);
         dl->AddText(ImVec2(p.x + tons - wide(t), p.y + 3 * k), dark::kMuted, t.c_str());
         dl->AddText(ImVec2(p.x + full - 4 * k - ImGui::CalcTextSize(m.c_str()).x, p.y + 3 * k), dark::kInk, m.c_str());
     }
@@ -261,7 +273,7 @@ std::vector<Row> playing() {
         r.id = id;
         for (auto& o : g_view.overall) if (o.id == id) r.name = o.name;
         if (auto p = g_view.profiles.find(id); r.name.empty() && p != g_view.profiles.end()) r.name = p->second.name;
-        if (r.name.empty()) r.name = id == g_view.me ? "You" : "Operator";
+        if (r.name.empty()) r.name = id == g_view.me ? Tr("You") : Tr("Operator");
         v.push_back(r);
     }
     return v;
@@ -269,11 +281,11 @@ std::vector<Row> playing() {
 void board(const Board& b, bool live = false) {
     if (live) {
         rows(playing());
-        if (b.loose_money <= 0.5 && std::none_of(b.rows.begin(), b.rows.end(), [](const Row& r) { return r.money > 0.5; })) dark::Note("Nothing sold in this game yet. Drive a load onto a selling point or fill the load-out.");
+        if (b.loose_money <= 0.5 && std::none_of(b.rows.begin(), b.rows.end(), [](const Row& r) { return r.money > 0.5; })) dark::Note(Tr("Nothing sold in this game yet. Drive a load onto a selling point or fill the load-out."));
     } else if (!b.rows.empty() || b.loose_money <= 0.5) rows(ranked(b));
-    crew(b.loose_money, "Load-out trucks sold it and nobody was seen filling them, or it is from an earlier version.");
+    crew(b.loose_money, Tr("Load-out trucks sold it and nobody was seen filling them, or it is from an earlier version."));
     if (b.loose_money > 0.5 || std::any_of(b.rows.begin(), b.rows.end(), [](const Row& r) { return r.money > 0.5; })) {
-        dark::Sub("What was delivered");
+        dark::Sub(Tr("What was delivered"));
         ores(ores_of(b), &b);
     }
 }
@@ -292,7 +304,7 @@ void best_game(double mine) {
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const bool beaten = mine > best;
     ImGui::Dummy(ImVec2(full, 27 * k));
-    { const char* const what = beaten ? "THIS IS YOUR BEST GAME YET" : "TO BEAT: YOUR BEST OTHER GAME";
+    { const char* const what = beaten ? Tr("THIS IS YOUR BEST GAME YET") : Tr("TO BEAT: YOUR BEST OTHER GAME");
       const std::string t = beaten ? "+" + money_text(mine - best) : money_text(best);
       dark::Font f(dark::fBold, fits(dark::fBold, 12.5f, 6, full - 10 * k, (what + t).c_str()));
       dl->AddText(p, beaten ? dark::kGold : dark::kMuted, what);
@@ -371,8 +383,10 @@ void versus(const char* what, double mine, double theirs, const std::string& m, 
 }
 void cheers(const std::string& id, const std::string& name) {
     if (id == g_view.me || !g_view.online.count(id)) return;
-    if (!g_view.modded.count(id) || g_view.no_host_mod) { dark::Note("To cheer them on, they and the host need Money Matters too."); return; }
-    const int hit = dark::ButtonRow(kPhrases, -1, 40, 11.5f);
+    if (!g_view.modded.count(id) || g_view.no_host_mod) { dark::Note(Tr("To cheer them on, they and the host need Money Matters too.")); return; }
+    const char* says[std::size(kPhrases)];               // their number is sent: each game says it in its own language
+    for (size_t i = 0; i < std::size(kPhrases); i++) says[i] = TrOf(kPhrases[i]);
+    const int hit = dark::ButtonRow(says, -1, 40, 11.5f);
     if (hit < 0) return;
     Act a;
     a.kind = 'c'; a.to = id; a.to_name = name; a.n = hit;
@@ -399,25 +413,25 @@ void profile(const std::string& id) {
     ImGui::Dummy(ImVec2(full, 50 * k));
     if (p.hours > 0) {
         const Title t = title_of(p.hours);
-        std::string s = t.name;
+        std::string s = TrOf(t.name);
         if (!trade.empty()) s += ", " + trade;
-        for (char& c : s) if (c >= 'a' && c <= 'z') c -= 32;
+        s = capitals(s);
         { dark::Font f(dark::fBold, 14); dl->AddText(ImVec2(x, a.y + 31 * k), dark::kOrange, cut(s, a.x + full - x).c_str()); }
         const ImVec2 b = ImGui::GetCursorScreenPos();
         const float part = t.next ? (float)((p.hours - t.from) / (t.to - t.from)) : 1;
         dl->AddRectFilled(b, ImVec2(b.x + full, b.y + 8 * k), dark::Col(dark::kInk, 0.12f));
         dl->AddRectFilled(b, ImVec2(b.x + full * (float)glide("rank", part, 0, 4), b.y + 8 * k), dark::kOrange);
         ImGui::Dummy(ImVec2(full, 9 * k));
-        dark::Note((fmt("%.1f hours in machines", p.hours) + (t.next ? fmt(", %.0f more to ", std::ceil(t.to - p.hours)) + t.next : std::string(", nothing left to prove"))).c_str());
+        dark::Note((t.next ? form(Tr("%.1f hours in machines, %.0f more to %s"), p.hours, std::ceil(t.to - p.hours), TrOf(t.next)) : form(Tr("%.1f hours in machines, nothing left to prove"), p.hours)).c_str());
     }
     {
-        std::string s = !g_view.online.count(id) ? "Not in this game" : p.driving.empty() ? (g_view.modded.count(id) && !p.machines.empty() ? "On foot now" : "Playing now") : "Now in: " + p.driving;
-        if (p.ping && g_view.online.count(id)) s += ", ping " + std::to_string(p.ping) + " ms";
+        std::string s = !g_view.online.count(id) ? Tr("Not in this game") : p.driving.empty() ? (g_view.modded.count(id) && !p.machines.empty() ? Tr("On foot now") : Tr("Playing now")) : form(Tr("Now in: %s"), p.driving.c_str());
+        if (p.ping && g_view.online.count(id)) s += form(Tr(", ping %d ms"), p.ping);
         dark::Note(s.c_str());
     }
     const std::string name = all.name.empty() ? p.name : all.name;
     cheers(id, name);
-    static const char* const sides[] = {"Operator", "Badges", "Loads", "Hours", "Machines"};
+    const char* const sides[] = {Tr("Operator"), Tr("Badges"), Tr("Loads"), Tr("Hours"), Tr("Machines")};
     if (const int hit = dark::ButtonRow(sides, g_card, 30, 11.8f); hit >= 0 && hit != g_card) { g_card = hit; g_badge = -1; turn(); }
     ImGui::Dummy(ImVec2(0, 1 * k));
     double here = 0, my_here = 0;
@@ -427,51 +441,51 @@ void profile(const std::string& id) {
         a = ImGui::GetCursorScreenPos();
         const float w = std::floor((full - 2 * gap) / 3), h = 44 * k;
         const int loads = std::max(all.loads, p.loads);
-        box(a, w, h, "LOADS", std::to_string((int)glide("p1", loads, 0, 6)));
-        box(ImVec2(a.x + w + gap, a.y), w, h, "AVERAGE LOAD", loads ? money_text(p.money / loads) : "-");
-        box(ImVec2(a.x + 2 * (w + gap), a.y), w, h, "BIGGEST LOAD", std::max(all.best, p.best_sale) > 0 ? money_text(std::max(all.best, p.best_sale)) : "-");
+        box(a, w, h, Tr("LOADS"), std::to_string((int)glide("p1", loads, 0, 6)));
+        box(ImVec2(a.x + w + gap, a.y), w, h, Tr("AVERAGE LOAD"), loads ? money_text(p.money / loads) : "-");
+        box(ImVec2(a.x + 2 * (w + gap), a.y), w, h, Tr("BIGGEST LOAD"), std::max(all.best, p.best_sale) > 0 ? money_text(std::max(all.best, p.best_sale)) : "-");
         ImGui::Dummy(ImVec2(full, h + 2 * k));
-        dark::Sub("Delivered in all games");
+        dark::Sub(Tr("Delivered in all games"));
         ores(all.ores, nullptr);
         if (id == g_view.me) return;
         static const Profile nobody;
         auto m = g_view.profiles.find(g_view.me);
         const Profile& me = m == g_view.profiles.end() ? nobody : m->second;
-        heading("You against " + name);
-        versus("THIS GAME", my_here, here, money_text(my_here), money_text(here));
-        versus("ALL GAMES", mine.money, p.money, money_text(mine.money), money_text(p.money));
-        versus("BIGGEST LOAD", std::max(mine.best, me.best_sale), std::max(all.best, p.best_sale), money_text(std::max(mine.best, me.best_sale)), money_text(std::max(all.best, p.best_sale)));
-        versus("HOURS", me.hours, p.hours, fmt("%.0f h", me.hours), fmt("%.0f h", p.hours));
-        versus("CONTESTS WON", me.wins, p.wins, std::to_string(me.wins), std::to_string(p.wins));
+        heading(form(Tr("You against %s"), dots(name, 40).c_str()));
+        versus(Tr("THIS GAME"), my_here, here, money_text(my_here), money_text(here));
+        versus(Tr("ALL GAMES"), mine.money, p.money, money_text(mine.money), money_text(p.money));
+        versus(Tr("BIGGEST LOAD"), std::max(mine.best, me.best_sale), std::max(all.best, p.best_sale), money_text(std::max(mine.best, me.best_sale)), money_text(std::max(all.best, p.best_sale)));
+        versus(Tr("HOURS"), me.hours, p.hours, fmt(Tr("%.0f h"), me.hours), fmt(Tr("%.0f h"), p.hours));
+        versus(Tr("CONTESTS WON"), me.wins, p.wins, std::to_string(me.wins), std::to_string(p.wins));
         return;
     }
     if (g_card == 0) {
         badge_row(p, id == g_view.me);
         if (!p.machines.empty()) {
             const Machine& m = p.machines[0];
-            stamp("FAVORITE MACHINE", machine_name(m), fmt("%.1f HOURS", m.hours) + (m.tonnes >= 1 ? ", " + money_text(m.tonnes).substr(1) + " T MOVED" : ""));
+            stamp(Tr("FAVORITE MACHINE"), machine_name(m), m.tonnes >= 1 ? form(Tr("%.1f HOURS, %s T MOVED"), m.hours, money_text(m.tonnes).c_str() + 1) : form(Tr("%.1f HOURS"), m.hours));
         }
         a = ImGui::GetCursorScreenPos();
         const float w = std::floor((full - 2 * gap) / 3), h = 41 * k;
         auto dash = [](double v) { return v > 0 ? money_text(v) : std::string("-"); };
         const std::pair<const char*, std::string> cells[] = {
-            {"EARNED", money_text(glide("p1", p.money, 0, 6))}, {"THIS GAME", money_text(glide("p2", here, 0, 6))}, id == g_view.me ? std::pair<const char*, std::string>{"IN THE BANK", p.account > 0 ? money_text(glide("p3", p.account, 0, 6)) : "-"} : std::pair<const char*, std::string>{"DELIVERIES", std::to_string(std::max(all.loads, p.loads))},
-            {"BEST GAME", dash(p.best_game)}, {"BEST DELIVERY", dash(p.best_sale)}, {"DELIVERED", fmt("%.0f t", glide("p4", all.tonnes, 0, 6))},
-            {"CONTESTS WON", std::to_string(p.wins)}, {"CHEERS RECEIVED", std::to_string(p.cheers)}, {"GAMES WITH SALES", p.games ? std::to_string(p.games) : "-"}};
+            {Tr("EARNED"), money_text(glide("p1", p.money, 0, 6))}, {Tr("THIS GAME"), money_text(glide("p2", here, 0, 6))}, id == g_view.me ? std::pair<const char*, std::string>{Tr("IN THE BANK"), p.account > 0 ? money_text(glide("p3", p.account, 0, 6)) : "-"} : std::pair<const char*, std::string>{Tr("DELIVERIES"), std::to_string(std::max(all.loads, p.loads))},
+            {Tr("BEST GAME"), dash(p.best_game)}, {Tr("BEST DELIVERY"), dash(p.best_sale)}, {Tr("DELIVERED"), fmt(Tr("%.0f t"), glide("p4", all.tonnes, 0, 6))},
+            {Tr("CONTESTS WON"), std::to_string(p.wins)}, {Tr("CHEERS RECEIVED"), std::to_string(p.cheers)}, {Tr("GAMES WITH SALES"), p.games ? std::to_string(p.games) : "-"}};
         for (int i = 0; i < 9; i++) box(ImVec2(a.x + (i % 3) * (w + gap), a.y + (i / 3) * (h + gap)), w, h, cells[i].first, cells[i].second);
         ImGui::Dummy(ImVec2(full, 3 * h + 2 * gap + 2 * k));
         upgrade_card(p);
-        if (p.machines.empty() && id != g_view.me) dark::Note("Hours, machines and badges come from this player's own Money Matters, when they share them.");
-        else if (id != g_view.me && !g_view.online.count(id)) dark::Note(("As of " + day(p.seen)).c_str());
+        if (p.machines.empty() && id != g_view.me) dark::Note(Tr("Hours, machines and badges come from this player's own Money Matters, when they share them."));
+        else if (id != g_view.me && !g_view.online.count(id)) dark::Note(form(Tr("As of %s"), day(p.seen).c_str()).c_str());
         return;
     }
     if (p.machines.empty()) {
-        dark::Note(id == g_view.me ? "Your hours show here after your first minute in a machine." :
-                                      "No hours yet: they come from this player's own Money Matters, when they share them.");
+        dark::Note(id == g_view.me ? Tr("Your hours show here after your first minute in a machine.") :
+                                      Tr("No hours yet: they come from this player's own Money Matters, when they share them."));
         return;
     }
     if (g_card == 3) { hours_page(p, id == g_view.me); return; }
-    dark::Sub(("Timesheet: " + std::to_string(p.machines.size()) + (p.machines.size() == 1 ? " machine" : " machines")).c_str());
+    dark::Sub(form(Trn((long long)p.machines.size(), "Timesheet: %d machine", "Timesheet: %d machines"), (int)p.machines.size()).c_str());
     ImGui::BeginChild("##hours", ImVec2(0, std::ceil(std::min<size_t>(14, p.machines.size()) * (28 * k + ImGui::GetStyle().ItemSpacing.y))));
     dark::Own();
     dl = ImGui::GetWindowDrawList();
@@ -480,9 +494,9 @@ void profile(const std::string& id) {
         const ImVec2 q = ImGui::GetCursorScreenPos();
         const float wide = ImGui::GetContentRegionAvail().x - 4 * k;
         ImGui::Dummy(ImVec2(wide, 28 * k));
-        if (ImGui::IsItemHovered()) Tip((machine_name(m) + ": " + class_name(m.type < 0 ? class_of(m.name, machine_name(m)) : m.type) + "\n" + money_text(m.tonnes).substr(1) + " t moved, recovered " + std::to_string(m.recoveries) + (m.recoveries == 1 ? " time" : " times")).c_str());
+        if (ImGui::IsItemHovered()) Tip(form(Trn(m.recoveries, "%s: %s\n%s t moved, recovered %d time", "%s: %s\n%s t moved, recovered %d times"), machine_name(m).c_str(), TrOf(class_name(m.type < 0 ? class_of(m.name, machine_name(m)) : m.type)), money_text(m.tonnes).c_str() + 1, m.recoveries).c_str());
         float hw;
-        { dark::Font f(dark::fMonoBold, dark::kMono); const std::string t = fmt("%.1f h", m.hours); const ImVec2 s = ImGui::CalcTextSize(t.c_str()); hw = s.x;
+        { dark::Font f(dark::fMonoBold, dark::kMono); const std::string t = fmt(Tr("%.1f h"), m.hours); const ImVec2 s = ImGui::CalcTextSize(t.c_str()); hw = s.x;
           dl->AddText(ImVec2(q.x + wide - s.x, q.y + 2 * k), dark::kInk, t.c_str()); }
         { dark::Font f(dark::fLabel, 16); dl->AddText(ImVec2(q.x, q.y + 1 * k), dark::kInk, cut(machine_name(m), wide - hw - 14 * k).c_str()); }
         const float part = (float)glide("h" + m.name, m.hours / std::max(0.01, p.machines[0].hours), 0, 5);
@@ -490,13 +504,13 @@ void profile(const std::string& id) {
         dl->AddRectFilled(ImVec2(q.x, q.y + 20 * k), ImVec2(q.x + std::max(2 * k, wide * part), q.y + 24 * k), i ? dark::Col(dark::kInk, 0.72f) : dark::kOrange);
     }
     ImGui::EndChild();
-    if (p.moved >= 450) dark::Note((money_text(p.moved).substr(1) + " t of dirt moved: " + fmt("%.0f loads for a BelAZ 75710, the biggest dump truck there is.", p.moved / 450)).c_str());
+    if (p.moved >= 450) dark::Note(form(Tr("%s t of dirt moved: %.0f loads for a BelAZ 75710, the biggest dump truck there is."), money_text(p.moved).c_str() + 1, p.moved / 450).c_str());
 }
 
 std::string goal_name(const Contest& c) {
-    return c.goal == Goal::Money ? "Most money" : c.goal == Goal::Tonnes ? "Most tonnes" : c.goal == Goal::Load ? "Biggest load" : "Most " + c.ore;
+    return c.goal == Goal::Money ? Tr("Most money") : c.goal == Goal::Tonnes ? Tr("Most tonnes") : c.goal == Goal::Load ? Tr("Biggest load") : form(Tr("Most %s"), TrOf(c.ore.c_str()));
 }
-std::string goal_figure(const Contest& c, double v) { return c.goal == Goal::Money || c.goal == Goal::Load ? money_text(v) : fmt("%.1f t", v); }
+std::string goal_figure(const Contest& c, double v) { return c.goal == Goal::Money || c.goal == Goal::Load ? money_text(v) : fmt(Tr("%.1f t"), v); }
 std::string clock_text(double s) { char t[16]; const int v = (int)std::ceil(s); print(t, sizeof t, "%d:%02d", v / 60, v % 60); return t; }
 // a race over a few minutes
 void contest_page() {
@@ -506,13 +520,13 @@ void contest_page() {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const bool runs = c.id && c.left > 0;
     if (c.id) {
-        dark::Sub(runs ? "Contest running" : "The last contest");
+        dark::Sub(runs ? Tr("Contest running") : Tr("The last contest"));
         const ImVec2 p = ImGui::GetCursorScreenPos();
         ImGui::Dummy(ImVec2(full, 40 * k));
-        const std::string t = runs ? clock_text(c.left) : "OVER";
+        const std::string t = runs ? clock_text(c.left) : Tr("OVER");
         float w;
-        { dark::Font f(dark::fMonoBold, 32); w = ImGui::CalcTextSize(t.c_str()).x; dl->AddText(ImVec2(p.x + full - w - 4 * k, p.y + 2 * k), runs && c.left < 60 ? dark::kRed : dark::kInk, t.c_str()); }
-        { dark::Font f(dark::fBlack, 24); dl->AddText(ImVec2(p.x + 4 * k, p.y + 5 * k), dark::kInk, cut(goal_name(c), full - w - 20 * k).c_str()); }
+        { dark::Font f(dark::fMonoBold, fits(dark::fMonoBold, 32, 16, full * 0.4f, t.c_str())); w = ImGui::CalcTextSize(t.c_str()).x; dl->AddText(ImVec2(p.x + full - w - 4 * k, p.y + 2 * k), runs && c.left < 60 ? dark::kRed : dark::kInk, t.c_str()); }
+        { const std::string goal = goal_name(c); const float room = full - w - 20 * k, size = fits(dark::fBlack, 24, 15, room, goal.c_str()); dark::Font f(dark::fBlack, size); dl->AddText(ImVec2(p.x + 4 * k, p.y + (5 + (24 - size) * 0.5f) * k), dark::kInk, cut(goal, room).c_str()); }
         const ImVec2 b = ImGui::GetCursorScreenPos();
         dl->AddRectFilled(b, ImVec2(b.x + full, b.y + 6 * k), dark::Col(dark::kInk, 0.12f));
         dl->AddRectFilled(b, ImVec2(b.x + full * (float)std::min(1.0, c.left / std::max(1.0, c.minutes * 60.0)), b.y + 6 * k), dark::kOrange);
@@ -531,59 +545,59 @@ void contest_page() {
             dl->AddText(ImVec2(q.x + 33 * k, y + 4 * k), v[i].id == g_view.me ? dark::kOrange : dark::kInk, cut(v[i].name, full - mw - 48 * k).c_str());
         }
         if (runs) {
-            if ((c.by == g_view.me || !is_guest()) && dark::Button("Call it off", ImVec2(0, 0), false)) { Act a; a.kind = 'e'; act(a); }
+            if ((c.by == g_view.me || !is_guest()) && dark::Button(Tr("Call it off"), ImVec2(0, 0), false)) { Act a; a.kind = 'e'; act(a); }
             return;
         }
     }
-    dark::Sub("Start a contest");
-    if (g_view.no_host_mod) { dark::Note("The host runs the contests, and this host has no Money Matters."); return; }
-    static const char* const goals[] = {"Most money", "Most tonnes", "Biggest load"};
+    dark::Sub(Tr("Start a contest"));
+    if (g_view.no_host_mod) { dark::Note(Tr("The host runs the contests, and this host has no Money Matters.")); return; }
+    const char* const goals[] = {Tr("Most money"), Tr("Most tonnes"), Tr("Biggest load")};
     if (const int hit = dark::ButtonRow(goals, goal, 50); hit >= 0) goal = hit;
     const int n = (int)g_view.ores.size();
     const float third = std::floor((full - 5 * k * (n - 1)) / std::max(1, n));
     bool beside = true;                                  // one beside the other, or with long names one below the other
-    for (auto& o : g_view.ores) beside &= wide(dark::fBold, 10, capitals("Most " + o)) <= third - 8 * k;
+    for (auto& o : g_view.ores) beside &= wide(dark::fBold, 10, capitals(form(Tr("Most %s"), TrOf(o.c_str())))) <= third - 8 * k;
     for (int i = 0; i < n; i++) {
         if (i && beside) ImGui::SameLine(0, 5 * k);
         ImGui::PushID(70 + i);
-        if (button("Most " + g_view.ores[i], beside ? third : full, goal == 3 + i, dark::kCaps * 0.88f, std::floor(26 * k))) goal = 3 + i;
+        if (button(form(Tr("Most %s"), TrOf(g_view.ores[i].c_str())), beside ? third : full, goal == 3 + i, dark::kCaps * 0.88f, std::floor(26 * k))) goal = 3 + i;
         ImGui::PopID();
     }
-    static const char* const times[] = {"10 minutes", "20 minutes", "30 minutes"};
+    const char* const times[] = {Tr("10 minutes"), Tr("20 minutes"), Tr("30 minutes")};
     if (const int hit = dark::ButtonRow(times, minutes, 60); hit >= 0) minutes = hit;
     ImGui::Dummy(ImVec2(0, 2 * k));
-    if (dark::Button("Go!", ImVec2(full, 0), false)) {
+    if (dark::Button(Tr("Go!"), ImVec2(full, 0), false)) {
         Act a;
         a.kind = 's'; a.n = std::min(goal, 3); a.minutes = 10 * (minutes + 1);
         if (goal >= 3 && goal - 3 < (int)g_view.ores.size()) a.ore = g_view.ores[goal - 3];
         act(a);
         turn();
     }
-    dark::Note("Everyone in the game takes part, and what they deliver from now on counts. The winner gets it on their card. Alone it is you against the clock.");
+    dark::Note(Tr("Everyone in the game takes part, and what they deliver from now on counts. The winner gets it on their card. Alone it is you against the clock."));
 }
 
 void lock_lines() {                                       // the host's rule: modded vehicles are bought in the station's SHOP
     const char* why = nullptr;
-    if (!lock_available(&why)) { if (g_view.lock) dark::Note((std::string("Modded vehicles are free for now: ") + why + ".").c_str()); return; }
-    if (!is_guest() && dark::Button(g_view.lock ? "Modded vehicles: buy first" : "Modded vehicles: free", ImVec2(0, 0), g_view.lock)) {
-        if (!ml->SetSetting(MOD, "buy modded vehicles", g_view.lock ? "false" : "true")) ml->Toast("Money Matters: your settings could not be saved");
+    if (!lock_available(&why)) { if (g_view.lock) dark::Note(form(Tr("Modded vehicles are free for now: %s."), TrOf(why)).c_str()); return; }
+    if (!is_guest() && dark::Button(g_view.lock ? Tr("Modded vehicles: buy first") : Tr("Modded vehicles: free"), ImVec2(0, 0), g_view.lock)) {
+        if (!ml->SetSetting(MOD, "buy modded vehicles", g_view.lock ? "false" : "true")) t7lang::Toast(ml, Tr("Money Matters: your settings could not be saved"));
         g_view_at = 0;
     }
     if (!g_view.lock) return;
-    auto price = [](int p) { return p > 0 ? money_text(p) : std::string("free"); };
+    auto price = [](int p) { return p > 0 ? money_text(p) : std::string(Tr("free")); };
     const Prices& p = g_view.prices;
-    dark::Note(("Buy modded ones in the station's SHOP tab, once each. Vehicles: " + price(p.vehicle) + ", trailers: " + price(p.trailer) + ", attachments: " + price(p.attachment) + ".").c_str());
+    dark::Note(form(Tr("Buy modded ones in the station's SHOP tab, once each. Vehicles: %s, trailers: %s, attachments: %s."), price(p.vehicle).c_str(), price(p.trailer).c_str(), price(p.attachment).c_str()).c_str());
 }
 void pay_lines() {                                        // the host's rule: who gets the money
     const char* why = nullptr;
-    if (!pay_available(&why)) { if (g_view.pay) dark::Note((std::string("Everyone is paid for every delivery: ") + (why ? why : "the rule is off") + ".").c_str()); return; }
-    if (is_guest()) { if (g_view.pay) dark::Note("Only who delivers is paid. A load-out truck pays whoever filled it."); return; }
-    if (dark::Button(g_view.pay ? "Pay: who delivers" : "Pay: the whole crew", ImVec2(0, 0), g_view.pay)) {
-        if (!ml->SetSetting(MOD, "only who delivers is paid", g_view.pay ? "false" : "true")) ml->Toast("Money Matters: your settings could not be saved");
+    if (!pay_available(&why)) { if (g_view.pay) dark::Note(form(Tr("Everyone is paid for every delivery: %s."), TrOf(why ? why : TrMark("the rule is off"))).c_str()); return; }
+    if (is_guest()) { if (g_view.pay) dark::Note(Tr("Only who delivers is paid. A load-out truck pays whoever filled it.")); return; }
+    if (dark::Button(g_view.pay ? Tr("Pay: who delivers") : Tr("Pay: the whole crew"), ImVec2(0, 0), g_view.pay)) {
+        if (!ml->SetSetting(MOD, "only who delivers is paid", g_view.pay ? "false" : "true")) t7lang::Toast(ml, Tr("Money Matters: your settings could not be saved"));
         g_view_at = 0;
     }
     if (!g_view.pay || g_view.shared.empty()) return;
-    std::string t = "Still paid a share of everything, until they have Money Matters 1.2 or newer: ";
+    std::string t = Tr("Still paid a share of everything, until they have Money Matters 1.2 or newer: ");
     for (size_t i = 0; i < g_view.shared.size(); i++) t += (i ? ", " : "") + dots(g_view.shared[i], 40);
     dark::Note((t + ".").c_str());
 }
@@ -591,27 +605,27 @@ void respawn_lines() {                                   // the host's rule for 
     const RespawnRule& r = g_view.respawn;
     const char* why = nullptr;
     const bool works = respawn_available(&why);
-    if (!works) { if (r.mode) dark::Note((std::string("Teleporting is as the game has it: ") + (why ? why : "the rule is off") + ".").c_str()); return; }
-    static const char* const says[] = {"Teleporting: allowed", "Teleporting: at a cost", "Teleporting: no vehicles", "Teleporting: off"};
+    if (!works) { if (r.mode) dark::Note(form(Tr("Teleporting is as the game has it: %s."), TrOf(why ? why : TrMark("the rule is off"))).c_str()); return; }
+    const char* const says[] = {Tr("Teleporting: allowed"), Tr("Teleporting: at a cost"), Tr("Teleporting: no vehicles"), Tr("Teleporting: off")};
     if (!is_guest() && dark::Button(says[r.mode], ImVec2(0, 0), r.mode != 0)) {
-        if (!ml->SetSetting(MOD, "teleporting", tele_word((r.mode + 1) % 4))) ml->Toast("Money Matters: your settings could not be saved");
+        if (!ml->SetSetting(MOD, "teleporting", tele_word((r.mode + 1) % 4))) t7lang::Toast(ml, Tr("Money Matters: your settings could not be saved"));
         g_view_at = 0;
     }
     std::string t;
-    if (r.mode == kTeleNoVehicles) t = "Vehicles cannot be respawned with Backspace or from the station while they stand away from it. On foot you can.";
-    else if (r.mode == kTeleOff) t = "Nobody can respawn with Backspace, and the station cannot fetch or send back what stands away from it. Falling off the map still brings you back.";
-    else if (r.mode == kTelePaid) t = "Respawning a vehicle from away costs money, and it is sent back only from near the station.";
-    if (r.mode == kTelePaid && r.cost > 0) t += " Your next one: " + money_text(respawn_next()) + (r.climb > 0 ? ", and more each time." : ".");
+    if (r.mode == kTeleNoVehicles) t = Tr("Vehicles cannot be respawned with Backspace or from the station while they stand away from it. On foot you can.");
+    else if (r.mode == kTeleOff) t = Tr("Nobody can respawn with Backspace, and the station cannot fetch or send back what stands away from it. Falling off the map still brings you back.");
+    else if (r.mode == kTelePaid) t = Tr("Respawning a vehicle from away costs money, and it is sent back only from near the station.");
+    if (r.mode == kTelePaid && r.cost > 0) t += " " + form(r.climb > 0 ? Tr("Your next one: %s, and more each time.") : Tr("Your next one: %s."), money_text(respawn_next()).c_str());
     if (!t.empty()) dark::Note(t.c_str());
 }
 void upgrades_page() {
-    dark::Sub("Better machines");
+    dark::Sub(Tr("Better machines"));
     const char* why = nullptr;
     const bool work = upgrades_available(&why);
-    if (!work) dark::Note((std::string("Not at work: ") + why + ".").c_str());
+    if (!work) dark::Note(form(Tr("Not at work: %s."), TrOf(why)).c_str());
     if (!is_guest()) {
         const bool on = yes("upgrades", false);
-        if (dark::Button(on ? "Upgrades: on for everyone" : "Upgrades: off", ImVec2(0, 0), on) && !ml->SetSetting(MOD, "upgrades", on ? "false" : "true")) ml->Toast("Money Matters: your settings could not be saved");
+        if (dark::Button(on ? Tr("Upgrades: on for everyone") : Tr("Upgrades: off"), ImVec2(0, 0), on) && !ml->SetSetting(MOD, "upgrades", on ? "false" : "true")) t7lang::Toast(ml, Tr("Money Matters: your settings could not be saved"));
     }
     const auto list = upgrades_list();
     if (list.empty()) return;
@@ -619,8 +633,8 @@ void upgrades_page() {
     int have = 0;
     double left = 0;
     for (auto& u : list) { have += u.level; left += u.left; }
-    line(1999, "Levels bought", std::to_string(have) + " of " + std::to_string(list.size() * kUpLevels), true, false);
-    dark::Note(left > 0 ? ("Paid once from your own account, for whatever machine you drive, in every save. Everything still to buy: " + money_text(left) + ".").c_str() : "Every machine you drive is at its best. Nothing left to buy.");
+    line(1999, Tr("Levels bought"), form(Tr("%d of %d"), have, (int)list.size() * kUpLevels), true, false);
+    dark::Note(left > 0 ? form(Tr("Paid once from your own account, for whatever machine you drive, in every save. Everything still to buy: %s."), money_text(left).c_str()).c_str() : Tr("Every machine you drive is at its best. Nothing left to buy."));
     const bool open = std::any_of(list.begin(), list.end(), [](const UpgradeLine& u) { return u.can_buy; });
     std::string told;                                    // a reason that holds for all is said once
     for (int i = 0; i < (int)list.size(); i++) {
@@ -631,9 +645,9 @@ void upgrades_page() {
         const ImVec2 b = ImGui::GetCursorScreenPos();
         pips(ImVec2(b.x + 4 * k, b.y), full - 8 * k, 8 * k, 3 * k, u.level, u.used);
         ImGui::Dummy(ImVec2(full, 9 * k));
-        if (!u.fits) dark::Note("Does nothing on the machine you are in.");
-        else if (!u.here.empty() && u.used) dark::Note(("In this machine now: " + u.here + ".").c_str());
-        const std::string offer = u.price > 0 ? "Level " + std::to_string(u.level + 1) + ", " + u.next + ": " + money_text(u.price) : "";
+        if (!u.fits) dark::Note(Tr("Does nothing on the machine you are in."));
+        else if (!u.here.empty() && u.used) dark::Note(form(Tr("In this machine now: %s."), u.here.c_str()).c_str());
+        const std::string offer = u.price > 0 ? form(Tr("Level %d, %s: %s"), u.level + 1, u.next.c_str(), money_text(u.price).c_str()) : "";
         static ULONGLONG calm;                           // a double click is one purchase
         if (u.can_buy) { if (button(offer, full, false, dark::kCaps * 0.88f) && GetTickCount64() >= calm) { calm = GetTickCount64() + 1000; upgrades_buy(i); } }
         else if (!offer.empty()) {
@@ -649,69 +663,69 @@ void earlier() {
     for (auto& o : g_view.past) if (o.uid == g_board) b = &o;
     if (b) {
         static std::string sure;                     // the board the first click was for
-        heading(dots(b->map, 44) + ", " + day(b->last));
+        heading(dots(map_word(b->map), 44) + ", " + day(b->last));
         board(*b);
-        if (dark::Button("Back", ImVec2(0, 0), false)) { g_board.clear(); sure.clear(); turn(); return; }
+        if (dark::Button(Tr("Back"), ImVec2(0, 0), false)) { g_board.clear(); sure.clear(); turn(); return; }
         ImGui::SameLine();
-        if (dark::Button(sure == b->uid ? "Remove for good?" : "Remove", ImVec2(0, 0), false)) {
+        if (dark::Button(sure == b->uid ? Tr("Remove for good?") : Tr("Remove"), ImVec2(0, 0), false)) {
             if (sure != b->uid) sure = b->uid;
             else { forget_board(b->uid); g_board.clear(); sure.clear(); g_view_at = 0; turn(); return; }
         }
-        if (sure == b->uid) dark::Note("It goes from this list and from your totals.");
+        if (sure == b->uid) dark::Note(Tr("It goes from this list and from your totals."));
         return;
     }
-    dark::Sub("Other saves and sessions");
-    if (g_view.past.empty()) dark::Note("Your other games show here once something was sold in them.");
+    dark::Sub(Tr("Other saves and sessions"));
+    if (g_view.past.empty()) dark::Note(Tr("Your other games show here once something was sold in them."));
     const float each = std::floor(25 * dark::S()) + ImGui::GetStyle().ItemSpacing.y;
     ImGui::BeginChild("##past", ImVec2(0, std::ceil(each * std::min<size_t>(9, std::max<size_t>(1, g_view.past.size())))));
     dark::Own();
     for (int i = 0; i < (int)g_view.past.size(); i++) {
         const Board& o = g_view.past[i];
-        if (line(i, o.map + (o.host.empty() ? "" : ", with " + o.host), day(o.last), false, true, "Show this board")) { g_board = o.uid; turn(); }
+        if (line(i, o.host.empty() ? map_word(o.map) : form(Tr("%s, with %s"), map_word(o.map).c_str(), o.host == "the host" ? Tr("the host") : o.host.c_str()), day(o.last), false, true, Tr("Show this board"))) { g_board = o.uid; turn(); }
     }
     ImGui::EndChild();
-    dark::Note("Load a save again and its board goes on where it stopped.");
+    dark::Note(Tr("Load a save again and its board goes on where it stopped."));
 }
 void opened() {
-    if (dark::Title("MONEY MATTERS", "Make it small")) g_open = false;
-    static const char* const tabs[] = {"This game", "Contest", "Records", "Upgrades"};
+    if (dark::Title("MONEY MATTERS", Tr("Make it small"))) g_open = false;
+    const char* const tabs[] = {Tr("This game"), Tr("Contest"), Tr("Records"), Tr("Upgrades")};
     const int hit = dark::ButtonRow(tabs, g_who.empty() ? (int)g_page : -1, 10);
     if (hit >= 0) { g_page = (Page)hit; g_board.clear(); g_who.clear(); turn(); }
     ImGui::Dummy(ImVec2(0, 3 * dark::S()));
     if (!g_who.empty()) {
         profile(g_who);
-        if (dark::Button("Back", ImVec2(0, 0), false)) { g_who.clear(); turn(); }
+        if (dark::Button(Tr("Back"), ImVec2(0, 0), false)) { g_who.clear(); turn(); }
         return;
     }
     if (g_page == Page::Now) {
         badge_strip();
-        heading(g_view.now.map);
+        heading(map_word(g_view.now.map));
         board(g_view.now, true);
         if (g_view.now.rows.size() <= 1 && my_money() > 0.5) best_game(my_money());   // nothing earned here yet: only this game's $0
-        if (g_view.no_host_mod) dark::Note("The host has no Money Matters: this board starts when you join, and nobody is named for the load-out's trucks.");
+        if (g_view.no_host_mod) dark::Note(Tr("The host has no Money Matters: this board starts when you join, and nobody is named for the load-out's trucks."));
         lock_lines();
         pay_lines();
         respawn_lines();
     } else if (g_page == Page::Contest) contest_page();
     else if (g_page == Page::Upgrades) upgrades_page();
     else {
-        static const char* const sides[] = {"All games", "Earlier games"};
+        const char* const sides[] = {Tr("All games"), Tr("Earlier games")};
         if (const int hit = dark::ButtonRow(sides, g_earlier, 320, 11.8f); hit >= 0 && hit != (int)g_earlier) { g_earlier = hit == 1; g_board.clear(); turn(); }
         if (g_earlier) { earlier(); return; }
-        dark::Sub("All maps, solo too");
+        dark::Sub(Tr("All maps, solo too"));
         rows(g_view.overall);
-        crew(g_view.crew, "Sales in crews where nobody was seen filling the trucks. They count for no one.");
+        crew(g_view.crew, Tr("Sales in crews where nobody was seen filling the trucks. They count for no one."));
         Ores all;
         for (auto& r : g_view.overall) if (r.id == g_view.me) all = r.ores;
-        if (!all.empty()) { dark::Sub("Your own deliveries"); ores(all, nullptr); }
-        dark::Note("You and everyone you have played with. Friends who have the mod bring their own total.");
+        if (!all.empty()) { dark::Sub(Tr("Your own deliveries")); ores(all, nullptr); }
+        dark::Note(Tr("You and everyone you have played with. Friends who have the mod bring their own total."));
     }
 }
 void made_by() {
     const float full = ImGui::GetContentRegionAvail().x, k = dark::S();
     const ImVec2 p = ImGui::GetCursorScreenPos();
     dark::Font f(dark::fLabel, 11.5f);
-    const char* t = "Created by T7";
+    const char* t = Tr("Created by T7");
     const ImVec2 s = ImGui::CalcTextSize(t);
     ImGui::GetWindowDrawList()->AddText(ImVec2(p.x + full - s.x - 2 * k, p.y), dark::Col(dark::kInk, 0.55f), t);
     ImGui::Dummy(ImVec2(full, s.y));
@@ -760,7 +774,7 @@ void small_sheet() {
     const bool race = c.id && c.left > 0;
     if (up > 0.01f) {
         static std::string said;
-        if (who) said = "+" + money_text(g_gains[who->id].money) + "  " + (who->id == g_view.me ? "You" : who->name) + (g_gains[who->id].ore.empty() ? "" : ", " + g_gains[who->id].ore);
+        if (who) said = "+" + money_text(g_gains[who->id].money) + "  " + (who->id == g_view.me ? Tr("You") : who->name) + (g_gains[who->id].ore.empty() ? "" : ", " + ore_word(g_gains[who->id].ore));
         const float drop = 20 * k * up, y = a.y + h;
         dl->PushClipRect(ImVec2(a.x, y), ImVec2(a.x + s.x, y + drop));
         dl->AddRectFilled(ImVec2(a.x, y), ImVec2(a.x + s.x, y + drop), dark::kGold, 5 * k, race ? ImDrawFlags_RoundCornersNone : ImDrawFlags_RoundCornersBottom);
@@ -874,7 +888,7 @@ void panel_frame(uintptr_t site) {
                 }
         if (was.uid == g_view.now.uid && was.rows.size() > 1 && !g_view.now.rows.empty()) {
             const Row had = ranked(was)[0], now_ = ranked(g_view.now)[0];
-            if (had.id != now_.id && glow(now_.id) > 0.9f) ml->Toast((now_.id == g_view.me ? "You take first place!" : dots(now_.name, 40) + " takes first place").c_str());
+            if (had.id != now_.id && glow(now_.id) > 0.9f) t7lang::Toast(ml, now_.id == g_view.me ? Tr("You take first place!") : form(Tr("%s takes first place"), dots(now_.name, 40).c_str()).c_str());
         }
     }
     if (!site || !g_view.ready || !ui) g_open = false;

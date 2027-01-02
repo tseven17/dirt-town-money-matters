@@ -30,21 +30,21 @@ bool weak(Job j) { return j == Job::Travel || j == Job::Empty || j == Job::Other
 
 const JobKind& job_kind(int j) {
     static const JobKind k[kJobs] = {
-        {"Digging", "Its bucket or cutter took ground", "Digger"},
-        {"Loading", "What it dug went into a truck or a hopper", "Loader"},
-        {"Pushing", "Ground moved in front of the blade, and backing up for the next push", "Dozer hand"},
-        {"Grading", "A grader's blade cut or spread ground", "Grader hand"},
-        {"Compacting", "A roller drove with its drum vibrating", "Roller hand"},
-        {"Rolling, no vibration", "A roller drove slowly with a still drum", "Roller hand"},
-        {"Hauling", "Driving with something in the bed, being loaded and tipping", "Hauler"},
-        {"Driving empty", "A truck with nothing in the bed", "Hauler"},
-        {"Towing and carrying", "Another machine came along, on a rope, a hook or a trailer", "Recovery driver"},
-        {"Running a plant", "At the controls while material went through", "Plant operator"},
-        {"Driving", "On the way in a machine without a load", "Driver"},
-        {"Other work", "The controls were used, but nothing was dug, moved or driven", nullptr},
-        {"Engine on, standing", "Nothing moved and nobody touched the controls for ten seconds", nullptr},
-        {"On foot", "Walking around the site. Not part of the hours in machines", nullptr}};
-    static const JobKind before = {"Before this was measured", "Hours from the game's logbook, from before Money Matters 1.3 or without it", nullptr};
+        {TrMark("Digging"), TrMark("Its bucket or cutter took ground"), TrMark("Digger")},
+        {TrMark("Loading"), TrMark("What it dug went into a truck or a hopper"), TrMark("Loader")},
+        {TrMark("Pushing"), TrMark("Ground moved in front of the blade, and backing up for the next push"), TrMark("Dozer hand")},
+        {TrMark("Grading"), TrMark("A grader's blade cut or spread ground"), TrMark("Grader hand")},
+        {TrMark("Compacting"), TrMark("A roller drove with its drum vibrating"), TrMark("Roller hand")},
+        {TrMark("Rolling, no vibration"), TrMark("A roller drove slowly with a still drum"), TrMark("Roller hand")},
+        {TrMark("Hauling"), TrMark("Driving with something in the bed, being loaded and tipping"), TrMark("Hauler")},
+        {TrMark("Driving empty"), TrMark("A truck with nothing in the bed"), TrMark("Hauler")},
+        {TrMark("Towing and carrying"), TrMark("Another machine came along, on a rope, a hook or a trailer"), TrMark("Recovery driver")},
+        {TrMark("Running a plant"), TrMark("At the controls while material went through"), TrMark("Plant operator")},
+        {TrMark("Driving"), TrMark("On the way in a machine without a load"), TrMark("Driver")},
+        {TrMark("Other work"), TrMark("The controls were used, but nothing was dug, moved or driven"), nullptr},
+        {TrMark("Engine on, standing"), TrMark("Nothing moved and nobody touched the controls for ten seconds"), nullptr},
+        {TrMark("On foot"), TrMark("Walking around the site. Not part of the hours in machines"), nullptr}};
+    static const JobKind before = {TrMark("Before this was measured"), TrMark("Hours from the game's logbook, from before Money Matters 1.3 or without it"), nullptr};
     return j >= 0 && j < kJobs ? k[j] : before;
 }
 

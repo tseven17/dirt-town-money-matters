@@ -362,6 +362,8 @@ Ores ores_of(const Board& b) {
     return o;
 }
 
+// Their words in other languages are looked up where they are drawn: the names themselves are compared and go to other players
+[[maybe_unused]] static constexpr const char* kOreWords[] = {TrMark("Azurite"), TrMark("Ironstone"), TrMark("Quartz"), TrMark("Quartz gravel"), TrMark("Road mix"), TrMark("Dirt"), TrMark("Topsoil"), TrMark("Duff"), TrMark("Sand"), TrMark("Gravel"), TrMark("Rock"), TrMark("Clay"), TrMark("Asphalt"), TrMark("Ice"), TrMark("Snow"), TrMark("Concrete"), TrMark("Moraine")};
 std::string ore_name(const std::string& m) {             // as the game calls them on screen
     static const std::map<std::string, const char*> known = {{"blue_ore_2", "Azurite"}, {"blue_ore", "Ironstone"}, {"rusty_ore", "Ironstone"},
                                                              {"rusty_ore_2", "Ironstone"}, {"space_rock", "Quartz"}, {"roadmix", "Road mix"}};
@@ -568,8 +570,8 @@ std::string trade_of(const Profile& p) {
 }
 
 Title title_of(double h) {
-    static const struct { const char* name; double from; } t[] = {{"Greenhorn", 0}, {"Spotter", 2}, {"Laborer", 8}, {"Operator", 20}, {"Senior operator", 50},
-                                                                  {"Foreman", 100}, {"Site boss", 200}, {"Superintendent", 400}, {"Quarry baron", 700}, {"Dirt legend", 1000}};
+    static const struct { const char* name; double from; } t[] = {{TrMark("Greenhorn"), 0}, {TrMark("Spotter"), 2}, {TrMark("Laborer"), 8}, {TrMark("Operator"), 20}, {TrMark("Senior operator"), 50},
+                                                                  {TrMark("Foreman"), 100}, {TrMark("Site boss"), 200}, {TrMark("Superintendent"), 400}, {TrMark("Quarry baron"), 700}, {TrMark("Dirt legend"), 1000}};
     constexpr int n = sizeof t / sizeof *t;
     int i = n - 1;
     while (i > 0 && h < t[i].from) i--;

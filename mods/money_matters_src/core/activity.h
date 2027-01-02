@@ -2,6 +2,7 @@
 // game's own logbook's, so pause, menus, another speed of the game and a passenger's seat are right without a word about them here.
 // No game code: tests/activity_tests.inc plays the situations.
 #pragma once
+#include "say.h"
 #include <cstdint>
 #include <deque>
 #include <map>

@@ -3,6 +3,9 @@
 #include "words.h"
 #include "../game/panel.cpp"
 #include "screen.h"
+#include "../game/t7_words.h"
+#include "../../shared/t7_lang/test_fonts.h"
+#include <array>
 #include <fstream>
 #include <map>
 
@@ -20,8 +23,8 @@ bool yes(const char* s, bool o) { const auto i = set_.find(s); return i == set_.
 bool is_guest() { return guest_; } void act(Act) {} void changed() {} void forget_board(const std::string&) {}
 bool can(const char** w) { if (w) *w = why_ ? why_ : ""; return !why_; } bool upgrades_available(const char** w) { return can(w); } void upgrades_buy(int k) { bought_ = k; }
 std::vector<UpgradeLine> upgrades_list() { std::vector<UpgradeLine> v;
-    if (ups_kind_) { for (int i = 0; i < kUps; i++) { UpgradeLine u; u.name = up_kind((Up)i).name; u.level = ups_kind_ == 3 ? 10 : 9; u.used = 9; u.effect = up_effect((Up)i, u.used); u.fits = true; u.here = "88888 to 133332 km/h"; if (u.level < 10) { u.next = up_effect((Up)i, 10); u.price = u.left = up_kind((Up)i).price[9]; u.can_buy = ups_kind_ == 1; if (!u.can_buy) u.why = i % 2 ? "A delivery is on its way: wait until it is paid" : "The record of what you bought cannot be read"; } v.push_back(u); } return v; }
-    for (int i = 0; i < kUps; i++) { UpgradeLine u; u.name = up_kind((Up)i).name; u.level = i % 4; u.used = std::min(u.level, 2); u.effect = up_effect((Up)i, u.used); u.next = up_effect((Up)i, u.level + 1); u.price = u.left = up_kind((Up)i).price[u.level]; u.can_buy = i != 3; if (i == 3) u.why = "Not enough money"; u.fits = i != 4; if (!i) u.here = "481 to 529 kW"; v.push_back(u); } return v; }
+    if (ups_kind_) { for (int i = 0; i < kUps; i++) { UpgradeLine u; u.name = TrOf(up_kind((Up)i).name); u.level = ups_kind_ == 3 ? 10 : 9; u.used = 9; u.effect = up_effect((Up)i, u.used); u.fits = true; u.here = "88888 to 133332 km/h"; if (u.level < 10) { u.next = up_effect((Up)i, 10); u.price = u.left = up_kind((Up)i).price[9]; u.can_buy = ups_kind_ == 1; if (!u.can_buy) u.why = i % 2 ? Tr("A delivery is on its way: wait until it is paid") : Tr("The record of what you bought cannot be read"); } v.push_back(u); } return v; }
+    for (int i = 0; i < kUps; i++) { UpgradeLine u; u.name = TrOf(up_kind((Up)i).name); u.level = i % 4; u.used = std::min(u.level, 2); u.effect = up_effect((Up)i, u.used); u.next = up_effect((Up)i, u.level + 1); u.price = u.left = up_kind((Up)i).price[u.level]; u.can_buy = i != 3; if (i == 3) u.why = form(Tr("%s needed"), "$33,000"); u.fits = i != 4; if (!i) u.here = "481 to 529 kW"; v.push_back(u); } return v; }
 bool lock_available(const char** w) { return can(w); } bool pay_available(const char** w) { return can(w); } bool respawn_available(const char** w) { return can(w); } double respawn_next() { return 88888888; }
 void fill_view(View& v, bool) { v = view_; v.guest = guest_; }
 }
@@ -41,12 +44,14 @@ static void shot(const char* name, int frames = 60) { g_view_at = 0; for (int i 
 static Row row(const char* id, const char* name, double m, double t) { Row r; r.id = id; r.name = name; r.money = m; r.tonnes = t; r.loads = 9; r.best = m / 5; r.ores["blue_ore_2"] = {m * 0.8, t * 0.6}; r.ores["dirt"] = {m * 0.2, t * 0.4}; return r; }
 #include "layout_tests.inc"
 int main(int argc, char** argv) {
-    if (argc > 1) g_shots = argv[1];
+    for (int i = 1; i < argc; i++) if (!strncmp(argv[i], "lang=", 5)) { t7lang::Use(argv[i] + 5); CHECK(t7lang::g_shelf[0].now && t7lang::g_shelf[0].now->code == std::string(argv[i] + 5)); } else g_shots = argv[i];
+    printf("   in %s\n", t7lang::g_code); static std::string g_named; if (g_shots && *t7lang::g_code != 'e') { g_named = std::string(g_shots) + "\\" + t7lang::g_code; CreateDirectoryA(g_named.c_str(), nullptr); g_shots = g_named.c_str(); }
     static MLApi api = {}; api.version = 5; ml = &api;
     ImGuiContext* ctx = ImGui::CreateContext();
     auto& io = ImGui::GetIO(); io.DisplaySize = {760, 1000}; io.IniFilename = nullptr; io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
-    static ImFont* fonts[5]; int nf = 0;                   // the game's Roboto where another program has it, else Arial: up to 2.5 these were the far narrower Arial Narrow, and the tests passed where the game had texts over each other
-    for (auto [game, like] : {std::pair{"Roboto-Bold", "arialbd"}, {"Roboto-Black", "ariblk"}, {"Roboto-Regular", "arial"}, {"", "cour"}, {"", "courbd"}}) { std::ifstream in(std::string("C:\\Program Files (x86)\\Epic Games\\Launcher\\Engine\\Content\\Slate\\Fonts\\") + game + ".ttf", std::ios::binary); if (!*game || !in) { in.close(); in.clear(); in.open(std::string("C:\\Windows\\Fonts\\") + like + ".ttf", std::ios::binary); } std::string* s = new std::string(std::istreambuf_iterator<char>(in), {}); fonts[nf++] = s->empty() ? nullptr : io.Fonts->AddFontFromMemoryTTF(s->data(), (int)s->size(), 17); }
+    // the game's own fonts, as it puts them together: with narrower ones these tests passed where the game had texts over each other
+    if (!testfonts::Add(FONTS, 17)) { puts("the game's fonts are not there"); return 1; }
+    static ImFont* fonts[5]; for (int i = 0; i < 5; i++) fonts[i] = io.Fonts->Fonts[std::array{1, 2, 0, 3, 4}[i]];
     for (ImFont* f : fonts) if (!f) { puts("the fonts are not there: no pages drawn"); return 0; }
     auto& st = ImGui::GetStyle(); st.WindowRounding = 0; st.WindowBorderSize = 0; st.ItemSpacing = {6, 5}; st.Colors[ImGuiCol_WindowBg] = {0, 0, 0, 0}; st.Colors[ImGuiCol_Text] = ImGui::ColorConvertU32ToFloat4(paper::kInk);
     static ImGuiContext* c_ = ctx;
@@ -107,7 +112,8 @@ int main(int argc, char** argv) {
     }
     layout_tests();
     if (!g_open) { key_ = true; frame(); frame(); } CHECK(g_open && free_); badge_pop({{0, 1}}, false); panel_close(); CHECK(!g_open && !free_ && g_pops.empty() && !g_ask); key_ = false; frame(); CHECK(!g_open && !free_); key_ = true; frame(); frame(); CHECK(g_open && free_);      // the mod's switch
-    for (auto& t : toasts_) CHECK(t.size() < 200);
+    for (auto& t : toasts_) CHECK(t.size() < (*t7lang::g_code == 'e' ? 200 : 96));
+    printf("   %zu texts with letters of another language\n", g_foreign.size()); CHECK(*t7lang::g_code == 'e' ? g_foreign.empty() : g_foreign.size() > 100);
     printf(g_bad ? "%d FAILED\n" : "ui test passed\n", g_bad);
     return g_bad != 0;
 }

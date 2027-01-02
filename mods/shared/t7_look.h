@@ -11,6 +11,7 @@
 #pragma once
 #include "paper.h"
 #include "t7_palette.h"
+#include "t7_lang.h"
 
 namespace dark {
 // Dear ImGui learns what a blank is when a context is made. A DLL that draws in the game's context makes none: without this every wrapped text of the DLL, also
@@ -62,7 +63,7 @@ inline void Follow() {
 
 using paper::fBlack; using paper::fBold; using paper::fLabel; using paper::fMono; using paper::fMonoBold;
 using paper::kTitle; using paper::kSection; using paper::kLabel; using paper::kCaps; using paper::kSmall; using paper::kMono;
-using paper::S; using paper::Col; using paper::Px; using paper::RowH; using paper::Font; using paper::Upper; using paper::ButtonW;
+using paper::S; using paper::Col; using paper::Px; using paper::RowH; using paper::Font; using t7lang::Upper; using paper::ButtonW;
 constexpr float kBarH = 28, kTape = 3, kRound = 7;        // the header, its hazard tape, the corners. At scale 1
 
 inline void Own() { ImGui::GetWindowDrawList()->Flags |= t7::kOwnColors; }      // right after the Begin of each window, popup or list of ours: Dark Mode leaves its colors alone
@@ -214,8 +215,8 @@ inline void Rule() {
 inline bool Button(const char* text, ImVec2 size, bool selected, float fontSize = kCaps, float height = 0) {
     ImGuiWindow* w = ImGui::GetCurrentWindow();
     if (w->SkipItems) return false;
-    char up[96]; Upper(text, up, sizeof up);
-    ImVec2 ts; { Font f(fBold, fontSize); ts = ImGui::CalcTextSize(up); }
+    char up[192]; Upper(text, up, sizeof up);
+    ImVec2 ts; for (;; fontSize -= 0.5f) { Font f(fBold, fontSize); ts = ImGui::CalcTextSize(up); if (size.x <= 0 || ts.x <= size.x - 6 * S() || fontSize <= 9) break; }      // a longer word of another language is smaller
     const float bw = size.x > 0 ? size.x : ts.x + 26 * S(), bh = height > 0 ? height : RowH(), r = 4 * S();
     const ImVec2 a = ImGui::GetCursorScreenPos(), b(a.x + bw, a.y + bh);
     const bool clicked = ImGui::InvisibleButton(text, ImVec2(bw, bh)), off = Disabled(), hov = ImGui::IsItemHovered(), lit = !off && (selected || ImGui::IsItemActive());
@@ -240,7 +241,7 @@ inline void Sub(const char* title) {                      // a section: a short 
     ImGui::Dummy(ImVec2(0, 3 * S()));
     const float k = S(), full = ImGui::GetContentRegionAvail().x;
     const ImVec2 p = ImGui::GetCursorScreenPos();
-    char up[64]; Upper(title, up, sizeof up);
+    char up[160]; Upper(title, up, sizeof up);
     Font f(fBold, kSmall); const ImVec2 ts = ImGui::CalcTextSize(up);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     dl->AddRectFilled(ImVec2(p.x, p.y + 2 * k), ImVec2(p.x + Px(3), p.y + ts.y - 2 * k), kOrange, k);

@@ -1,0 +1,1948 @@
+# money_matters in Русский. How this file works: mods\shared\t7_lang.md. "en" is what stands in the source, "to" is yours
+name = "Русский"
+plural = "russian"
+
+# ---- activity.cpp
+
+[[text]]
+en = "Digging"
+to = "Копание"
+
+[[text]]
+en = "Its bucket or cutter took ground"
+to = "Ковш или фреза брали грунт"
+
+[[text]]
+en = "Digger"
+to = "Землекоп"
+
+[[text]]
+en = "Loading"
+to = "Погрузка"
+
+[[text]]
+en = "What it dug went into a truck or a hopper"
+to = "Выкопанное попало в самосвал или бункер"
+
+[[text]]
+en = "Loader"
+to = "Погрузчик"
+
+[[text]]
+en = "Pushing"
+to = "Толкание"
+
+[[text]]
+en = "Ground moved in front of the blade, and backing up for the next push"
+to = "Грунт перед отвалом и отъезд назад для следующего прохода"
+
+[[text]]
+en = "Dozer hand"
+to = "Бульдозерист"
+
+[[text]]
+en = "Grading"
+to = "Планировка"
+
+[[text]]
+en = "A grader's blade cut or spread ground"
+to = "Отвал грейдера срезал или разравнивал грунт"
+
+[[text]]
+en = "Grader hand"
+to = "Грейдерист"
+
+[[text]]
+en = "Compacting"
+to = "Уплотнение"
+
+[[text]]
+en = "A roller drove with its drum vibrating"
+to = "Каток ехал с вибрацией"
+
+[[text]]
+en = "Roller hand"
+to = "Машинист катка"
+
+[[text]]
+en = "Rolling, no vibration"
+to = "Каток без вибрации"
+
+[[text]]
+en = "A roller drove slowly with a still drum"
+to = "Каток ехал медленно без вибрации"
+
+[[text]]
+en = "Hauling"
+to = "Перевозка"
+
+[[text]]
+en = "Driving with something in the bed, being loaded and tipping"
+to = "Езда с грузом, погрузка и разгрузка"
+
+[[text]]
+en = "Hauler"
+to = "Перевозчик"
+
+[[text]]
+en = "Driving empty"
+to = "Езда порожняком"
+
+[[text]]
+en = "A truck with nothing in the bed"
+to = "Самосвал с пустым кузовом"
+
+[[text]]
+en = "Towing and carrying"
+to = "Буксировка и перевозка машин"
+
+[[text]]
+en = "Another machine came along, on a rope, a hook or a trailer"
+to = "Другая машина ехала на тросе, на крюке или на прицепе"
+
+[[text]]
+en = "Recovery driver"
+to = "Эвакуаторщик"
+
+[[text]]
+en = "Running a plant"
+to = "Работа на установке"
+
+[[text]]
+en = "At the controls while material went through"
+to = "За управлением, пока шёл материал"
+
+[[text]]
+en = "Plant operator"
+to = "Оператор установки"
+
+[[text]]
+en = "Driving"
+to = "Езда"
+
+[[text]]
+en = "On the way in a machine without a load"
+to = "В пути на машине без груза"
+
+[[text]]
+en = "Driver"
+to = "Водитель"
+
+[[text]]
+en = "Other work"
+to = "Другая работа"
+
+[[text]]
+en = "The controls were used, but nothing was dug, moved or driven"
+to = "Управление работало, но ничего не копали, не двигали и никуда не ехали"
+
+[[text]]
+en = "Engine on, standing"
+to = "Двигатель работает, стоит"
+
+[[text]]
+en = "Nothing moved and nobody touched the controls for ten seconds"
+to = "Десять секунд ничего не двигалось и никто не трогал управление"
+
+[[text]]
+en = "On foot"
+to = "Пешком"
+
+[[text]]
+en = "Walking around the site. Not part of the hours in machines"
+to = "Ходьба по площадке. Не входит в часы в машинах"
+
+[[text]]
+en = "Before this was measured"
+to = "До начала измерений"
+
+[[text]]
+en = "Hours from the game's logbook, from before Money Matters 1.3 or without it"
+to = "Часы из журнала игры: до Money Matters 1.3 или без него"
+
+# ---- awards.cpp
+
+[[text]]
+en = "Deliveries"
+to = "Доставки"
+
+[[text]]
+en = "Money"
+to = "Деньги"
+
+[[text]]
+en = "Ores and soil"
+to = "Руды и грунты"
+
+[[text]]
+en = "Machines and hours"
+to = "Машины и часы"
+
+[[text]]
+en = "Work done"
+to = "Сделанная работа"
+
+[[text]]
+en = "Playing together"
+to = "Игра вместе"
+
+[[text]]
+en = "Contests"
+to = "Конкурсы"
+
+[[text]]
+en = "No mishaps"
+to = "Без аварий"
+
+[[text]]
+en = "Upgrades and machines"
+to = "Улучшения и машины"
+
+[[text]]
+en = "Out and about"
+to = "В пути"
+
+[[text]]
+en = "Jobs and companies"
+to = "Заказы и компании"
+
+[[text]]
+en = "First load"
+to = "Первый груз"
+
+[[text]]
+en = "Deliver a load"
+to = "Доставьте один груз"
+
+[[text]]
+en = "Regular run"
+to = "Постоянный рейс"
+
+[[text]]
+en = "Deliver # loads"
+to = "Доставлено грузов: #"
+
+[[text]]
+en = "Heavy haulage"
+to = "Тяжёлые перевозки"
+
+[[text]]
+en = "Deliver #"
+to = "Доставьте #"
+
+[[text]]
+en = "Full to the brim"
+to = "До краёв"
+
+[[text]]
+en = "Deliver one load worth #"
+to = "Доставьте один груз на #"
+
+[[text]]
+en = "Big earner"
+to = "Большой заработок"
+
+[[text]]
+en = "Earn # in all games together"
+to = "Заработайте # во всех играх вместе"
+
+[[text]]
+en = "Boom town"
+to = "Город на подъёме"
+
+[[text]]
+en = "Earn # in one save"
+to = "Заработайте # в одном сохранении"
+
+[[text]]
+en = "Rainy day fund"
+to = "На чёрный день"
+
+[[text]]
+en = "Have # in the bank"
+to = "Накопите в банке #"
+
+[[text]]
+en = "Rust belt"
+to = "Ржавый пояс"
+
+[[text]]
+en = "Deliver # of ironstone"
+to = "Доставьте # железной руды"
+
+[[text]]
+en = "Into the blue"
+to = "В синеву"
+
+[[text]]
+en = "Deliver # of azurite"
+to = "Доставьте # азурита"
+
+[[text]]
+en = "Crystal clear"
+to = "Чистый кристалл"
+
+[[text]]
+en = "Deliver # of quartz or quartz gravel"
+to = "Доставьте # кварца или кварцевого щебня"
+
+[[text]]
+en = "Groundwork"
+to = "Земляные работы"
+
+[[text]]
+en = "Deliver # of dirt, sand, gravel or rock"
+to = "Доставьте # грунта, песка, гравия или камня"
+
+[[text]]
+en = "Mixed load"
+to = "Сборный груз"
+
+[[text]]
+en = "Deliver # different materials"
+to = "Доставлено разных материалов: #"
+
+[[text]]
+en = "Clocked in"
+to = "На смене"
+
+[[text]]
+en = "Spend # in machines"
+to = "Проведите в машинах #"
+
+[[text]]
+en = "All-rounder"
+to = "На все руки"
+
+[[text]]
+en = "Spend an hour or more in # different machines"
+to = "Разных машин, где вы провели час и больше: #"
+
+[[text]]
+en = "Old friend"
+to = "Старый друг"
+
+[[text]]
+en = "Spend # in one machine"
+to = "Проведите в одной машине #"
+
+[[text]]
+en = "Earth mover"
+to = "Землеройщик"
+
+[[text]]
+en = "Move # of ground with your machines"
+to = "Переместите машинами # грунта"
+
+[[text]]
+en = "Rubber side down"
+to = "Колёсами вниз"
+
+[[text]]
+en = "Have your machines recovered # times"
+to = "Вызовов помощи для ваших машин: #"
+
+[[text]]
+en = "Dig for #"
+to = "Копайте #"
+
+[[text]]
+en = "Loading crew"
+to = "Бригада погрузки"
+
+[[text]]
+en = "Load trucks and hoppers for #"
+to = "Грузите самосвалы и бункеры #"
+
+[[text]]
+en = "Blade hand"
+to = "Мастер отвала"
+
+[[text]]
+en = "Push ground for #"
+to = "Толкайте грунт #"
+
+[[text]]
+en = "Steamroller"
+to = "Паровой каток"
+
+[[text]]
+en = "Compact ground for #"
+to = "Уплотняйте грунт #"
+
+[[text]]
+en = "Long haul"
+to = "Дальний рейс"
+
+[[text]]
+en = "Drive # with a loaded bed"
+to = "Проедьте # с грузом в кузове"
+
+[[text]]
+en = "Jack of all trades"
+to = "Мастер на все руки"
+
+[[text]]
+en = "Do # kinds of work for ten minutes each"
+to = "Видов работ по десять минут: #"
+
+[[text]]
+en = "Good company"
+to = "Хорошая компания"
+
+[[text]]
+en = "Play with # different people"
+to = "Вы играли с разными людьми: #"
+
+[[text]]
+en = "Team player"
+to = "Командный игрок"
+
+[[text]]
+en = "Deliver in # games with others"
+to = "Игр с другими, где вы доставили груз: #"
+
+[[text]]
+en = "Crowd favorite"
+to = "Любимец публики"
+
+[[text]]
+en = "Be cheered on # times"
+to = "Вас подбодрили раз: #"
+
+[[text]]
+en = "Good sport"
+to = "Добрый товарищ"
+
+[[text]]
+en = "Cheer others on # times"
+to = "Вы подбодрили других раз: #"
+
+[[text]]
+en = "Champion"
+to = "Чемпион"
+
+[[text]]
+en = "Win # contests against others"
+to = "Побед в конкурсах против других: #"
+
+[[text]]
+en = "Contender"
+to = "Претендент"
+
+[[text]]
+en = "Deliver in # contests"
+to = "Конкурсов, где вы доставили груз: #"
+
+[[text]]
+en = "Not a crumb"
+to = "Ни крошки"
+
+[[text]]
+en = "Deliver # loads in a row without losing one"
+to = "Грузов подряд без потерь: #"
+
+[[text]]
+en = "Shiny side up"
+to = "Крышей вверх"
+
+[[text]]
+en = "Spend # in machines without one being recovered"
+to = "Проведите в машинах # без вызова помощи"
+
+[[text]]
+en = "Workshop regular"
+to = "Гость мастерской"
+
+[[text]]
+en = "Buy # upgrade levels"
+to = "Куплено уровней улучшений: #"
+
+[[text]]
+en = "Finely tuned"
+to = "Тонкая настройка"
+
+[[text]]
+en = "Bring one upgrade to level #"
+to = "Доведите одно улучшение до уровня #"
+
+[[text]]
+en = "Full service"
+to = "Полное обслуживание"
+
+[[text]]
+en = "Bring all eight upgrades to level #"
+to = "Доведите все восемь улучшений до уровня #"
+
+[[text]]
+en = "Full yard"
+to = "Полный парк"
+
+[[text]]
+en = "Own # kinds of machines and tools"
+to = "У вас видов машин и оборудования: #"
+
+[[text]]
+en = "Surveyor"
+to = "Геодезист"
+
+[[text]]
+en = "Earn money on # maps"
+to = "Карт, где вы заработали деньги: #"
+
+[[text]]
+en = "New ground"
+to = "Новые места"
+
+[[text]]
+en = "Deliver in # different saves or sessions"
+to = "Сохранений или сессий с доставкой: #"
+
+[[text]]
+en = "Road trip"
+to = "Дорожное путешествие"
+
+[[text]]
+en = "Drive # in machines"
+to = "Проедьте # на машинах"
+
+[[text]]
+en = "Boots on the ground"
+to = "Своими ногами"
+
+[[text]]
+en = "Walk #"
+to = "Пройдите пешком #"
+
+[[text]]
+en = "Signed and sealed"
+to = "Подписано и сдано"
+
+[[text]]
+en = "Finish # jobs"
+to = "Выполнено заказов: #"
+
+[[text]]
+en = "Extra on top"
+to = "Сверх оплаты"
+
+[[text]]
+en = "Earn # in job bonuses"
+to = "Заработайте # на премиях за заказы"
+
+[[text]]
+en = "Against the clock"
+to = "Наперегонки со временем"
+
+[[text]]
+en = "Finish # rush jobs in time"
+to = "Срочных заказов в срок: #"
+
+[[text]]
+en = "Clean sheet"
+to = "Чистый лист"
+
+[[text]]
+en = "Finish # clean runs"
+to = "Чистых рейсов: #"
+
+[[text]]
+en = "Many hands"
+to = "Много рук"
+
+[[text]]
+en = "Finish # jobs for a company"
+to = "Выполнено заказов для компании: #"
+
+[[text]]
+en = "A good name"
+to = "Доброе имя"
+
+[[text]]
+en = "Reach level # with your own jobs"
+to = "Достигните уровня # на своих заказах"
+
+[[text]]
+en = "Going concern"
+to = "Дело идёт"
+
+[[text]]
+en = "Be in a company of level #"
+to = "Состойте в компании уровня #"
+
+[[text]]
+en = "%s t"
+to = "%s т"
+
+[[text]]
+en = "%s km"
+to = "%s км"
+
+[[text]]
+en = "%s hour"
+en_other = "%s hours"
+to = ["%s ч", "%s ч", "%s ч"]
+
+[[text]]
+en = "%s of %s"
+to = "%s из %s"
+
+[[text]]
+en = "bronze"
+to = "бронза"
+
+[[text]]
+en = "silver"
+to = "серебро"
+
+[[text]]
+en = "gold"
+to = "золото"
+
+# ---- lock_rules.cpp
+
+[[text]]
+en = "Buy %s first: %s, in the station's SHOP tab"
+to = "Сначала купите %s: %s, вкладка МАГАЗИН"
+
+# ---- machine_types.cpp
+
+[[text]]
+en = "Excavators and shovels"
+to = "Экскаваторы"
+
+[[text]]
+en = "Loaders"
+to = "Погрузчики"
+
+[[text]]
+en = "Dozers"
+to = "Бульдозеры"
+
+[[text]]
+en = "Haul and dump trucks"
+to = "Самосвалы"
+
+[[text]]
+en = "Graders and scrapers"
+to = "Грейдеры и скреперы"
+
+[[text]]
+en = "Rollers"
+to = "Катки"
+
+[[text]]
+en = "Road builders"
+to = "Дорожные машины"
+
+[[text]]
+en = "Crushers and plants"
+to = "Дробилки и установки"
+
+[[text]]
+en = "Mining machines"
+to = "Горные машины"
+
+[[text]]
+en = "Cranes"
+to = "Краны"
+
+[[text]]
+en = "Trucks and tractors"
+to = "Грузовики и тягачи"
+
+[[text]]
+en = "Cars and bikes"
+to = "Автомобили и мотоциклы"
+
+[[text]]
+en = "Forestry machines"
+to = "Лесные машины"
+
+[[text]]
+en = "Other machines"
+to = "Другие машины"
+
+# ---- scores.cpp
+
+[[text]]
+en = "Azurite"
+to = "Азурит"
+
+[[text]]
+en = "Ironstone"
+to = "Железная руда"
+
+[[text]]
+en = "Quartz"
+to = "Кварц"
+
+[[text]]
+en = "Quartz gravel"
+to = "Кварцевый щебень"
+
+[[text]]
+en = "Road mix"
+to = "Дорожная смесь"
+
+[[text]]
+en = "Dirt"
+to = "Грунт"
+
+[[text]]
+en = "Topsoil"
+to = "Плодородный слой"
+
+[[text]]
+en = "Duff"
+to = "Лесная подстилка"
+
+[[text]]
+en = "Sand"
+to = "Песок"
+
+[[text]]
+en = "Gravel"
+to = "Гравий"
+
+[[text]]
+en = "Rock"
+to = "Камень"
+
+[[text]]
+en = "Clay"
+to = "Глина"
+
+[[text]]
+en = "Asphalt"
+to = "Асфальт"
+
+[[text]]
+en = "Ice"
+to = "Лёд"
+
+[[text]]
+en = "Snow"
+to = "Снег"
+
+[[text]]
+en = "Concrete"
+to = "Бетон"
+
+[[text]]
+en = "Moraine"
+to = "Морена"
+
+[[text]]
+en = "Greenhorn"
+to = "Новичок"
+
+[[text]]
+en = "Spotter"
+to = "Сигнальщик"
+
+[[text]]
+en = "Laborer"
+to = "Разнорабочий"
+
+[[text]]
+en = "Operator"
+to = "Оператор"
+
+[[text]]
+en = "Senior operator"
+to = "Старший оператор"
+
+[[text]]
+en = "Foreman"
+to = "Бригадир"
+
+[[text]]
+en = "Site boss"
+to = "Начальник площадки"
+
+[[text]]
+en = "Superintendent"
+to = "Прораб"
+
+[[text]]
+en = "Quarry baron"
+to = "Барон карьеров"
+
+[[text]]
+en = "Dirt legend"
+to = "Легенда земляных работ"
+
+# ---- scores.h
+
+[[text]]
+en = "Nice load!"
+to = "Отличный груз!"
+
+[[text]]
+en = "Race you!"
+to = "Кто быстрее?"
+
+[[text]]
+en = "Need a hand?"
+to = "Нужна помощь?"
+
+[[text]]
+en = "Good game!"
+to = "Хорошая игра!"
+
+# ---- upgrade_rules.cpp
+
+[[text]]
+en = "Engine"
+to = "Двигатель"
+
+[[text]]
+en = "engine power"
+to = "мощность двигателя"
+
+[[text]]
+en = "Pulling force"
+to = "Сила тяги"
+
+[[text]]
+en = "pulling and pushing force"
+to = "сила тяги и толкания"
+
+[[text]]
+en = "Top speed"
+to = "Скорость"
+
+[[text]]
+en = "top speed"
+to = "максимальная скорость"
+
+[[text]]
+en = "Brakes"
+to = "Тормоза"
+
+[[text]]
+en = "braking force"
+to = "сила торможения"
+
+[[text]]
+en = "Quick pedals"
+to = "Отклик педалей"
+
+[[text]]
+en = "wait after the pedal"
+to = "задержка педали"
+
+[[text]]
+en = "Quick starter"
+to = "Быстрый пуск"
+
+[[text]]
+en = "engine starting time"
+to = "время пуска двигателя"
+
+[[text]]
+en = "Hydraulic speed"
+to = "Гидравлика"
+
+[[text]]
+en = "speed of arms, blades and beds"
+to = "скорость гидравлики"
+
+[[text]]
+en = "Digging force"
+to = "Сила копания"
+
+[[text]]
+en = "force of arms and blades"
+to = "сила стрел и отвалов"
+
+[[text]]
+en = "Upgrades are not switched on in this game"
+to = "Улучшения в этой игре не включены"
+
+[[text]]
+en = "The record of what you bought cannot be read"
+to = "Запись о покупках не читается"
+
+[[text]]
+en = "Fully upgraded"
+to = "Улучшено до конца"
+
+[[text]]
+en = "The host allows up to level %d"
+to = "Хост разрешает до уровня %d"
+
+[[text]]
+en = "Not in a test drive"
+to = "Не в пробном заезде"
+
+[[text]]
+en = "A delivery is on its way: wait until it is paid"
+to = "Доставка в пути: дождитесь оплаты"
+
+[[text]]
+en = "%s needed"
+to = "Нужно %s"
+
+# ---- lock.cpp
+
+[[text]]
+en = "Nothing bought or found yet. Modded ones are for sale in the SHOP tab."
+to = "Пока ничего не куплено и не найдено. Техника из модов продаётся во вкладке МАГАЗИН."
+
+[[text]]
+en = "Modded vehicle"
+to = "Машина из мода"
+
+[[text]]
+en = "Modded attachment"
+to = "Навеска из мода"
+
+[[text]]
+en = "Modded trailer"
+to = "Прицеп из мода"
+
+[[text]]
+en = "the station could not be hooked"
+to = "не удалось подключиться к базе"
+
+[[text]]
+en = "the rule switched itself off after a fault"
+to = "правило отключилось после сбоя"
+
+# ---- main.cpp
+
+[[text]]
+en = "Open or close the big scoreboard"
+to = "Открыть или закрыть большую таблицу"
+
+[[text]]
+en = "Close the big scoreboard"
+to = "Закрыть большую таблицу"
+
+# ---- panel.cpp
+
+[[text]]
+en = "%s (save %s)"
+to = "%s (сохранение %s)"
+
+[[text]]
+en = "Nothing delivered yet. Drive a load onto a selling point or fill the load-out."
+to = "Пока ничего не доставлено. Привезите груз в точку продажи или наполните погрузочный пункт."
+
+[[text]]
+en = "%.0f t"
+to = "%.0f т"
+
+[[text]]
+en = "%d load"
+en_other = "%d loads"
+to = ["%d груз", "%d груза", "%d грузов"]
+
+[[text]]
+en = ", the biggest %s"
+to = ", самый крупный: %s"
+
+[[text]]
+en = ", mostly %s"
+to = ", в основном: %s"
+
+[[text]]
+en = ". Click for the operator's card"
+to = ". Щёлкните, чтобы открыть карточку"
+
+[[text]]
+en = "YOU"
+to = "ВЫ"
+
+[[text]]
+en = "Made as a crew"
+to = "Заработано бригадой"
+
+[[text]]
+en = "Which ores these were is not known. New deliveries will show theirs."
+to = "Какие это были руды, неизвестно. У новых доставок они будут видны."
+
+[[text]]
+en = "Everything else"
+to = "Всё остальное"
+
+[[text]]
+en = "%.1f t"
+to = "%.1f т"
+
+[[text]]
+en = ": %.1f t"
+to = ": %.1f т"
+
+[[text]]
+en = "You"
+to = "Вы"
+
+[[text]]
+en = "Nothing sold in this game yet. Drive a load onto a selling point or fill the load-out."
+to = "В этой игре пока ничего не продано. Привезите груз в точку продажи или наполните погрузочный пункт."
+
+[[text]]
+en = "Load-out trucks sold it and nobody was seen filling them, or it is from an earlier version."
+to = "Продано грузовиками погрузочного пункта, и никто не замечен за их погрузкой, или это из более старой версии."
+
+[[text]]
+en = "What was delivered"
+to = "Что доставлено"
+
+[[text]]
+en = "THIS IS YOUR BEST GAME YET"
+to = "ЭТО ВАША ЛУЧШАЯ ИГРА"
+
+[[text]]
+en = "TO BEAT: YOUR BEST OTHER GAME"
+to = "ПОБЕЙТЕ СВОЙ РЕКОРД В ДРУГОЙ ИГРЕ"
+
+[[text]]
+en = "To cheer them on, they and the host need Money Matters too."
+to = "Чтобы подбодрить игрока, Money Matters нужен и ему, и хосту."
+
+[[text]]
+en = "%.1f hours in machines, %.0f more to %s"
+to = "Часов в машинах: %.1f, ещё %.0f до звания «%s»"
+
+[[text]]
+en = "%.1f hours in machines, nothing left to prove"
+to = "Часов в машинах: %.1f, доказывать больше нечего"
+
+[[text]]
+en = "Not in this game"
+to = "Не в этой игре"
+
+[[text]]
+en = "On foot now"
+to = "Сейчас пешком"
+
+[[text]]
+en = "Playing now"
+to = "Сейчас играет"
+
+[[text]]
+en = "Now in: %s"
+to = "Сейчас в машине: %s"
+
+[[text]]
+en = ", ping %d ms"
+to = ", пинг %d мс"
+
+[[text]]
+en = "Badges"
+to = "Значки"
+
+[[text]]
+en = "Loads"
+to = "Грузы"
+
+[[text]]
+en = "Hours"
+to = "Часы"
+
+[[text]]
+en = "Machines"
+to = "Машины"
+
+[[text]]
+en = "LOADS"
+to = "ГРУЗЫ"
+
+[[text]]
+en = "AVERAGE LOAD"
+to = "СРЕДНИЙ ГРУЗ"
+
+[[text]]
+en = "BIGGEST LOAD"
+to = "РЕКОРДНЫЙ ГРУЗ"
+
+[[text]]
+en = "Delivered in all games"
+to = "Доставлено во всех играх"
+
+[[text]]
+en = "You against %s"
+to = "Вы против %s"
+
+[[text]]
+en = "THIS GAME"
+to = "ЭТА ИГРА"
+
+[[text]]
+en = "ALL GAMES"
+to = "ВСЕ ИГРЫ"
+
+[[text]]
+en = "HOURS"
+to = "ЧАСЫ"
+
+[[text]]
+en = "%.0f h"
+to = "%.0f ч"
+
+[[text]]
+en = "CONTESTS WON"
+to = "ПОБЕДЫ"
+
+[[text]]
+en = "FAVORITE MACHINE"
+to = "ЛЮБИМАЯ МАШИНА"
+
+[[text]]
+en = "%.1f HOURS, %s T MOVED"
+to = "%.1f Ч, ПЕРЕМЕЩЕНО %s Т"
+
+[[text]]
+en = "%.1f HOURS"
+to = "%.1f Ч"
+
+[[text]]
+en = "EARNED"
+to = "ЗАРАБОТАНО"
+
+[[text]]
+en = "IN THE BANK"
+to = "В БАНКЕ"
+
+[[text]]
+en = "DELIVERIES"
+to = "ДОСТАВКИ"
+
+[[text]]
+en = "BEST GAME"
+to = "ЛУЧШАЯ ИГРА"
+
+[[text]]
+en = "BEST DELIVERY"
+to = "ЛУЧШИЙ ГРУЗ"
+
+[[text]]
+en = "DELIVERED"
+to = "ДОСТАВЛЕНО"
+
+[[text]]
+en = "CHEERS RECEIVED"
+to = "ПОХВАЛЫ"
+
+[[text]]
+en = "GAMES WITH SALES"
+to = "ИГР С ПРОДАЖЕЙ"
+
+[[text]]
+en = "Hours, machines and badges come from this player's own Money Matters, when they share them."
+to = "Часы, машины и значки приходят из Money Matters этого игрока, если он ими делится."
+
+[[text]]
+en = "As of %s"
+to = "Данные от %s"
+
+[[text]]
+en = "Your hours show here after your first minute in a machine."
+to = "Ваши часы появятся здесь после первой минуты в машине."
+
+[[text]]
+en = "No hours yet: they come from this player's own Money Matters, when they share them."
+to = "Часов пока нет: они приходят из Money Matters этого игрока, если он ими делится."
+
+[[text]]
+en = "Timesheet: %d machine"
+en_other = "Timesheet: %d machines"
+to = ["Учёт часов: %d машина", "Учёт часов: %d машины", "Учёт часов: %d машин"]
+
+[[text]]
+en = "%s: %s\n%s t moved, recovered %d time"
+en_other = "%s: %s\n%s t moved, recovered %d times"
+to = ["%s: %s\nПеремещено %s т, вызовов помощи: %d", "%s: %s\nПеремещено %s т, вызовов помощи: %d", "%s: %s\nПеремещено %s т, вызовов помощи: %d"]
+
+[[text]]
+en = "%.1f h"
+to = "%.1f ч"
+
+[[text]]
+en = "%s t of dirt moved: %.0f loads for a BelAZ 75710, the biggest dump truck there is."
+to = "Перемещено %s т грунта: это %.0f кузовов БелАЗ-75710, самого большого самосвала в мире."
+
+[[text]]
+en = "Most money"
+to = "Больше денег"
+
+[[text]]
+en = "Most tonnes"
+to = "Больше тонн"
+
+[[text]]
+en = "Biggest load"
+to = "Крупный груз"
+
+[[text]]
+en = "Most %s"
+to = "Больше: %s"
+
+[[text]]
+en = "Contest running"
+to = "Идёт конкурс"
+
+[[text]]
+en = "The last contest"
+to = "Последний конкурс"
+
+[[text]]
+en = "OVER"
+to = "КОНЕЦ"
+
+[[text]]
+en = "Call it off"
+to = "Отменить конкурс"
+
+[[text]]
+en = "Start a contest"
+to = "Начать конкурс"
+
+[[text]]
+en = "The host runs the contests, and this host has no Money Matters."
+to = "Конкурсы проводит хост, а у этого хоста нет Money Matters."
+
+[[text]]
+en = "10 minutes"
+to = "10 минут"
+
+[[text]]
+en = "20 minutes"
+to = "20 минут"
+
+[[text]]
+en = "30 minutes"
+to = "30 минут"
+
+[[text]]
+en = "Go!"
+to = "Начали!"
+
+[[text]]
+en = "Everyone in the game takes part, and what they deliver from now on counts. The winner gets it on their card. Alone it is you against the clock."
+to = "Участвуют все в игре, и считается то, что они доставят с этого момента. Победа попадёт в карточку победителя. В одиночку вы соревнуетесь со временем."
+
+[[text]]
+en = "Modded vehicles are free for now: %s."
+to = "Техника из модов пока бесплатна: %s."
+
+[[text]]
+en = "Modded vehicles: buy first"
+to = "Техника из модов: покупать"
+
+[[text]]
+en = "Modded vehicles: free"
+to = "Техника из модов: бесплатно"
+
+[[text]]
+en = "Money Matters: your settings could not be saved"
+to = "Money Matters: настройки не сохранились"
+
+[[text]]
+en = "free"
+to = "бесплатно"
+
+[[text]]
+en = "Buy modded ones in the station's SHOP tab, once each. Vehicles: %s, trailers: %s, attachments: %s."
+to = "Технику из модов покупают во вкладке МАГАЗИН на базе, один раз каждую. Машины: %s, прицепы: %s, навеска: %s."
+
+[[text]]
+en = "Everyone is paid for every delivery: %s."
+to = "За каждую доставку платят всем: %s."
+
+[[text]]
+en = "the rule is off"
+to = "правило выключено"
+
+[[text]]
+en = "Only who delivers is paid. A load-out truck pays whoever filled it."
+to = "Платят только тому, кто доставил. За грузовик погрузочного пункта платят тем, кто его наполнил."
+
+[[text]]
+en = "Pay: who delivers"
+to = "Оплата: кто доставил"
+
+[[text]]
+en = "Pay: the whole crew"
+to = "Оплата: вся бригада"
+
+[[text]]
+en = "Still paid a share of everything, until they have Money Matters 1.2 or newer: "
+to = "Пока получают долю со всего, до установки Money Matters 1.2 или новее: "
+
+[[text]]
+en = "Teleporting is as the game has it: %s."
+to = "Телепорт работает как в самой игре: %s."
+
+[[text]]
+en = "Teleporting: allowed"
+to = "Телепорт: разрешён"
+
+[[text]]
+en = "Teleporting: at a cost"
+to = "Телепорт: платный"
+
+[[text]]
+en = "Teleporting: no vehicles"
+to = "Телепорт: без машин"
+
+[[text]]
+en = "Teleporting: off"
+to = "Телепорт: выключен"
+
+[[text]]
+en = "Vehicles cannot be respawned with Backspace or from the station while they stand away from it. On foot you can."
+to = "Машины нельзя вернуть клавишей Backspace или с базы, пока они стоят далеко от неё. Пешком можно."
+
+[[text]]
+en = "Nobody can respawn with Backspace, and the station cannot fetch or send back what stands away from it. Falling off the map still brings you back."
+to = "Никто не может вернуться клавишей Backspace, а база не может вызвать или отправить назад то, что стоит далеко. Если упасть за край карты, вас всё равно вернут."
+
+[[text]]
+en = "Respawning a vehicle from away costs money, and it is sent back only from near the station."
+to = "Вызов машины издалека стоит денег, а отправить её назад можно только рядом с базой."
+
+[[text]]
+en = "Your next one: %s, and more each time."
+to = "Следующий для вас: %s, и каждый раз дороже."
+
+[[text]]
+en = "Your next one: %s."
+to = "Следующий для вас: %s."
+
+[[text]]
+en = "Better machines"
+to = "Машины лучше"
+
+[[text]]
+en = "Not at work: %s."
+to = "Не работает: %s."
+
+[[text]]
+en = "Upgrades: on for everyone"
+to = "Улучшения: для всех"
+
+[[text]]
+en = "Upgrades: off"
+to = "Улучшения: выключены"
+
+[[text]]
+en = "Levels bought"
+to = "Куплено уровней"
+
+[[text]]
+en = "%d of %d"
+to = "%d из %d"
+
+[[text]]
+en = "Paid once from your own account, for whatever machine you drive, in every save. Everything still to buy: %s."
+to = "Платите один раз со своего счёта за любую машину, которую ведёте, в каждом сохранении. Осталось купить на %s."
+
+[[text]]
+en = "Every machine you drive is at its best. Nothing left to buy."
+to = "Каждая машина, которую вы ведёте, в лучшем виде. Покупать больше нечего."
+
+[[text]]
+en = "Does nothing on the machine you are in."
+to = "Не влияет на машину, в которой вы сидите."
+
+[[text]]
+en = "In this machine now: %s."
+to = "В этой машине сейчас: %s."
+
+[[text]]
+en = "Level %d, %s: %s"
+to = "Уровень %d, %s: %s"
+
+[[text]]
+en = "Back"
+to = "Назад"
+
+[[text]]
+en = "Remove for good?"
+to = "Убрать навсегда?"
+
+[[text]]
+en = "Remove"
+to = "Убрать"
+
+[[text]]
+en = "It goes from this list and from your totals."
+to = "Она пропадёт из списка и из ваших итогов."
+
+[[text]]
+en = "Other saves and sessions"
+to = "Другие сохранения и сессии"
+
+[[text]]
+en = "Your other games show here once something was sold in them."
+to = "Другие ваши игры появятся здесь, когда в них что-нибудь продадут."
+
+[[text]]
+en = "%s, with %s"
+to = "%s, с игроком %s"
+
+[[text]]
+en = "the host"
+to = "хост"
+
+[[text]]
+en = "Show this board"
+to = "Показать эту таблицу"
+
+[[text]]
+en = "Load a save again and its board goes on where it stopped."
+to = "Загрузите сохранение снова, и его таблица продолжится с того же места."
+
+[[text]]
+en = "Make it small"
+to = "Свернуть"
+
+[[text]]
+en = "This game"
+to = "Игра"
+
+[[text]]
+en = "Contest"
+to = "Конкурс"
+
+[[text]]
+en = "Records"
+to = "Рекорды"
+
+[[text]]
+en = "Upgrades"
+to = "Улучшения"
+
+[[text]]
+en = "The host has no Money Matters: this board starts when you join, and nobody is named for the load-out's trucks."
+to = "У хоста нет Money Matters: эта таблица начинается с вашего входа, и для грузовиков погрузочного пункта имён нет."
+
+[[text]]
+en = "All games"
+to = "Все игры"
+
+[[text]]
+en = "Earlier games"
+to = "Прошлые игры"
+
+[[text]]
+en = "All maps, solo too"
+to = "Все карты, и в одиночку"
+
+[[text]]
+en = "Sales in crews where nobody was seen filling the trucks. They count for no one."
+to = "Продажи в бригадах, где никто не замечен за погрузкой. Они никому не засчитаны."
+
+[[text]]
+en = "Your own deliveries"
+to = "Ваши доставки"
+
+[[text]]
+en = "You and everyone you have played with. Friends who have the mod bring their own total."
+to = "Вы и все, с кем вы играли. У друзей с этим модом свой общий счёт."
+
+[[text]]
+en = "You take first place!"
+to = "Вы выходите на первое место!"
+
+[[text]]
+en = "%s takes first place"
+to = "%s выходит на первое место"
+
+# ---- panel_card.inc
+
+[[text]]
+en = "earned %s"
+to = "получен %s"
+
+[[text]]
+en = "earned before Money Matters 1.3"
+to = "получен до Money Matters 1.3"
+
+[[text]]
+en = "Next: %s"
+to = "Дальше: %s"
+
+[[text]]
+en = "NEWEST BADGE"
+to = "НОВЫЙ ЗНАЧОК"
+
+[[text]]
+en = "NEXT BADGE"
+to = "СЛЕДУЮЩИЙ ЗНАЧОК"
+
+[[text]]
+en = "BADGES"
+to = "ЗНАЧКИ"
+
+[[text]]
+en = "None yet. The first one is a delivered load away."
+to = "Пока нет. До первого всего один доставленный груз."
+
+[[text]]
+en = "None that their card shows."
+to = "В карточке ничего не показано."
+
+[[text]]
+en = "NEXT"
+to = "ДАЛЬШЕ"
+
+[[text]]
+en = "done"
+to = "готово"
+
+[[text]]
+en = "Badges earned"
+to = "Получено"
+
+[[text]]
+en = "%d of %d, %d of %d steps"
+to = "%d из %d, шагов %d из %d"
+
+[[text]]
+en = "Grayed ones are not earned yet, or their card does not say."
+to = "Серые ещё не получены, или в карточке этого нет."
+
+[[text]]
+en = "Upgrades: %d of %d levels"
+to = "Улучшения: %d уровней из %d"
+
+[[text]]
+en = "Not known. It needs version 1.3 on their side, and that they share their card."
+to = "Неизвестно. У игрока должна быть версия 1.3, и он должен делиться карточкой."
+
+[[text]]
+en = "In this game: %s"
+to = "В этой игре: %s"
+
+[[text]]
+en = "Not at work in this game"
+to = "В этой игре не работает"
+
+[[text]]
+en = "As last seen on %s."
+to = "По данным на %s."
+
+[[text]]
+en = "Upgrades are off in this game: the levels are kept, but do nothing here."
+to = "Улучшения в этой игре выключены: уровни остаются, но здесь не действуют."
+
+[[text]]
+en = "Upgrades are off in this game."
+to = "Улучшения в этой игре выключены."
+
+[[text]]
+en = "The host allows up to level %d: the gray levels rest in this game."
+to = "Хост разрешает до уровня %d: серые уровни в этой игре не действуют."
+
+[[text]]
+en = "Road builder"
+to = "Дорожник"
+
+[[text]]
+en = "Miner"
+to = "Горняк"
+
+[[text]]
+en = "Crane driver"
+to = "Крановщик"
+
+[[text]]
+en = "Trucker"
+to = "Дальнобойщик"
+
+[[text]]
+en = "Forester"
+to = "Лесоруб"
+
+[[text]]
+en = "%d min"
+to = "%d мин"
+
+[[text]]
+en = "%s t loaded"
+to = "погружено %s т"
+
+[[text]]
+en = "%s t moved"
+to = "перемещено %s т"
+
+[[text]]
+en = "%.1f km"
+to = "%.1f км"
+
+[[text]]
+en = "What the hours went into"
+to = "На что ушли часы"
+
+[[text]]
+en = "Right now: nothing that counts."
+to = "Сейчас: ничего, что считается."
+
+[[text]]
+en = "Right now: %s."
+to = "Сейчас: %s."
+
+[[text]]
+en = "Measured from version 1.3 on. Your next minutes in a machine show here."
+to = "Измеряется с версии 1.3. Ваши следующие минуты в машине появятся здесь."
+
+[[text]]
+en = "Not measured yet: it needs version 1.3 on their side."
+to = "Ещё не измерено: у игрока должна быть версия 1.3."
+
+[[text]]
+en = "In machines"
+to = "В машинах"
+
+[[text]]
+en = "In the mud"
+to = "В грязи"
+
+[[text]]
+en = "Driving in mud"
+to = "Езда по грязи"
+
+[[text]]
+en = "Time on the move in soft ground, with the mod Mud Town.\nIt is part of the hours above."
+to = "Время в движении по мягкому грунту, с модом Mud Town.\nОно входит в часы выше."
+
+[[text]]
+en = "Times stuck"
+to = "Сколько раз застряли"
+
+[[text]]
+en = "Dug in: the wheels spin and nothing moves."
+to = "Застряли: колёса крутятся, а машина стоит."
+
+[[text]]
+en = "Time stuck"
+to = "Сколько стояли"
+
+[[text]]
+en = "From getting stuck until the machine rolls again."
+to = "От момента, когда застряли, и пока машина снова не поедет."
+
+[[text]]
+en = "Hours by kind of machine"
+to = "Часы по видам машин"
+
+[[text]]
+en = ": %.1f h"
+to = ": %.1f ч"
+
+[[text]]
+en = "and %d more"
+to = "и ещё %d"
+
+[[text]]
+en = "BADGE EARNED"
+to = "ПОЛУЧЕН ЗНАЧОК"
+
+[[text]]
+en = "WELCOME TO THE BADGES"
+to = "ЭТО ВАШИ ЗНАЧКИ"
+
+[[text]]
+en = "BADGES EARNED"
+to = "ПОЛУЧЕНЫ ЗНАЧКИ"
+
+[[text]]
+en = "%d badge"
+en_other = "%d badges"
+to = ["%d значок", "%d значка", "%d значков"]
+
+[[text]]
+en = "for all you did before. See your card."
+to = "за всё, что вы сделали раньше. Смотрите карточку."
+
+[[text]]
+en = "at once. See your card."
+to = "сразу. Смотрите карточку."
+
+# ---- pay.cpp
+
+[[text]]
+en = "not started"
+to = "ещё не запущено"
+
+[[text]]
+en = "the game's crew share could not be hooked"
+to = "не удалось подключиться к дележу денег в игре"
+
+[[text]]
+en = "Load-out truck sold. Your part: %s"
+to = "Грузовик продан. Ваша доля: %s"
+
+# ---- respawn.cpp
+
+[[text]]
+en = "Respawning costs money in this game: first bring it within %.0f m of the forward station"
+to = "Вызов платный: подъедьте к базе ближе %.0f м"
+
+[[text]]
+en = "Teleporting is off in this game: the forward station has to be moved by road"
+to = "Телепорт выключен: базу надо перевезти по дороге"
+
+[[text]]
+en = "Teleporting is off in this game: first bring it within %.0f m of the forward station"
+to = "Телепорт выключен: подведите ближе %.0f м к базе"
+
+[[text]]
+en = "Respawning is off in this game: walk, or get a lift"
+to = "Возврат выключен: идите пешком или найдите попутку"
+
+[[text]]
+en = "Respawning is off in this game: drive it, tow it or haul it"
+to = "Возврат выключен: езжайте, буксируйте или везите"
+
+[[text]]
+en = "the respawn window could not be hooked"
+to = "не удалось подключиться к окну возврата"
+
+[[text]]
+en = "the station board's button could not be hooked"
+to = "не удалось подключиться к кнопке на доске базы"
+
+[[text]]
+en = "Money Matters is off"
+to = "Money Matters выключен"
+
+# ---- together.cpp
+
+[[text]]
+en = "Contest over: nobody delivered"
+to = "Конкурс окончен: никто ничего не доставил"
+
+[[text]]
+en = "Contest over: you win with %s"
+to = "Конкурс окончен: вы победили, %s"
+
+[[text]]
+en = "Contest over: %s wins with %s"
+to = "Конкурс окончен: победа у %s, %s"
+
+[[text]]
+en = "%s to %s: %s"
+to = "%s для %s: %s"
+
+[[text]]
+en = "most money"
+to = "больше денег"
+
+[[text]]
+en = "most tonnes"
+to = "больше тонн"
+
+[[text]]
+en = "biggest load"
+to = "крупный груз"
+
+[[text]]
+en = "most %s"
+to = "больше: %s"
+
+[[text]]
+en = "most of one ore"
+to = "одна руда"
+
+[[text]]
+en = "%s starts a contest: %s in %d minutes"
+to = "%s: конкурс! %s, %d мин"
+
+[[text]]
+en = "%s called off the contest"
+to = "%s отменяет конкурс"
+
+[[text]]
+en = "%s earned a badge: %s in %s and %d more"
+to = "%s: значок «%s», %s и ещё %d"
+
+[[text]]
+en = "%s earned a badge: %s and %d more"
+to = "%s: значок «%s» и ещё %d"
+
+[[text]]
+en = "%s earned a badge: %s in %s"
+to = "%s: значок «%s», %s"
+
+[[text]]
+en = "%s earned a badge: %s"
+to = "%s: значок «%s»"
+
+[[text]]
+en = "You to %s: %s"
+to = "Вы для %s: %s"
+
+# ---- upgrades.cpp
+
+[[text]]
+en = "they switched themselves off after a fault"
+to = "они отключились после сбоя"
+
+[[text]]
+en = "%s level %d was not saved before the game closed: your money is back"
+to = "%s, ур. %d: не сохранено, деньги вернули"
+
+[[text]]
+en = "kW"
+to = "кВт"
+
+[[text]]
+en = "kN"
+to = "кН"
+
+[[text]]
+en = "km/h"
+to = "км/ч"
+
+[[text]]
+en = "N m"
+to = "Н м"
+
+[[text]]
+en = "s"
+to = "с"
+
+[[text]]
+en = "%.*f to %.*f %s"
+to = "%.*f до %.*f %s"
+
+[[text]]
+en = "Only in a game"
+to = "Только в игре"
+
+[[text]]
+en = "Not bought: the record cannot be written. You keep your money."
+to = "Не куплено: запись не удалась. Деньги у вас"
+
+[[text]]
+en = "%s level %d bought: %s"
+to = "%s, ур. %d куплен: %s"
+
+[[text]]
+en = "the mod loader is too old"
+to = "загрузчик модов слишком старый"
+
+[[text]]
+en = "the game's step could not be hooked"
+to = "не удалось подключиться к расчёту игры"
+
+[[text]]
+en = "they are not switched on in this game"
+to = "в этой игре они не включены"
+
+# ---- mod.toml
+
+[[text]]
+en = "Small scoreboard at the left"
+to = "Маленькая таблица слева"
+
+[[text]]
+en = "The small scoreboard at the left edge. Without it the key still opens the big one."
+to = "Маленькая таблица у левого края. Без неё клавиша всё равно открывает большую."
+
+[[text]]
+en = "How far down it sits"
+to = "Насколько низко"
+
+[[text]]
+en = "How far down the screen the scoreboard starts."
+to = "Насколько ниже верха экрана начинается таблица."
+
+[[text]]
+en = "Moving scoreboard"
+to = "Движение таблицы"
+
+[[text]]
+en = "The scoreboard slides and counts up. Off keeps it still."
+to = "Таблица выезжает, а цифры растут на глазах. Если выключить, она неподвижна."
+
+[[text]]
+en = "Messages about badges"
+to = "Сообщения о значках"
+
+[[text]]
+en = "A slip on the screen when you earn a badge, a line to the others in your session, and theirs to you. When it is off, badges still count and show on the cards."
+to = "Полоска на экране, когда вы получаете значок, строка для других в вашей сессии и их строки для вас. Если выключить, значки всё равно считаются и видны в карточках."
+
+[[text]]
+en = "When you host: each player buys a modded vehicle, trailer or attachment once, in the SHOP tab of the station, before the station brings it. Else all of them are free."
+to = "Когда вы хост: каждый игрок один раз покупает машину, прицеп или навеску из мода во вкладке МАГАЗИН на базе, и только потом база их доставит. Иначе всё это бесплатно."
+
+[[text]]
+en = "Price of a modded vehicle"
+to = "Цена машины из мода"
+
+[[text]]
+en = "Counts when modded vehicles have to be bought. 0 is free."
+to = "Действует, когда технику из модов надо покупать. 0: бесплатно."
+
+[[text]]
+en = "Price of a modded trailer"
+to = "Цена прицепа из мода"
+
+[[text]]
+en = "Price of a modded attachment"
+to = "Цена навески из мода"
+
+[[text]]
+en = "Friends can see my card"
+to = "Друзья видят мою карточку"
+
+[[text]]
+en = "Friends in your session see your card: hours in each machine, personal bests, ores, badges, upgrade levels and the machine you are in. When it is off they see only your name, scores, deliveries, contests won and cheers."
+to = "Друзья в вашей сессии видят вашу карточку: часы в каждой машине, рекорды, руды, значки, уровни улучшений и машину, в которой вы сидите. Если выключить, они видят только имя, счёт, доставки, победы в конкурсах и похвалы."
+
+[[text]]
+en = "When you host: everyone can buy upgrades for the machines they drive, from their own money."
+to = "Когда вы хост: каждый может купить улучшения для машин, которые ведёт, на свои деньги."
+
+[[text]]
+en = "Highest upgrade level"
+to = "Высший уровень улучшений"
+
+[[text]]
+en = "The highest level that works in your game, for everyone. A level is about 5 percent more power, force and speed, so 10 is half as much again."
+to = "Самый высокий уровень, который действует в вашей игре, для всех. Один уровень даёт примерно 5 процентов мощности, силы и скорости, так что 10 это в полтора раза больше."
+
+[[text]]
+en = "When you host: the player who sells a load gets all of its money, and a load-out truck pays the players who filled it. Else everyone gets a share of every delivery."
+to = "Когда вы хост: кто продал груз, тот получает все деньги за него, а за грузовик погрузочного пункта платят тем, кто его наполнил. Иначе каждый получает долю от каждой доставки."
+
+[[text]]
+en = "When you host: whether players and vehicles can be brought back with Backspace and the RESPAWN tab of the station, and whether it costs money."
+to = "Когда вы хост: можно ли вернуть игроков и машины клавишей Backspace и вкладкой ВЫЗВАТЬ СЮДА на базе, и стоит ли это денег."
+
+[[text]]
+en = "First respawn from far away"
+to = "Первый вызов издалека"
+
+[[text]]
+en = "Counts when teleporting is at a cost. 0 is free."
+to = "Действует, когда телепорт платный. 0: бесплатно."
+
+[[text]]
+en = "Each next one costs more"
+to = "Каждый следующий дороже"
+
+[[text]]
+en = "How much more each next respawn costs. 50 percent makes $500, $750, $1,130, $1,690."
+to = "Насколько дороже каждый следующий вызов. 50 процентов дают $500, $750, $1,130, $1,690."
+
+[[text]]
+en = "Price goes down again after"
+to = "Цена снова падает через"
+
+[[text]]
+en = "After so much play without a respawn the price goes one step down again. 0 is never."
+to = "После такого времени игры без вызова цена опускается на одну ступень. 0: никогда."
+
+[[text]]
+en = "%.0f min"
+to = "%.0f мин"

@@ -1,0 +1,1948 @@
+# money_matters in Français. How this file works: mods\shared\t7_lang.md. "en" is what stands in the source, "to" is yours
+name = "Français"
+plural = "french"
+
+# ---- activity.cpp
+
+[[text]]
+en = "Digging"
+to = "Creusement"
+
+[[text]]
+en = "Its bucket or cutter took ground"
+to = "Son godet ou son outil a pris du terrain"
+
+[[text]]
+en = "Digger"
+to = "Terrassier"
+
+[[text]]
+en = "Loading"
+to = "Chargement"
+
+[[text]]
+en = "What it dug went into a truck or a hopper"
+to = "Ce qui a été creusé est allé dans un camion ou une trémie"
+
+[[text]]
+en = "Loader"
+to = "Chargeur"
+
+[[text]]
+en = "Pushing"
+to = "Poussage"
+
+[[text]]
+en = "Ground moved in front of the blade, and backing up for the next push"
+to = "Du terrain poussé devant la lame, et le recul avant la poussée suivante"
+
+[[text]]
+en = "Dozer hand"
+to = "Conducteur de bulldozer"
+
+[[text]]
+en = "Grading"
+to = "Nivellement"
+
+[[text]]
+en = "A grader's blade cut or spread ground"
+to = "La lame d'une niveleuse a coupé ou étalé du terrain"
+
+[[text]]
+en = "Grader hand"
+to = "Conducteur de niveleuse"
+
+[[text]]
+en = "Compacting"
+to = "Compactage"
+
+[[text]]
+en = "A roller drove with its drum vibrating"
+to = "Un compacteur roulait avec la vibration"
+
+[[text]]
+en = "Roller hand"
+to = "Conducteur de compacteur"
+
+[[text]]
+en = "Rolling, no vibration"
+to = "Roulage sans vibration"
+
+[[text]]
+en = "A roller drove slowly with a still drum"
+to = "Un compacteur roulait lentement, sans vibration"
+
+[[text]]
+en = "Hauling"
+to = "Transport"
+
+[[text]]
+en = "Driving with something in the bed, being loaded and tipping"
+to = "Rouler avec un chargement, être chargé et vider la benne"
+
+[[text]]
+en = "Hauler"
+to = "Transporteur"
+
+[[text]]
+en = "Driving empty"
+to = "Trajet à vide"
+
+[[text]]
+en = "A truck with nothing in the bed"
+to = "Un camion avec la benne vide"
+
+[[text]]
+en = "Towing and carrying"
+to = "Remorquage et transport d'engins"
+
+[[text]]
+en = "Another machine came along, on a rope, a hook or a trailer"
+to = "Un autre engin suivait, au câble, au crochet ou sur une remorque"
+
+[[text]]
+en = "Recovery driver"
+to = "Dépanneur"
+
+[[text]]
+en = "Running a plant"
+to = "Conduite d'une installation"
+
+[[text]]
+en = "At the controls while material went through"
+to = "Aux commandes pendant que la matière passait"
+
+[[text]]
+en = "Plant operator"
+to = "Opérateur d'installation"
+
+[[text]]
+en = "Driving"
+to = "Conduite"
+
+[[text]]
+en = "On the way in a machine without a load"
+to = "En route dans un engin sans chargement"
+
+[[text]]
+en = "Driver"
+to = "Conducteur"
+
+[[text]]
+en = "Other work"
+to = "Autre travail"
+
+[[text]]
+en = "The controls were used, but nothing was dug, moved or driven"
+to = "Les commandes ont servi, mais rien n'a été creusé, déplacé ou conduit"
+
+[[text]]
+en = "Engine on, standing"
+to = "Moteur allumé, à l'arrêt"
+
+[[text]]
+en = "Nothing moved and nobody touched the controls for ten seconds"
+to = "Rien n'a bougé et personne n'a touché aux commandes pendant dix secondes"
+
+[[text]]
+en = "On foot"
+to = "À pied"
+
+[[text]]
+en = "Walking around the site. Not part of the hours in machines"
+to = "Marche sur le chantier. Ne compte pas dans les heures en engin"
+
+[[text]]
+en = "Before this was measured"
+to = "Avant ces mesures"
+
+[[text]]
+en = "Hours from the game's logbook, from before Money Matters 1.3 or without it"
+to = "Heures du carnet du jeu, d'avant Money Matters 1.3 ou sans lui"
+
+# ---- awards.cpp
+
+[[text]]
+en = "Deliveries"
+to = "Livraisons"
+
+[[text]]
+en = "Money"
+to = "Argent"
+
+[[text]]
+en = "Ores and soil"
+to = "Minerais et sols"
+
+[[text]]
+en = "Machines and hours"
+to = "Engins et heures"
+
+[[text]]
+en = "Work done"
+to = "Travail accompli"
+
+[[text]]
+en = "Playing together"
+to = "Jouer ensemble"
+
+[[text]]
+en = "Contests"
+to = "Concours"
+
+[[text]]
+en = "No mishaps"
+to = "Sans accident"
+
+[[text]]
+en = "Upgrades and machines"
+to = "Améliorations et engins"
+
+[[text]]
+en = "Out and about"
+to = "En balade"
+
+[[text]]
+en = "Jobs and companies"
+to = "Contrats et entreprises"
+
+[[text]]
+en = "First load"
+to = "Première livraison"
+
+[[text]]
+en = "Deliver a load"
+to = "Livrez un chargement"
+
+[[text]]
+en = "Regular run"
+to = "Tournée régulière"
+
+[[text]]
+en = "Deliver # loads"
+to = "Chargements livrés : #"
+
+[[text]]
+en = "Heavy haulage"
+to = "Gros transport"
+
+[[text]]
+en = "Deliver #"
+to = "Livrez #"
+
+[[text]]
+en = "Full to the brim"
+to = "Plein à ras bord"
+
+[[text]]
+en = "Deliver one load worth #"
+to = "Livrez un chargement d'une valeur de #"
+
+[[text]]
+en = "Big earner"
+to = "Gros revenus"
+
+[[text]]
+en = "Earn # in all games together"
+to = "Gagnez # dans toutes les parties réunies"
+
+[[text]]
+en = "Boom town"
+to = "Ville champignon"
+
+[[text]]
+en = "Earn # in one save"
+to = "Gagnez # dans une seule sauvegarde"
+
+[[text]]
+en = "Rainy day fund"
+to = "Bas de laine"
+
+[[text]]
+en = "Have # in the bank"
+to = "Ayez # en banque"
+
+[[text]]
+en = "Rust belt"
+to = "Ceinture de rouille"
+
+[[text]]
+en = "Deliver # of ironstone"
+to = "Livrez # de minerai de fer"
+
+[[text]]
+en = "Into the blue"
+to = "Dans le bleu"
+
+[[text]]
+en = "Deliver # of azurite"
+to = "Livrez # d'azurite"
+
+[[text]]
+en = "Crystal clear"
+to = "Clair comme le cristal"
+
+[[text]]
+en = "Deliver # of quartz or quartz gravel"
+to = "Livrez # de quartz ou de gravier de quartz"
+
+[[text]]
+en = "Groundwork"
+to = "Travail de fond"
+
+[[text]]
+en = "Deliver # of dirt, sand, gravel or rock"
+to = "Livrez # de terre, de sable, de gravier ou de roche"
+
+[[text]]
+en = "Mixed load"
+to = "Chargement varié"
+
+[[text]]
+en = "Deliver # different materials"
+to = "Matériaux différents livrés : #"
+
+[[text]]
+en = "Clocked in"
+to = "Au pointage"
+
+[[text]]
+en = "Spend # in machines"
+to = "Passez # dans des engins"
+
+[[text]]
+en = "All-rounder"
+to = "Touche-à-tout"
+
+[[text]]
+en = "Spend an hour or more in # different machines"
+to = "Engins différents conduits une heure ou plus : #"
+
+[[text]]
+en = "Old friend"
+to = "Vieil ami"
+
+[[text]]
+en = "Spend # in one machine"
+to = "Passez # dans un même engin"
+
+[[text]]
+en = "Earth mover"
+to = "Remueur de terre"
+
+[[text]]
+en = "Move # of ground with your machines"
+to = "Déplacez # de terrain avec vos engins"
+
+[[text]]
+en = "Rubber side down"
+to = "Les roues en bas"
+
+[[text]]
+en = "Have your machines recovered # times"
+to = "Engins à vous dépannés : #"
+
+[[text]]
+en = "Dig for #"
+to = "Creusez pendant #"
+
+[[text]]
+en = "Loading crew"
+to = "Équipe de chargement"
+
+[[text]]
+en = "Load trucks and hoppers for #"
+to = "Chargez des camions et des trémies pendant #"
+
+[[text]]
+en = "Blade hand"
+to = "As de la lame"
+
+[[text]]
+en = "Push ground for #"
+to = "Poussez du terrain pendant #"
+
+[[text]]
+en = "Steamroller"
+to = "Rouleau compresseur"
+
+[[text]]
+en = "Compact ground for #"
+to = "Compactez le sol pendant #"
+
+[[text]]
+en = "Long haul"
+to = "Long trajet"
+
+[[text]]
+en = "Drive # with a loaded bed"
+to = "Roulez # avec la benne chargée"
+
+[[text]]
+en = "Jack of all trades"
+to = "Homme à tout faire"
+
+[[text]]
+en = "Do # kinds of work for ten minutes each"
+to = "Types de travaux faits dix minutes chacun : #"
+
+[[text]]
+en = "Good company"
+to = "Bonne compagnie"
+
+[[text]]
+en = "Play with # different people"
+to = "Joueurs différents rencontrés : #"
+
+[[text]]
+en = "Team player"
+to = "Esprit d'équipe"
+
+[[text]]
+en = "Deliver in # games with others"
+to = "Parties avec d'autres où vous avez livré : #"
+
+[[text]]
+en = "Crowd favorite"
+to = "Chouchou du public"
+
+[[text]]
+en = "Be cheered on # times"
+to = "Encouragements reçus : #"
+
+[[text]]
+en = "Good sport"
+to = "Beau joueur"
+
+[[text]]
+en = "Cheer others on # times"
+to = "Encouragements donnés : #"
+
+[[text]]
+en = "Champion"
+to = "Champion"
+
+[[text]]
+en = "Win # contests against others"
+to = "Concours gagnés contre d'autres : #"
+
+[[text]]
+en = "Contender"
+to = "Prétendant"
+
+[[text]]
+en = "Deliver in # contests"
+to = "Concours où vous avez livré : #"
+
+[[text]]
+en = "Not a crumb"
+to = "Pas une miette"
+
+[[text]]
+en = "Deliver # loads in a row without losing one"
+to = "Chargements de suite sans rien perdre : #"
+
+[[text]]
+en = "Shiny side up"
+to = "Bien sur ses roues"
+
+[[text]]
+en = "Spend # in machines without one being recovered"
+to = "Passez # en engin sans aucun dépannage"
+
+[[text]]
+en = "Workshop regular"
+to = "Habitué de l'atelier"
+
+[[text]]
+en = "Buy # upgrade levels"
+to = "Niveaux d'amélioration achetés : #"
+
+[[text]]
+en = "Finely tuned"
+to = "Réglé aux petits oignons"
+
+[[text]]
+en = "Bring one upgrade to level #"
+to = "Portez une amélioration au niveau #"
+
+[[text]]
+en = "Full service"
+to = "Révision complète"
+
+[[text]]
+en = "Bring all eight upgrades to level #"
+to = "Portez les huit améliorations au niveau #"
+
+[[text]]
+en = "Full yard"
+to = "Parc complet"
+
+[[text]]
+en = "Own # kinds of machines and tools"
+to = "Types d'engins et d'outils à vous : #"
+
+[[text]]
+en = "Surveyor"
+to = "Géomètre"
+
+[[text]]
+en = "Earn money on # maps"
+to = "Cartes où vous avez gagné de l'argent : #"
+
+[[text]]
+en = "New ground"
+to = "Nouveau terrain"
+
+[[text]]
+en = "Deliver in # different saves or sessions"
+to = "Sauvegardes ou parties avec une livraison : #"
+
+[[text]]
+en = "Road trip"
+to = "Grand voyage"
+
+[[text]]
+en = "Drive # in machines"
+to = "Roulez # en engin"
+
+[[text]]
+en = "Boots on the ground"
+to = "Bottes au sol"
+
+[[text]]
+en = "Walk #"
+to = "Marchez #"
+
+[[text]]
+en = "Signed and sealed"
+to = "Signé et livré"
+
+[[text]]
+en = "Finish # jobs"
+to = "Contrats terminés : #"
+
+[[text]]
+en = "Extra on top"
+to = "Petit supplément"
+
+[[text]]
+en = "Earn # in job bonuses"
+to = "Gagnez # en primes de contrat"
+
+[[text]]
+en = "Against the clock"
+to = "Contre la montre"
+
+[[text]]
+en = "Finish # rush jobs in time"
+to = "Contrats urgents terminés à temps : #"
+
+[[text]]
+en = "Clean sheet"
+to = "Sans une faute"
+
+[[text]]
+en = "Finish # clean runs"
+to = "Trajets sans perte terminés : #"
+
+[[text]]
+en = "Many hands"
+to = "À plusieurs mains"
+
+[[text]]
+en = "Finish # jobs for a company"
+to = "Contrats terminés pour une entreprise : #"
+
+[[text]]
+en = "A good name"
+to = "Bonne réputation"
+
+[[text]]
+en = "Reach level # with your own jobs"
+to = "Atteignez le niveau # avec vos propres contrats"
+
+[[text]]
+en = "Going concern"
+to = "Affaire qui roule"
+
+[[text]]
+en = "Be in a company of level #"
+to = "Soyez dans une entreprise de niveau #"
+
+[[text]]
+en = "%s t"
+to = "%s t"
+
+[[text]]
+en = "%s km"
+to = "%s km"
+
+[[text]]
+en = "%s hour"
+en_other = "%s hours"
+to = ["%s h", "%s h"]
+
+[[text]]
+en = "%s of %s"
+to = "%s sur %s"
+
+[[text]]
+en = "bronze"
+to = "bronze"
+
+[[text]]
+en = "silver"
+to = "argent"
+
+[[text]]
+en = "gold"
+to = "or"
+
+# ---- lock_rules.cpp
+
+[[text]]
+en = "Buy %s first: %s, in the station's SHOP tab"
+to = "Achetez d'abord %s : %s, onglet BOUTIQUE de la base"
+
+# ---- machine_types.cpp
+
+[[text]]
+en = "Excavators and shovels"
+to = "Pelles"
+
+[[text]]
+en = "Loaders"
+to = "Chargeuses"
+
+[[text]]
+en = "Dozers"
+to = "Bulldozers"
+
+[[text]]
+en = "Haul and dump trucks"
+to = "Tombereaux et camions-bennes"
+
+[[text]]
+en = "Graders and scrapers"
+to = "Niveleuses et décapeuses"
+
+[[text]]
+en = "Rollers"
+to = "Compacteurs"
+
+[[text]]
+en = "Road builders"
+to = "Engins routiers"
+
+[[text]]
+en = "Crushers and plants"
+to = "Concasseurs et installations"
+
+[[text]]
+en = "Mining machines"
+to = "Engins de mine"
+
+[[text]]
+en = "Cranes"
+to = "Grues"
+
+[[text]]
+en = "Trucks and tractors"
+to = "Camions et tracteurs"
+
+[[text]]
+en = "Cars and bikes"
+to = "Voitures et motos"
+
+[[text]]
+en = "Forestry machines"
+to = "Engins forestiers"
+
+[[text]]
+en = "Other machines"
+to = "Autres engins"
+
+# ---- scores.cpp
+
+[[text]]
+en = "Azurite"
+to = "Azurite"
+
+[[text]]
+en = "Ironstone"
+to = "Minerai de fer"
+
+[[text]]
+en = "Quartz"
+to = "Quartz"
+
+[[text]]
+en = "Quartz gravel"
+to = "Gravier de quartz"
+
+[[text]]
+en = "Road mix"
+to = "Mélange routier"
+
+[[text]]
+en = "Dirt"
+to = "Terre"
+
+[[text]]
+en = "Topsoil"
+to = "Terre végétale"
+
+[[text]]
+en = "Duff"
+to = "Litière forestière"
+
+[[text]]
+en = "Sand"
+to = "Sable"
+
+[[text]]
+en = "Gravel"
+to = "Gravier"
+
+[[text]]
+en = "Rock"
+to = "Roche"
+
+[[text]]
+en = "Clay"
+to = "Argile"
+
+[[text]]
+en = "Asphalt"
+to = "Enrobé"
+
+[[text]]
+en = "Ice"
+to = "Glace"
+
+[[text]]
+en = "Snow"
+to = "Neige"
+
+[[text]]
+en = "Concrete"
+to = "Béton"
+
+[[text]]
+en = "Moraine"
+to = "Moraine"
+
+[[text]]
+en = "Greenhorn"
+to = "Débutant"
+
+[[text]]
+en = "Spotter"
+to = "Signaleur"
+
+[[text]]
+en = "Laborer"
+to = "Manœuvre"
+
+[[text]]
+en = "Operator"
+to = "Opérateur"
+
+[[text]]
+en = "Senior operator"
+to = "Opérateur confirmé"
+
+[[text]]
+en = "Foreman"
+to = "Contremaître"
+
+[[text]]
+en = "Site boss"
+to = "Chef de chantier"
+
+[[text]]
+en = "Superintendent"
+to = "Conducteur de travaux"
+
+[[text]]
+en = "Quarry baron"
+to = "Baron des carrières"
+
+[[text]]
+en = "Dirt legend"
+to = "Légende du terrassement"
+
+# ---- scores.h
+
+[[text]]
+en = "Nice load!"
+to = "Beau chargement !"
+
+[[text]]
+en = "Race you!"
+to = "On fait la course ?"
+
+[[text]]
+en = "Need a hand?"
+to = "Besoin d'aide ?"
+
+[[text]]
+en = "Good game!"
+to = "Bien joué !"
+
+# ---- upgrade_rules.cpp
+
+[[text]]
+en = "Engine"
+to = "Moteur"
+
+[[text]]
+en = "engine power"
+to = "puissance du moteur"
+
+[[text]]
+en = "Pulling force"
+to = "Force de traction"
+
+[[text]]
+en = "pulling and pushing force"
+to = "force de traction et de poussée"
+
+[[text]]
+en = "Top speed"
+to = "Vitesse maximale"
+
+[[text]]
+en = "top speed"
+to = "vitesse maximale"
+
+[[text]]
+en = "Brakes"
+to = "Freins"
+
+[[text]]
+en = "braking force"
+to = "force de freinage"
+
+[[text]]
+en = "Quick pedals"
+to = "Pédales rapides"
+
+[[text]]
+en = "wait after the pedal"
+to = "attente après la pédale"
+
+[[text]]
+en = "Quick starter"
+to = "Démarrage rapide"
+
+[[text]]
+en = "engine starting time"
+to = "temps de démarrage du moteur"
+
+[[text]]
+en = "Hydraulic speed"
+to = "Vitesse hydraulique"
+
+[[text]]
+en = "speed of arms, blades and beds"
+to = "vitesse des bras, lames et bennes"
+
+[[text]]
+en = "Digging force"
+to = "Force de creusement"
+
+[[text]]
+en = "force of arms and blades"
+to = "force des bras et des lames"
+
+[[text]]
+en = "Upgrades are not switched on in this game"
+to = "Les améliorations ne sont pas activées dans cette partie"
+
+[[text]]
+en = "The record of what you bought cannot be read"
+to = "Le registre de vos achats est illisible"
+
+[[text]]
+en = "Fully upgraded"
+to = "Entièrement amélioré"
+
+[[text]]
+en = "The host allows up to level %d"
+to = "L'hôte autorise jusqu'au niveau %d"
+
+[[text]]
+en = "Not in a test drive"
+to = "Pas pendant un essai"
+
+[[text]]
+en = "A delivery is on its way: wait until it is paid"
+to = "Une livraison est en route : attendez qu'elle soit payée"
+
+[[text]]
+en = "%s needed"
+to = "Il faut %s"
+
+# ---- lock.cpp
+
+[[text]]
+en = "Nothing bought or found yet. Modded ones are for sale in the SHOP tab."
+to = "Rien d'acheté ni de trouvé pour l'instant. Les moddés sont en vente dans l'onglet BOUTIQUE."
+
+[[text]]
+en = "Modded vehicle"
+to = "Véhicule moddé"
+
+[[text]]
+en = "Modded attachment"
+to = "Accessoire moddé"
+
+[[text]]
+en = "Modded trailer"
+to = "Remorque moddée"
+
+[[text]]
+en = "the station could not be hooked"
+to = "la base de chantier n'a pas pu être reliée"
+
+[[text]]
+en = "the rule switched itself off after a fault"
+to = "la règle s'est désactivée après une erreur"
+
+# ---- main.cpp
+
+[[text]]
+en = "Open or close the big scoreboard"
+to = "Ouvrir ou fermer le grand tableau des scores"
+
+[[text]]
+en = "Close the big scoreboard"
+to = "Fermer le grand tableau des scores"
+
+# ---- panel.cpp
+
+[[text]]
+en = "%s (save %s)"
+to = "%s (sauvegarde %s)"
+
+[[text]]
+en = "Nothing delivered yet. Drive a load onto a selling point or fill the load-out."
+to = "Rien de livré pour l'instant. Menez un chargement à un point de vente ou remplissez le poste d'expédition."
+
+[[text]]
+en = "%.0f t"
+to = "%.0f t"
+
+[[text]]
+en = "%d load"
+en_other = "%d loads"
+to = ["%d chargement", "%d chargements"]
+
+[[text]]
+en = ", the biggest %s"
+to = ", le plus gros : %s"
+
+[[text]]
+en = ", mostly %s"
+to = ", surtout : %s"
+
+[[text]]
+en = ". Click for the operator's card"
+to = ". Cliquez pour voir la fiche du joueur"
+
+[[text]]
+en = "YOU"
+to = "VOUS"
+
+[[text]]
+en = "Made as a crew"
+to = "Gagné en équipe"
+
+[[text]]
+en = "Which ores these were is not known. New deliveries will show theirs."
+to = "On ne sait pas de quels minerais il s'agit. Les nouvelles livraisons montreront les leurs."
+
+[[text]]
+en = "Everything else"
+to = "Tout le reste"
+
+[[text]]
+en = "%.1f t"
+to = "%.1f t"
+
+[[text]]
+en = ": %.1f t"
+to = " : %.1f t"
+
+[[text]]
+en = "You"
+to = "Vous"
+
+[[text]]
+en = "Nothing sold in this game yet. Drive a load onto a selling point or fill the load-out."
+to = "Rien de vendu dans cette partie pour l'instant. Menez un chargement à un point de vente ou remplissez le poste d'expédition."
+
+[[text]]
+en = "Load-out trucks sold it and nobody was seen filling them, or it is from an earlier version."
+to = "Vendu par les camions du poste d'expédition sans que personne n'ait été vu les remplir, ou par une version plus ancienne."
+
+[[text]]
+en = "What was delivered"
+to = "Ce qui a été livré"
+
+[[text]]
+en = "THIS IS YOUR BEST GAME YET"
+to = "VOTRE MEILLEURE PARTIE À CE JOUR"
+
+[[text]]
+en = "TO BEAT: YOUR BEST OTHER GAME"
+to = "À BATTRE : VOTRE MEILLEURE AUTRE PARTIE"
+
+[[text]]
+en = "To cheer them on, they and the host need Money Matters too."
+to = "Pour l'encourager, il faut aussi Money Matters chez ce joueur et chez l'hôte."
+
+[[text]]
+en = "%.1f hours in machines, %.0f more to %s"
+to = "%.1f heures en engin, encore %.0f avant : %s"
+
+[[text]]
+en = "%.1f hours in machines, nothing left to prove"
+to = "%.1f heures en engin, plus rien à prouver"
+
+[[text]]
+en = "Not in this game"
+to = "Pas dans cette partie"
+
+[[text]]
+en = "On foot now"
+to = "À pied en ce moment"
+
+[[text]]
+en = "Playing now"
+to = "Joue en ce moment"
+
+[[text]]
+en = "Now in: %s"
+to = "En ce moment dans : %s"
+
+[[text]]
+en = ", ping %d ms"
+to = ", ping %d ms"
+
+[[text]]
+en = "Badges"
+to = "Badges"
+
+[[text]]
+en = "Loads"
+to = "Charges"
+
+[[text]]
+en = "Hours"
+to = "Heures"
+
+[[text]]
+en = "Machines"
+to = "Engins"
+
+[[text]]
+en = "LOADS"
+to = "CHARGEMENTS"
+
+[[text]]
+en = "AVERAGE LOAD"
+to = "CHARGE MOYENNE"
+
+[[text]]
+en = "BIGGEST LOAD"
+to = "CHARGE RECORD"
+
+[[text]]
+en = "Delivered in all games"
+to = "Livré dans toutes les parties"
+
+[[text]]
+en = "You against %s"
+to = "Vous contre %s"
+
+[[text]]
+en = "THIS GAME"
+to = "CETTE PARTIE"
+
+[[text]]
+en = "ALL GAMES"
+to = "TOUTES"
+
+[[text]]
+en = "HOURS"
+to = "HEURES"
+
+[[text]]
+en = "%.0f h"
+to = "%.0f h"
+
+[[text]]
+en = "CONTESTS WON"
+to = "CONCOURS GAGNÉS"
+
+[[text]]
+en = "FAVORITE MACHINE"
+to = "ENGIN PRÉFÉRÉ"
+
+[[text]]
+en = "%.1f HOURS, %s T MOVED"
+to = "%.1f HEURES, %s T DÉPLACÉES"
+
+[[text]]
+en = "%.1f HOURS"
+to = "%.1f HEURES"
+
+[[text]]
+en = "EARNED"
+to = "GAGNÉ"
+
+[[text]]
+en = "IN THE BANK"
+to = "EN BANQUE"
+
+[[text]]
+en = "DELIVERIES"
+to = "LIVRAISONS"
+
+[[text]]
+en = "BEST GAME"
+to = "RECORD PARTIE"
+
+[[text]]
+en = "BEST DELIVERY"
+to = "RECORD CHARGE"
+
+[[text]]
+en = "DELIVERED"
+to = "LIVRÉ"
+
+[[text]]
+en = "CHEERS RECEIVED"
+to = "BRAVOS REÇUS"
+
+[[text]]
+en = "GAMES WITH SALES"
+to = "PARTIES JOUÉES"
+
+[[text]]
+en = "Hours, machines and badges come from this player's own Money Matters, when they share them."
+to = "Les heures, les engins et les badges viennent du Money Matters de ce joueur, s'il les partage."
+
+[[text]]
+en = "As of %s"
+to = "Données du %s"
+
+[[text]]
+en = "Your hours show here after your first minute in a machine."
+to = "Vos heures s'affichent ici après votre première minute dans un engin."
+
+[[text]]
+en = "No hours yet: they come from this player's own Money Matters, when they share them."
+to = "Pas encore d'heures : elles viennent du Money Matters de ce joueur, s'il les partage."
+
+[[text]]
+en = "Timesheet: %d machine"
+en_other = "Timesheet: %d machines"
+to = ["Feuille d'heures : %d engin", "Feuille d'heures : %d engins"]
+
+[[text]]
+en = "%s: %s\n%s t moved, recovered %d time"
+en_other = "%s: %s\n%s t moved, recovered %d times"
+to = ["%s : %s\n%s t déplacées, dépanné %d fois", "%s : %s\n%s t déplacées, dépanné %d fois"]
+
+[[text]]
+en = "%.1f h"
+to = "%.1f h"
+
+[[text]]
+en = "%s t of dirt moved: %.0f loads for a BelAZ 75710, the biggest dump truck there is."
+to = "%s t de terre déplacées : %.0f bennes de BelAZ 75710, le plus gros tombereau du monde."
+
+[[text]]
+en = "Most money"
+to = "Le plus d'argent"
+
+[[text]]
+en = "Most tonnes"
+to = "Le plus de tonnes"
+
+[[text]]
+en = "Biggest load"
+to = "Plus grosse charge"
+
+[[text]]
+en = "Most %s"
+to = "Le plus : %s"
+
+[[text]]
+en = "Contest running"
+to = "Concours en cours"
+
+[[text]]
+en = "The last contest"
+to = "Le dernier concours"
+
+[[text]]
+en = "OVER"
+to = "FINI"
+
+[[text]]
+en = "Call it off"
+to = "Annuler le concours"
+
+[[text]]
+en = "Start a contest"
+to = "Lancer un concours"
+
+[[text]]
+en = "The host runs the contests, and this host has no Money Matters."
+to = "C'est l'hôte qui gère les concours, et cet hôte n'a pas Money Matters."
+
+[[text]]
+en = "10 minutes"
+to = "10 minutes"
+
+[[text]]
+en = "20 minutes"
+to = "20 minutes"
+
+[[text]]
+en = "30 minutes"
+to = "30 minutes"
+
+[[text]]
+en = "Go!"
+to = "C'est parti !"
+
+[[text]]
+en = "Everyone in the game takes part, and what they deliver from now on counts. The winner gets it on their card. Alone it is you against the clock."
+to = "Tous les joueurs de la partie participent, et ce qu'ils livrent à partir de maintenant compte. La victoire s'affiche sur la fiche du gagnant. Seul, vous jouez contre la montre."
+
+[[text]]
+en = "Modded vehicles are free for now: %s."
+to = "Les véhicules moddés sont gratuits pour l'instant : %s."
+
+[[text]]
+en = "Modded vehicles: buy first"
+to = "Véhicules moddés : à acheter"
+
+[[text]]
+en = "Modded vehicles: free"
+to = "Véhicules moddés : gratuits"
+
+[[text]]
+en = "Money Matters: your settings could not be saved"
+to = "Money Matters : vos réglages n'ont pas pu être enregistrés"
+
+[[text]]
+en = "free"
+to = "gratuit"
+
+[[text]]
+en = "Buy modded ones in the station's SHOP tab, once each. Vehicles: %s, trailers: %s, attachments: %s."
+to = "Achetez les moddés dans l'onglet BOUTIQUE de la base, une fois chacun. Véhicules : %s, remorques : %s, accessoires : %s."
+
+[[text]]
+en = "Everyone is paid for every delivery: %s."
+to = "Tout le monde est payé pour chaque livraison : %s."
+
+[[text]]
+en = "the rule is off"
+to = "la règle est désactivée"
+
+[[text]]
+en = "Only who delivers is paid. A load-out truck pays whoever filled it."
+to = "Seul celui qui livre est payé. Un camion du poste d'expédition paie ceux qui l'ont rempli."
+
+[[text]]
+en = "Pay: who delivers"
+to = "Paie : celui qui livre"
+
+[[text]]
+en = "Pay: the whole crew"
+to = "Paie : toute l'équipe"
+
+[[text]]
+en = "Still paid a share of everything, until they have Money Matters 1.2 or newer: "
+to = "Reçoivent encore une part de tout, jusqu'à ce qu'ils aient Money Matters 1.2 ou plus récent : "
+
+[[text]]
+en = "Teleporting is as the game has it: %s."
+to = "La téléportation reste celle du jeu : %s."
+
+[[text]]
+en = "Teleporting: allowed"
+to = "Téléportation : autorisée"
+
+[[text]]
+en = "Teleporting: at a cost"
+to = "Téléportation : payante"
+
+[[text]]
+en = "Teleporting: no vehicles"
+to = "Téléportation : sans véhicules"
+
+[[text]]
+en = "Teleporting: off"
+to = "Téléportation : désactivée"
+
+[[text]]
+en = "Vehicles cannot be respawned with Backspace or from the station while they stand away from it. On foot you can."
+to = "Les véhicules ne peuvent pas être rappelés avec Backspace ou depuis la base tant qu'ils en sont loin. À pied, c'est possible."
+
+[[text]]
+en = "Nobody can respawn with Backspace, and the station cannot fetch or send back what stands away from it. Falling off the map still brings you back."
+to = "Personne ne peut réapparaître avec Backspace, et la base ne peut ni faire venir ni renvoyer ce qui est loin d'elle. Une chute hors de la carte vous ramène toujours."
+
+[[text]]
+en = "Respawning a vehicle from away costs money, and it is sent back only from near the station."
+to = "Rappeler un véhicule de loin coûte de l'argent, et il n'est renvoyé que depuis les abords de la base."
+
+[[text]]
+en = "Your next one: %s, and more each time."
+to = "Votre prochain : %s, puis plus cher à chaque fois."
+
+[[text]]
+en = "Your next one: %s."
+to = "Votre prochain : %s."
+
+[[text]]
+en = "Better machines"
+to = "De meilleurs engins"
+
+[[text]]
+en = "Not at work: %s."
+to = "Inactif : %s."
+
+[[text]]
+en = "Upgrades: on for everyone"
+to = "Améliorations : pour tous"
+
+[[text]]
+en = "Upgrades: off"
+to = "Améliorations : désactivées"
+
+[[text]]
+en = "Levels bought"
+to = "Niveaux achetés"
+
+[[text]]
+en = "%d of %d"
+to = "%d sur %d"
+
+[[text]]
+en = "Paid once from your own account, for whatever machine you drive, in every save. Everything still to buy: %s."
+to = "Payé une fois sur votre propre compte, pour tout engin que vous conduisez, dans chaque sauvegarde. Reste à acheter : %s."
+
+[[text]]
+en = "Every machine you drive is at its best. Nothing left to buy."
+to = "Chaque engin que vous conduisez est au mieux. Plus rien à acheter."
+
+[[text]]
+en = "Does nothing on the machine you are in."
+to = "Sans effet sur l'engin où vous êtes."
+
+[[text]]
+en = "In this machine now: %s."
+to = "Dans cet engin maintenant : %s."
+
+[[text]]
+en = "Level %d, %s: %s"
+to = "Niveau %d, %s : %s"
+
+[[text]]
+en = "Back"
+to = "Retour"
+
+[[text]]
+en = "Remove for good?"
+to = "Retirer pour de bon ?"
+
+[[text]]
+en = "Remove"
+to = "Retirer"
+
+[[text]]
+en = "It goes from this list and from your totals."
+to = "Elle disparaît de cette liste et de vos totaux."
+
+[[text]]
+en = "Other saves and sessions"
+to = "Autres sauvegardes et parties"
+
+[[text]]
+en = "Your other games show here once something was sold in them."
+to = "Vos autres parties s'affichent ici dès que quelque chose y a été vendu."
+
+[[text]]
+en = "%s, with %s"
+to = "%s, avec %s"
+
+[[text]]
+en = "the host"
+to = "l'hôte"
+
+[[text]]
+en = "Show this board"
+to = "Afficher ce tableau"
+
+[[text]]
+en = "Load a save again and its board goes on where it stopped."
+to = "Rechargez une sauvegarde et son tableau reprend où il s'était arrêté."
+
+[[text]]
+en = "Make it small"
+to = "Réduire"
+
+[[text]]
+en = "This game"
+to = "La partie"
+
+[[text]]
+en = "Contest"
+to = "Concours"
+
+[[text]]
+en = "Records"
+to = "Records"
+
+[[text]]
+en = "Upgrades"
+to = "Atelier"
+
+[[text]]
+en = "The host has no Money Matters: this board starts when you join, and nobody is named for the load-out's trucks."
+to = "L'hôte n'a pas Money Matters : ce tableau commence à votre arrivée, et personne n'est nommé pour les camions du poste d'expédition."
+
+[[text]]
+en = "All games"
+to = "Toutes les parties"
+
+[[text]]
+en = "Earlier games"
+to = "Parties passées"
+
+[[text]]
+en = "All maps, solo too"
+to = "Toutes les cartes, même en solo"
+
+[[text]]
+en = "Sales in crews where nobody was seen filling the trucks. They count for no one."
+to = "Ventes en équipe où personne n'a été vu remplir les camions. Elles ne comptent pour personne."
+
+[[text]]
+en = "Your own deliveries"
+to = "Vos propres livraisons"
+
+[[text]]
+en = "You and everyone you have played with. Friends who have the mod bring their own total."
+to = "Vous et tous ceux avec qui vous avez joué. Les amis qui ont le mod apportent leur propre total."
+
+[[text]]
+en = "You take first place!"
+to = "Vous prenez la première place !"
+
+[[text]]
+en = "%s takes first place"
+to = "%s prend la première place"
+
+# ---- panel_card.inc
+
+[[text]]
+en = "earned %s"
+to = "gagné le %s"
+
+[[text]]
+en = "earned before Money Matters 1.3"
+to = "gagné avant Money Matters 1.3"
+
+[[text]]
+en = "Next: %s"
+to = "Ensuite : %s"
+
+[[text]]
+en = "NEWEST BADGE"
+to = "NOUVEAU BADGE"
+
+[[text]]
+en = "NEXT BADGE"
+to = "PROCHAIN BADGE"
+
+[[text]]
+en = "BADGES"
+to = "BADGES"
+
+[[text]]
+en = "None yet. The first one is a delivered load away."
+to = "Aucun pour l'instant. Le premier est à un chargement livré."
+
+[[text]]
+en = "None that their card shows."
+to = "Aucun que sa fiche montre."
+
+[[text]]
+en = "NEXT"
+to = "À SUIVRE"
+
+[[text]]
+en = "done"
+to = "fait"
+
+[[text]]
+en = "Badges earned"
+to = "Badges gagnés"
+
+[[text]]
+en = "%d of %d, %d of %d steps"
+to = "%d sur %d, étapes : %d sur %d"
+
+[[text]]
+en = "Grayed ones are not earned yet, or their card does not say."
+to = "Ceux en gris ne sont pas encore gagnés, ou sa fiche ne le dit pas."
+
+[[text]]
+en = "Upgrades: %d of %d levels"
+to = "Améliorations : %d niveaux sur %d"
+
+[[text]]
+en = "Not known. It needs version 1.3 on their side, and that they share their card."
+to = "Inconnu. Il faut la version 1.3 chez ce joueur, et qu'il partage sa fiche."
+
+[[text]]
+en = "In this game: %s"
+to = "Dans cette partie : %s"
+
+[[text]]
+en = "Not at work in this game"
+to = "Sans effet dans cette partie"
+
+[[text]]
+en = "As last seen on %s."
+to = "Vu pour la dernière fois le %s."
+
+[[text]]
+en = "Upgrades are off in this game: the levels are kept, but do nothing here."
+to = "Les améliorations sont désactivées dans cette partie : les niveaux sont gardés, mais sans effet ici."
+
+[[text]]
+en = "Upgrades are off in this game."
+to = "Les améliorations sont désactivées dans cette partie."
+
+[[text]]
+en = "The host allows up to level %d: the gray levels rest in this game."
+to = "L'hôte autorise jusqu'au niveau %d : les niveaux gris sont en repos dans cette partie."
+
+[[text]]
+en = "Road builder"
+to = "Constructeur de routes"
+
+[[text]]
+en = "Miner"
+to = "Mineur"
+
+[[text]]
+en = "Crane driver"
+to = "Grutier"
+
+[[text]]
+en = "Trucker"
+to = "Routier"
+
+[[text]]
+en = "Forester"
+to = "Forestier"
+
+[[text]]
+en = "%d min"
+to = "%d min"
+
+[[text]]
+en = "%s t loaded"
+to = "%s t chargées"
+
+[[text]]
+en = "%s t moved"
+to = "%s t déplacées"
+
+[[text]]
+en = "%.1f km"
+to = "%.1f km"
+
+[[text]]
+en = "What the hours went into"
+to = "À quoi ont servi les heures"
+
+[[text]]
+en = "Right now: nothing that counts."
+to = "En ce moment : rien qui compte."
+
+[[text]]
+en = "Right now: %s."
+to = "En ce moment : %s."
+
+[[text]]
+en = "Measured from version 1.3 on. Your next minutes in a machine show here."
+to = "Mesuré depuis la version 1.3. Vos prochaines minutes en engin s'affichent ici."
+
+[[text]]
+en = "Not measured yet: it needs version 1.3 on their side."
+to = "Pas encore mesuré : il faut la version 1.3 chez ce joueur."
+
+[[text]]
+en = "In machines"
+to = "En engin"
+
+[[text]]
+en = "In the mud"
+to = "Dans la boue"
+
+[[text]]
+en = "Driving in mud"
+to = "Conduite dans la boue"
+
+[[text]]
+en = "Time on the move in soft ground, with the mod Mud Town.\nIt is part of the hours above."
+to = "Temps passé à rouler en terrain mou, avec le mod Mud Town.\nIl fait partie des heures ci-dessus."
+
+[[text]]
+en = "Times stuck"
+to = "Fois embourbé"
+
+[[text]]
+en = "Dug in: the wheels spin and nothing moves."
+to = "Enlisé : les roues patinent et rien n'avance."
+
+[[text]]
+en = "Time stuck"
+to = "Temps embourbé"
+
+[[text]]
+en = "From getting stuck until the machine rolls again."
+to = "Du moment où vous êtes bloqué jusqu'à ce que l'engin roule de nouveau."
+
+[[text]]
+en = "Hours by kind of machine"
+to = "Heures par type d'engin"
+
+[[text]]
+en = ": %.1f h"
+to = " : %.1f h"
+
+[[text]]
+en = "and %d more"
+to = "et %d de plus"
+
+[[text]]
+en = "BADGE EARNED"
+to = "BADGE GAGNÉ"
+
+[[text]]
+en = "WELCOME TO THE BADGES"
+to = "BIENVENUE AUX BADGES"
+
+[[text]]
+en = "BADGES EARNED"
+to = "BADGES GAGNÉS"
+
+[[text]]
+en = "%d badge"
+en_other = "%d badges"
+to = ["%d badge", "%d badges"]
+
+[[text]]
+en = "for all you did before. See your card."
+to = "pour tout ce que vous avez déjà fait. Voir votre fiche."
+
+[[text]]
+en = "at once. See your card."
+to = "d'un coup. Voir votre fiche."
+
+# ---- pay.cpp
+
+[[text]]
+en = "not started"
+to = "pas encore démarré"
+
+[[text]]
+en = "the game's crew share could not be hooked"
+to = "le partage d'équipe du jeu n'a pas pu être relié"
+
+[[text]]
+en = "Load-out truck sold. Your part: %s"
+to = "Camion d'expédition vendu. Votre part : %s"
+
+# ---- respawn.cpp
+
+[[text]]
+en = "Respawning costs money in this game: first bring it within %.0f m of the forward station"
+to = "Rappel payant : amenez-le d'abord à moins de %.0f m de la base de chantier"
+
+[[text]]
+en = "Teleporting is off in this game: the forward station has to be moved by road"
+to = "Téléportation désactivée : la base de chantier se déplace par la route"
+
+[[text]]
+en = "Teleporting is off in this game: first bring it within %.0f m of the forward station"
+to = "Téléportation désactivée : amenez-le à moins de %.0f m de la base"
+
+[[text]]
+en = "Respawning is off in this game: walk, or get a lift"
+to = "Réapparition désactivée : marchez ou faites-vous conduire"
+
+[[text]]
+en = "Respawning is off in this game: drive it, tow it or haul it"
+to = "Réapparition désactivée : conduisez-le, remorquez-le ou transportez-le"
+
+[[text]]
+en = "the respawn window could not be hooked"
+to = "la fenêtre de réapparition n'a pas pu être reliée"
+
+[[text]]
+en = "the station board's button could not be hooked"
+to = "le bouton du tableau de la base n'a pas pu être relié"
+
+[[text]]
+en = "Money Matters is off"
+to = "Money Matters est désactivé"
+
+# ---- together.cpp
+
+[[text]]
+en = "Contest over: nobody delivered"
+to = "Concours terminé : personne n'a livré"
+
+[[text]]
+en = "Contest over: you win with %s"
+to = "Concours terminé : vous gagnez avec %s"
+
+[[text]]
+en = "Contest over: %s wins with %s"
+to = "Concours terminé : %s gagne avec %s"
+
+[[text]]
+en = "%s to %s: %s"
+to = "%s à %s : %s"
+
+[[text]]
+en = "most money"
+to = "le plus d'argent"
+
+[[text]]
+en = "most tonnes"
+to = "le plus de tonnes"
+
+[[text]]
+en = "biggest load"
+to = "plus grosse charge"
+
+[[text]]
+en = "most %s"
+to = "le plus : %s"
+
+[[text]]
+en = "most of one ore"
+to = "le plus d'un même minerai"
+
+[[text]]
+en = "%s starts a contest: %s in %d minutes"
+to = "%s lance un concours : %s, %d min"
+
+[[text]]
+en = "%s called off the contest"
+to = "%s a annulé le concours"
+
+[[text]]
+en = "%s earned a badge: %s in %s and %d more"
+to = "%s gagne un badge : %s, %s, et %d de plus"
+
+[[text]]
+en = "%s earned a badge: %s and %d more"
+to = "%s gagne un badge : %s, et %d de plus"
+
+[[text]]
+en = "%s earned a badge: %s in %s"
+to = "%s gagne un badge : %s, %s"
+
+[[text]]
+en = "%s earned a badge: %s"
+to = "%s gagne un badge : %s"
+
+[[text]]
+en = "You to %s: %s"
+to = "Vous à %s : %s"
+
+# ---- upgrades.cpp
+
+[[text]]
+en = "they switched themselves off after a fault"
+to = "elles se sont désactivées après une erreur"
+
+[[text]]
+en = "%s level %d was not saved before the game closed: your money is back"
+to = "%s, niveau %d : pas enregistré avant la fermeture, argent rendu"
+
+[[text]]
+en = "kW"
+to = "kW"
+
+[[text]]
+en = "kN"
+to = "kN"
+
+[[text]]
+en = "km/h"
+to = "km/h"
+
+[[text]]
+en = "N m"
+to = "N m"
+
+[[text]]
+en = "s"
+to = "s"
+
+[[text]]
+en = "%.*f to %.*f %s"
+to = "%.*f à %.*f %s"
+
+[[text]]
+en = "Only in a game"
+to = "Seulement en jeu"
+
+[[text]]
+en = "Not bought: the record cannot be written. You keep your money."
+to = "Pas acheté : enregistrement impossible. Vous gardez votre argent."
+
+[[text]]
+en = "%s level %d bought: %s"
+to = "%s, niveau %d acheté : %s"
+
+[[text]]
+en = "the mod loader is too old"
+to = "le chargeur de mods est trop ancien"
+
+[[text]]
+en = "the game's step could not be hooked"
+to = "le calcul du jeu n'a pas pu être relié"
+
+[[text]]
+en = "they are not switched on in this game"
+to = "elles ne sont pas activées dans cette partie"
+
+# ---- mod.toml
+
+[[text]]
+en = "Small scoreboard at the left"
+to = "Petit tableau des scores à gauche"
+
+[[text]]
+en = "The small scoreboard at the left edge. Without it the key still opens the big one."
+to = "Le petit tableau des scores au bord gauche. Sans lui, la touche ouvre toujours le grand."
+
+[[text]]
+en = "How far down it sits"
+to = "Hauteur à l'écran"
+
+[[text]]
+en = "How far down the screen the scoreboard starts."
+to = "À quelle hauteur de l'écran le tableau commence, depuis le haut."
+
+[[text]]
+en = "Moving scoreboard"
+to = "Tableau animé"
+
+[[text]]
+en = "The scoreboard slides and counts up. Off keeps it still."
+to = "Le tableau glisse et les chiffres défilent. Désactivé, il reste immobile."
+
+[[text]]
+en = "Messages about badges"
+to = "Messages sur les badges"
+
+[[text]]
+en = "A slip on the screen when you earn a badge, a line to the others in your session, and theirs to you. When it is off, badges still count and show on the cards."
+to = "Un bandeau à l'écran quand vous gagnez un badge, une ligne pour les autres joueurs de votre session, et les leurs pour vous. Désactivé, les badges comptent toujours et se voient sur les fiches."
+
+[[text]]
+en = "When you host: each player buys a modded vehicle, trailer or attachment once, in the SHOP tab of the station, before the station brings it. Else all of them are free."
+to = "Quand vous hébergez : chaque joueur achète une fois un véhicule, une remorque ou un accessoire moddé, dans l'onglet BOUTIQUE de la base, avant que la base ne l'apporte. Sinon, tous sont gratuits."
+
+[[text]]
+en = "Price of a modded vehicle"
+to = "Prix d'un véhicule moddé"
+
+[[text]]
+en = "Counts when modded vehicles have to be bought. 0 is free."
+to = "Compte quand les véhicules moddés doivent être achetés. 0 : gratuit."
+
+[[text]]
+en = "Price of a modded trailer"
+to = "Prix d'une remorque moddée"
+
+[[text]]
+en = "Price of a modded attachment"
+to = "Prix d'un accessoire moddé"
+
+[[text]]
+en = "Friends can see my card"
+to = "Mes amis voient ma fiche"
+
+[[text]]
+en = "Friends in your session see your card: hours in each machine, personal bests, ores, badges, upgrade levels and the machine you are in. When it is off they see only your name, scores, deliveries, contests won and cheers."
+to = "Les amis de votre session voient votre fiche : heures dans chaque engin, records, minerais, badges, niveaux d'amélioration et l'engin où vous êtes. Désactivé, ils ne voient que votre nom, vos scores, vos livraisons, vos concours gagnés et vos encouragements."
+
+[[text]]
+en = "When you host: everyone can buy upgrades for the machines they drive, from their own money."
+to = "Quand vous hébergez : tout le monde peut acheter des améliorations pour les engins qu'il conduit, avec son propre argent."
+
+[[text]]
+en = "Highest upgrade level"
+to = "Niveau d'amélioration maximal"
+
+[[text]]
+en = "The highest level that works in your game, for everyone. A level is about 5 percent more power, force and speed, so 10 is half as much again."
+to = "Le plus haut niveau qui agit dans votre partie, pour tous. Un niveau donne environ 5 pour cent de puissance, de force et de vitesse en plus, donc 10 donne moitié plus."
+
+[[text]]
+en = "When you host: the player who sells a load gets all of its money, and a load-out truck pays the players who filled it. Else everyone gets a share of every delivery."
+to = "Quand vous hébergez : le joueur qui vend un chargement reçoit tout son argent, et un camion du poste d'expédition paie ceux qui l'ont rempli. Sinon, tout le monde reçoit une part de chaque livraison."
+
+[[text]]
+en = "When you host: whether players and vehicles can be brought back with Backspace and the RESPAWN tab of the station, and whether it costs money."
+to = "Quand vous hébergez : si les joueurs et les véhicules peuvent être ramenés avec Backspace et l'onglet RAPPELER de la base, et si cela coûte de l'argent."
+
+[[text]]
+en = "First respawn from far away"
+to = "Premier rappel de loin"
+
+[[text]]
+en = "Counts when teleporting is at a cost. 0 is free."
+to = "Compte quand la téléportation est payante. 0 : gratuit."
+
+[[text]]
+en = "Each next one costs more"
+to = "Chaque suivant coûte plus"
+
+[[text]]
+en = "How much more each next respawn costs. 50 percent makes $500, $750, $1,130, $1,690."
+to = "De combien chaque rappel suivant coûte plus cher. 50 pour cent donne $500, $750, $1,130, $1,690."
+
+[[text]]
+en = "Price goes down again after"
+to = "Le prix redescend après"
+
+[[text]]
+en = "After so much play without a respawn the price goes one step down again. 0 is never."
+to = "Après ce temps de jeu sans rappel, le prix redescend d'un cran. 0 : jamais."
+
+[[text]]
+en = "%.0f min"
+to = "%.0f min"

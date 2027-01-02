@@ -56,5 +56,9 @@ std::string add_unlocks(std::string t, const std::set<std::string>& ids, bool un
 }
 
 bool may_order(const Order& o) { return !(o.on && o.bring && !o.here && o.modded && o.known && !o.owned); }
-std::string refusal(const std::string& name, double price) { return "Buy " + clip(name, 48) + " first: " + money_text(price) + ", in the station's SHOP tab"; }
+std::string refusal(const std::string& name, double price) {
+    std::string s;                                       // a long name gets shorter before the end of the sentence is cut
+    for (const int most : {48, 36, 24, 14}) if (s = form(Tr("Buy %s first: %s, in the station's SHOP tab"), clip(name, most).c_str(), money_text(price).c_str()); s.size() <= t7lang::kToast) break;
+    return s;
+}
 }  // namespace mm

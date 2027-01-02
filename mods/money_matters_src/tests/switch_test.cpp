@@ -225,6 +225,52 @@ static void on_foot() {
     }
     activity_drop(); api_.Controlled = had; at<List>(site, off::kMachines) = {}; at<int>(site, act_at::kSeat) = 0; *(float*)(img + rva::kStepLength) = 1 / 60.f;
 }
+// Players with different languages in one game: what goes over the wire and into the file is the same in each, and every game says it in its own
+static void tongues() {
+    std::vector<Act> acts;
+    auto one = [&](char kind, const char* ore, int n, int minutes) { Act a; a.kind = kind; a.from = "102"; a.to = "103"; a.name = "A player with quite a long name, really"; a.to_name = "Another one whose name does not end"; a.ore = ore; a.n = n; a.minutes = minutes; acts.push_back(a); };
+    for (int i = 0; i < (int)std::size(kPhrases); i++) one('c', "", i, 0);
+    for (int i = 0; i < 3; i++) one('s', "", i, 30);
+    g_ores = {"Ironstone", "Quartz gravel"}; one('s', "Ironstone", 3, 20); one('s', "Quartz gravel", 3, 10); one('e', "", 0, 0);
+    for (const AwardKind& k : award_kinds()) for (int s = 1; s <= k.steps(); s++) { one('a', k.id, s, 0); one('a', k.id, s, 12); }
+    ini_["achievement messages"] = "true";
+    std::map<std::string, std::vector<std::string>> said; std::map<std::string, std::string> wire, file;
+    for (const char* code : {"en", "fr", "ru", "en"}) {
+        t7lang::Use(code); CHECK((t7lang::g_shelf[0].now != nullptr) == (*code != 'e'));
+        auto& v = said[code]; v.clear();
+        std::string sent;
+        for (const Act& a : acts) { toasts_.clear(); show_act(a); v.push_back(toasts_); if (toasts_.empty() || (*code != 'e' && toasts_.size() > 95)) { fails++; printf("FAIL in %s: %zu bytes: %s\n", code, toasts_.size(), toasts_.c_str()); } Store m; m.acts.push_back(a); sent += write_message(nullptr, {}, &m); }
+        Store m; m.version = kSpeaks; m.contest.id = 7; m.contest.goal = Goal::Ore; m.contest.ore = ore_name("blue_ore"); m.contest.left = 60; m.contest.minutes = 10;
+        Board b; b.uid = "u"; b.map = map_label("rakaia_gorge", "x/a.3.save"); Row r; r.id = "101"; r.name = "Ann"; r.money = 1234.5; r.ores["blue_ore"] = {1234.5, 6.25}; b.rows = {r};
+        Profile p; p.id = "101"; p.name = "Ann"; p.money = 1234.5; p.driving = "D11"; p.awards["loads"] = {2, {1, 2}};
+        sent += write_message(&b, {&p}, &m);
+        if (wire.count("en")) CHECK(sent == wire["en"]);
+        wire[code] = sent;
+        Store s; s.boards = {b}; s.profiles["101"] = p; const std::string f = write_store(s); if (file.count("en")) CHECK(f == file["en"]); file[code] = f;
+        CHECK(money_text(1234567) == "$1,234,567" && up_effect(Up::Engine, 2, true) == "+10% engine power");
+    }
+    CHECK(said["en"][0].find("Nice load!") != std::string::npos && said["en"][7].find("most Ironstone") != std::string::npos);
+    for (size_t i = 0; i < acts.size(); i++) CHECK(said["fr"][i] != said["en"][i] && said["ru"][i] != said["en"][i] && said["ru"][i] != said["fr"][i]);
+    // the same message, read by a guest who has another language
+    Store got; CHECK(read_message(wire["ru"].substr(0, wire["ru"].find("MoneyMatters", 5)), got));
+    for (const char* code : {"fr", "ru"}) {                 // every other note of the mod, with the longest it can hold
+        t7lang::Use(code);
+        std::vector<std::string> v;
+        for (int k = 0; k < kUps; k++) {
+            const char* const n = TrOf(up_kind((Up)k).name);
+            for (int l : {1, 10}) { v.push_back(form(Tr("%s level %d was not saved before the game closed: your money is back"), n, l)); v.push_back(form(Tr("%s level %d bought: %s"), n, l, up_effect((Up)k, l).c_str())); }
+            UpAsk a; a.host = 10; a.known = a.real = true; a.account = 1e9; CHECK(up_refusal((Up)k, a).empty());
+            for (int i = 0; i < 7; i++) { UpAsk b = a; if (i == 0) b.host = 0; if (i == 1) b.known = false; if (i == 2) b.level = 10; if (i == 3) b.level = b.host = 9; if (i == 4) b.real = false; if (i == 5) b.busy = true; if (i == 6) b.account = 0; v.push_back(std::string(n) + ": " + up_refusal((Up)k, b)); }
+        }
+        v.push_back(refusal("Caterpillar 797F Ultra Class Mining Truck with Water Tank", 500000)); v.push_back(form(Tr("Load-out truck sold. Your part: %s"), "$88,888,888"));
+        v.push_back(form(Tr("Respawning costs money in this game: first bring it within %.0f m of the forward station"), 100.0)); v.push_back(Tr("Teleporting is off in this game: the forward station has to be moved by road"));
+        v.push_back(form(Tr("Teleporting is off in this game: first bring it within %.0f m of the forward station"), 100.0)); v.push_back(Tr("Respawning is off in this game: walk, or get a lift")); v.push_back(Tr("Respawning is off in this game: drive it, tow it or haul it"));
+        v.push_back(Tr("Contest over: nobody delivered")); v.push_back(form(Tr("Contest over: you win with %s"), "$88,888,888")); v.push_back(Tr("Money Matters: your settings could not be saved")); v.push_back(Tr("Not bought: the record cannot be written. You keep your money.")); v.push_back(Tr("You take first place!"));
+        v.push_back(form(Tr("%s takes first place"), std::string(40, 'W').c_str()));
+        for (const auto& t : v) if (t.size() > 95) { fails++; printf("FAIL in %s: %zu bytes: %s\n", code, t.size(), t.c_str()); }
+    }
+    t7lang::Use("en"); toasts_.clear();
+}
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     img = (uint8_t*)VirtualAlloc(nullptr, 0x2400000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -242,7 +288,7 @@ int main() {
     CreateDirectoryW(mod_configs().c_str(), nullptr); DeleteFileW(scores_file().c_str());
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG { printf("CRASH %lx at +%llx, line %d\n", e->ExceptionRecord->ExceptionCode, (unsigned long long)((uintptr_t)e->ExceptionRecord->ExceptionAddress - (uintptr_t)GetModuleHandleW(nullptr)), line_); return EXCEPTION_EXECUTE_HANDLER; });
     DllMain(GetModuleHandleW(nullptr), DLL_PROCESS_ATTACH, nullptr); CHECK(!g_off && t7keys::On() && g_saves_seen && g_account_seen);
-    puts("alone"); alone(); puts("as host"); host(); puts("as guest"); guest(); puts("on foot"); on_foot(); CHECK(!g_off);
+    puts("alone"); alone(); puts("as host"); host(); puts("as guest"); guest(); puts("on foot"); on_foot(); CHECK(!g_off); puts("in other languages"); tongues();
     printf(fails ? "%d FAILED\n" : "switch passed\n", fails);
     fflush(stdout); TerminateProcess(GetCurrentProcess(), fails != 0);
 }

@@ -89,7 +89,7 @@ const char* none_line(int tool, const char* english, const char* line) {
     std::lock_guard<std::recursive_mutex> l(g_lock);
     const char* plain = fn<SayFn>(kTranslate)(english);
     if (!line || !plain || strcmp(line, plain) || !holds(g_lock_site)) return line;
-    for (const Item& i : known_items()) if ((i.kind == 1) == (tool == 1) && to_buy(g_lock_site, i.id)) return "Nothing bought or found yet. Modded ones are for sale in the SHOP tab.";
+    for (const Item& i : known_items()) if ((i.kind == 1) == (tool == 1) && to_buy(g_lock_site, i.id)) return Tr("Nothing bought or found yet. Modded ones are for sale in the SHOP tab.");
     return line;
 }
 const char* none_safe(int tool, const char* english, const char* line) {
@@ -115,11 +115,12 @@ Rows* shelf(Rows* theirs) {
     g_ids.clear();
     std::vector<int> kinds;
     for (const Item& i : known_items()) if (i.modded && !sold.count(i.id) && to_buy(g_lock_site, i.id)) { g_ids.push_back(i.id); kinds.push_back(i.kind); }
-    static const char* const says[] = {"Modded vehicle", "Modded attachment", "Modded trailer"};
+    static const char* const says[] = {TrMark("Modded vehicle"), TrMark("Modded attachment"), TrMark("Modded trailer")};
     for (size_t i = 0; i < g_ids.size(); i++) {
         ShopRow r = {};
         r.id = {g_ids[i].c_str(), g_ids[i].size()};
-        r.tagline = {says[kinds[i]], strlen(says[kinds[i]])};
+        const char* const line = TrOf(says[kinds[i]]);
+        r.tagline = {line, strlen(line)};
         r.price = (float)g_prices.of(kinds[i]);
         g_rows.push_back(r);
     }
@@ -200,7 +201,7 @@ bool refused(uintptr_t site, uintptr_t request) {
     if (!away && !tool_away) return false;
     const std::string& item = away ? id : tool;
     ml->Log(MOD, "lock: %s not ordered, %s is not bought yet", id.c_str(), item.c_str());
-    ml->Toast(refusal(shown_name(item), price_now(item)).c_str());
+    t7lang::Toast(ml, refusal(shown_name(item), price_now(item)).c_str());
     return true;
 }
 bool refused_safe(uintptr_t site, uintptr_t request) {
@@ -265,7 +266,7 @@ void lock_set(bool on, const Prices& p) {
     if (on) ml->Log(MOD, "lock: modded items have to be bought: vehicles %d, trailers %d, attachments %d", p.vehicle, p.trailer, p.attachment); else ml->Log(MOD, "lock: modded vehicles are free");
 }
 bool lock_available(const char** why) {
-    if (why) *why = !g_ready ? "the station could not be hooked" : g_broken ? "the rule switched itself off after a fault" : "";
+    if (why) *why = !g_ready ? TrMark("the station could not be hooked") : g_broken ? TrMark("the rule switched itself off after a fault") : "";
     return g_ready && !g_broken;
 }
 }  // namespace mm

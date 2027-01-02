@@ -16,7 +16,7 @@ template <class F> F fn(uint32_t rva) { return (F)((uintptr_t)ml->game + rva); }
 RespawnRule g_rule;
 Climb g_climb;
 bool g_ready;
-const char* g_why = "not started";
+const char* g_why = TrMark("not started");
 uintptr_t g_at;                                          // the site
 int g_player_no, g_loaded_tick;
 float g_own_fee, g_our_fee = -1;                         // the map's own; what stands there because of us, -1 nothing
@@ -40,7 +40,7 @@ void respawn_fault(const char* where, unsigned long code) {                 // o
     if (!g_ready) return;
     g_ready = false;
     fee_back_safe();
-    g_why = "the rule switched itself off after a fault";
+    g_why = TrMark("the rule switched itself off after a fault");
     ml->Log(MOD, "respawn: fault 0x%08lX in %s: as the game has it until the next start", code, where);
 }
 uintptr_t machine(uintptr_t site, long long n) {
@@ -68,11 +68,11 @@ bool refuses(uintptr_t site, uintptr_t request) {
     v.field = away < 0 || away > near_by;
     v.task = fn<bool (*)(uintptr_t, uint64_t)>(kTaskHolds)(site, m);
     if (!move_refused(g_rule.mode, v)) return false;
-    char t[160];
-    if (g_rule.mode == kTelePaid) print(t, sizeof t, "Respawning costs money in this game: first bring it within %.0f m of the forward station", near_by);
-    else if (v.station) print(t, sizeof t, "Teleporting is off in this game: the forward station has to be moved by road");
-    else print(t, sizeof t, "Teleporting is off in this game: first bring it within %.0f m of the forward station", near_by);
-    ml->Toast(t);
+    char t[300];
+    if (g_rule.mode == kTelePaid) print(t, sizeof t, Tr("Respawning costs money in this game: first bring it within %.0f m of the forward station"), near_by);
+    else if (v.station) print(t, sizeof t, Tr("Teleporting is off in this game: the forward station has to be moved by road"));
+    else print(t, sizeof t, Tr("Teleporting is off in this game: first bring it within %.0f m of the forward station"), near_by);
+    t7lang::Toast(ml, t);
     ml->Log(MOD, "respawn: %s of machine %d refused, %.0f m away", bring ? "bringing" : "sending back", m, away);
     return true;
 }
@@ -91,7 +91,7 @@ bool key_no(int why) {
     static ULONGLONG said;
     if (const ULONGLONG ms = GetTickCount64(); ms >= said) {
         said = ms + 1500;
-        ml->Toast(foot ? "Respawning is off in this game: walk, or get a lift" : "Respawning is off in this game: drive it, tow it or haul it");
+        t7lang::Toast(ml, foot ? Tr("Respawning is off in this game: walk, or get a lift") : Tr("Respawning is off in this game: drive it, tow it or haul it"));
     }
     return true;
 }
@@ -123,8 +123,8 @@ void tick(uintptr_t site, int player, ULONGLONG ms) {
 }  // namespace
 
 void respawn_start() {
-    if (!ml->HookCall(MOD, kAskCall, kAsk, (void*)&on_ask, (void**)&g_ask)) g_why = "the respawn window could not be hooked";
-    else if (!lock_board_hooked()) g_why = "the station board's button could not be hooked";
+    if (!ml->HookCall(MOD, kAskCall, kAsk, (void*)&on_ask, (void**)&g_ask)) g_why = TrMark("the respawn window could not be hooked");
+    else if (!lock_board_hooked()) g_why = TrMark("the station board's button could not be hooked");
     else g_ready = true;
     if (!g_ready) ml->Log(MOD, "respawn: %s: as the game has it", g_why);
 }
@@ -150,7 +150,7 @@ void respawn_rest(uintptr_t site) {
     g_look_again = true;
     if (site && site == g_at) fee_back_safe(); else g_our_fee = -1;
 }
-void respawn_stop() { if (g_ready) { g_ready = false; g_why = "Money Matters is off"; fee_back_safe(); } }
+void respawn_stop() { if (g_ready) { g_ready = false; g_why = TrMark("Money Matters is off"); fee_back_safe(); } }
 bool respawn_available(const char** why) { if (why) *why = g_ready ? "" : g_why; return g_ready; }
 double respawn_next() { return respawn_price(g_rule, g_climb.steps); }
 bool respawn_refuses(uintptr_t site, uintptr_t request) {

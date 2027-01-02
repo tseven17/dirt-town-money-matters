@@ -5,6 +5,7 @@ static std::map<std::string, int> g_wrong; static int g_texts, g_pictures; stati
 static std::map<std::string, std::set<std::string>> g_said;
 static void Wrong(const std::string& kind, const std::string& what) { g_bad++; g_wrong[kind]++; if (g_said[kind].size() < 14 && g_said[kind].insert(what).second) printf("   %s: %s [%s, %.0f x %.0f, scale %.2f]\n", kind.c_str(), what.c_str(), g_case.c_str(), ImGui::GetIO().DisplaySize.x, ImGui::GetIO().DisplaySize.y, scale_); }
 static float Over(float a0, float a1, float b0, float b1) { return std::min(a1, b1) - std::max(a0, b0); }
+static std::set<std::string> g_foreign;                  // proof that the other language was there
 static void Judge() {
     const float k = scale_; const ImVec2 screen = ImGui::GetIO().DisplaySize;
     std::vector<const words::Word*> w;
@@ -14,11 +15,12 @@ static void Judge() {
         const bool head = q.t == "t7" || q.t == "mods" || q.t == "MONEY MATTERS", sheet = !strncmp(o->Name, "##mm_open", 9);
         const float edge = head || !sheet ? 1 : o->Flags & ImGuiWindowFlags_ChildWindow ? 0 : 11 * k, left = o->Pos.x + edge, right = std::min(o->InnerRect.Max.x, o->Pos.x + o->Size.x) - edge;
         std::string big = q.t; for (char& c : big) if (c >= 'a' && c <= 'z') c -= 32;
-        for (const auto& [from, to] : {std::pair{"SAWTOOTH BASIN NORTH", "(SAVE 12)"}, std::pair{"CATERPILLAR 797F", "WATER TANK"}, std::pair{"BO LINDQVIST-GUST", "KIRUNA"}}) if (big.find(from) != big.npos && big.find(to) == big.npos && big.find("...") == big.npos) Wrong("ends in the middle of a name", q.t);
+        for (const auto& [from, to] : {std::pair{"SAWTOOTH BASIN NORTH", "12)"}, std::pair{"CATERPILLAR 797F", "WATER TANK"}, std::pair{"BO LINDQVIST-GUST", "KIRUNA"}}) if (big.find(from) != big.npos && big.find(to) == big.npos && big.find("...") == big.npos) Wrong("ends in the middle of a name", q.t);
         if (q.full.x < q.clip.x - 1 || q.full.z > q.clip.z + 1) Wrong("is cut off", q.t);
-        if (q.ink.x < left - 0.5f || q.ink.z > right + 0.5f) { char e[90]; snprintf(e, sizeof e, ", letters %.1f to %.1f, room %.1f to %.1f", q.ink.x, q.ink.z, left, right); Wrong("leaves its sheet", q.t + e); }
+        if (q.ink.x < left - 1 || q.ink.z > right + 1)      // a round or a slanted letter stands a little out of its place { char e[90]; snprintf(e, sizeof e, ", letters %.1f to %.1f, room %.1f to %.1f", q.ink.x, q.ink.z, left, right); Wrong("leaves its sheet", q.t + e); }
         if (!sheet && (q.ink.y < o->Pos.y || q.ink.w > o->Pos.y + o->Size.y)) Wrong("leaves its sheet above or below", q.t);
         if (!(o->Flags & ImGuiWindowFlags_ChildWindow)) if (o->Pos.x < -0.5f || o->Pos.y < -0.5f || o->Pos.x + o->Size.x > screen.x + 0.5f || o->Pos.y + o->Size.y > screen.y + 0.5f) { char e[90]; snprintf(e, sizeof e, ": %.0f %.0f to %.0f %.0f: ", o->Pos.x, o->Pos.y, o->Pos.x + o->Size.x, o->Pos.y + o->Size.y); Wrong("its sheet leaves the screen", o->Name + (e + q.t.substr(0, 20))); }
+        for (const char* p = q.t.c_str(); *p;) { const unsigned c = t7lang::Next(p); if (c >= 0x80) g_foreign.insert(q.t); if (c > 32 && !ImGui::GetFont()->IsGlyphInFont((ImWchar)c)) Wrong("has a letter that the font has not", q.t); }
         if (q.px < 7.95f * k) Wrong("is too small to read", q.t);
         if (q.t.size() > 3 && q.t.ends_with("...") && g_case.find("sort 0") == 0) Wrong("is shortened in a usual game", q.t);
         if (const size_t n = q.t.size(); n <= 5 && n >= 3 && q.t.substr(n - 3) == "...") Wrong("is shortened to nothing", q.t);

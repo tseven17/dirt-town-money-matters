@@ -1,6 +1,7 @@
 // Upgrades that players buy for the machines they drive: what there is, what it costs, what it changes, the record of what
 // was bought, and the bookkeeping of numbers changed in the game's memory. No game code in here.
 #pragma once
+#include "say.h"
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -18,7 +19,7 @@ struct UpKind {
 };
 const UpKind& up_kind(Up);
 double up_factor(Up, int level);                         // 1 at level 0
-std::string up_effect(Up, int level);                    // "+10% engine power"; "" at level 0
+std::string up_effect(Up, int level, bool log = false);  // "+10% engine power"; "" at level 0. log: always English
 
 // ---- what a player bought. A level is "unsaved" from the purchase until the game has written the account down too: should
 // the game crash in between, the money is back on the next start, and the level goes back with it.

@@ -2,8 +2,8 @@
 
 namespace mm {
 const char* class_name(int c) {
-    static const char* const n[kClasses] = {"Excavators and shovels", "Loaders", "Dozers", "Haul and dump trucks", "Graders and scrapers", "Rollers", "Road builders",
-                                            "Crushers and plants", "Mining machines", "Cranes", "Trucks and tractors", "Cars and bikes", "Forestry machines", "Other machines"};
+    static const char* const n[kClasses] = {TrMark("Excavators and shovels"), TrMark("Loaders"), TrMark("Dozers"), TrMark("Haul and dump trucks"), TrMark("Graders and scrapers"), TrMark("Rollers"), TrMark("Road builders"),
+                                            TrMark("Crushers and plants"), TrMark("Mining machines"), TrMark("Cranes"), TrMark("Trucks and tractors"), TrMark("Cars and bikes"), TrMark("Forestry machines"), TrMark("Other machines")};
     return c >= 0 && c < kClasses ? n[c] : n[kClasses - 1];
 }
 namespace {

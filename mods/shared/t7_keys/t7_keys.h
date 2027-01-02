@@ -14,6 +14,8 @@
 //
 // The switch: the player turns each mod off and on in that window. Power() in DllMain, On() at the top of every hook and event: DESIGN.md, "Turning a mod off".
 //
+// The keys can be buttons of gamepads, wheels, joysticks and button panels too: t7_pads.h. A mod has it by asking with Press or Hold, never with ml->KeyPressed or ml->KeyHeld.
+//
 // Do not change Row, Mod, List, Table, Place, Places or t7::Palette: older DLLs hold them. New fields go at the end of Mod, read only when size says they are there.
 #pragma once
 #include <atomic>
@@ -26,15 +28,19 @@
 #include "modloader.h"
 #include "builds.h"
 #include "../t7_cost.h"
+#include "../t7_lang.h"
 #include "../t7_palette.h"
+#include "t7_pads.h"
 #ifndef T7_KEYS_VERSION
-#define T7_KEYS_VERSION 7                                 // raise it with every change to what is drawn. 4: the button and the window. 5: keys and settings are changed there. 6: the switch of each mod. 7: room for more than 32 mods, the search
+#define T7_KEYS_VERSION 9                                 // raise it with every change to what is drawn. 4: the button and the window. 5: keys and settings are changed there. 6: the switch of each mod. 7: room for more than 32 mods, the search. 8: buttons of gamepads, wheels and panels. 9: other languages
 #endif
 
 #define T7_KEYS_PLACES                                    // this file has Places: for the test, which mixes in older ones
 #define T7_KEYS_EVERYONE                                  // and Everyone()
 #define T7_KEYS_POWER                                     // and the switch
 #define T7_KEYS_TABLE                                     // and room for more than 32 mods
+#define T7_KEYS_LANG                                      // and its words in other languages
+#define T7_KEYS_PADS                                      // and buttons
 namespace t7keys {
 struct Row { const char *setting, *fixed, *what, *when; };        // what: a few words. when: the small line under it, or ""
 struct List;
@@ -85,6 +91,10 @@ struct Mod {
     // version 6
     int (*power)(int set);                                // the mod's switch. -1: only asked, 0: turn it off, 1: on. Gives how it is set. Null: it has none. In the frame
     const char* (*later)();                               // null, or: a short line about what the switch changes only at the next start of the game or map. It gives null while nothing is open
+    // version 8
+    uint32_t pads;                                        // 1: this DLL looks for the button in "<setting> button" beside each key. The window offers it only then
+    // version 9
+    const char* (*say)(const char* english, const char* language);      // a text of its rows or settings in that language ("fr"), or null: it has none. Null in a mod from before, which stays English
 };
 struct List { uint32_t size, count; const Mod* mods[32]; };
 // DLLs from before version 7 know only List and put themselves in its 32 places. Newer ones see by its size that there is more behind it, and use that: DESIGN.md, 2
@@ -168,7 +178,7 @@ inline bool PowerSetting() {
 inline int SetPower(int set) {                            // Mod::power. It counts from this mod's next frame on
     if (set >= 0) {
         g_power.want = set != 0;
-        if (g_ml->SetSetting(g_power.id, kPower, set ? "true" : "false")) g_power.file = set != 0; else g_ml->Toast("Not saved: the game's folder cannot be written");
+        if (g_ml->SetSetting(g_power.id, kPower, set ? "true" : "false")) g_power.file = set != 0; else t7lang::Toast(g_ml, Tr("Not saved: the game's folder cannot be written"));
     }
     return g_power.want;
 }
@@ -395,13 +405,16 @@ public:
         bool typing = false;                              // also while the window t7 mods waits for a new key
         const uint32_t down = Down(ml, &typing), other = down | was_;
         was_ = down;
+        const bool button = pads::Ask(ml, id, setting_, pad_);      // on a gamepad, wheel or panel
         if (typing || (!always_ && !On())) return false;
+        if (button) return true;
         if (!pressed || !other) return pressed;
         char keys[256] = "";                              // Ctrl or Alt of our own key may be down
         ml->Setting(id, setting_, keys, sizeof keys);
         _strlwr_s(keys);
         return !(other & ~((strstr(keys, "ctrl") || strstr(keys, "control") ? kCtrl : 0) | (strstr(keys, "alt") ? kAlt : 0)));
     }
+    static bool Typing(const MLApi* ml) { bool typing = false; Down(ml, &typing); return typing; }
 private:
     static constexpr uint32_t kCtrl = 1 << 12, kAlt = 1 << 14;      // as Dear ImGui has them
     static uint32_t Down(const MLApi* ml, bool* typing) {               // as of the last picture, from the game's Dear ImGui: works in ML_TICK too, and in a mod without ImGui
@@ -411,8 +424,44 @@ private:
     const char* setting_;
     uint32_t was_ = 0;
     bool always_;
+    pads::Bound pad_ = {};
 };
+// A key that is held, in place of ml->KeyHeld: true while it or its button is down. Ask in every step or frame too, before the other conditions
+//
+//     static t7keys::Hold talk{"talk key"};
+//     const bool down = talk(ml, MOD);
+class Hold {
+public:
+    constexpr explicit Hold(const char* setting) : setting_(setting) {}
+    bool operator()(const MLApi* ml, const char* id) {
+        const bool key = ml->KeyHeld(id, setting_) != 0;
+        pads::Ask(ml, id, setting_, pad_);
+        return key || (pad_.down && pad_.free && On() && !Press::Typing(ml));      // free: a switch that was on already at the start holds nothing until it was off once
+    }
+private:
+    const char* setting_;
+    pads::Bound pad_ = {};
+};
+// What a button is called in the player's language. The settings file and the log keep the English words
+inline constexpr const char* kCapNames[] = {TrMark("Hat up"), TrMark("Hat right"), TrMark("Hat down"), TrMark("Hat left"), TrMark("D-pad up"), TrMark("D-pad down"), TrMark("D-pad left"), TrMark("D-pad right"), TrMark("Left stick press"), TrMark("Right stick press"),
+    TrMark("Touchpad"), TrMark("Cross"), TrMark("Circle"), TrMark("Square"), TrMark("Triangle")}, *kCapNumbers[] = {TrMark("Button %d"), TrMark("Extra button %d"), TrMark("Paddle %d")};
+inline const char* CapWords(const pads::Button& b, char* out, int n) {
+    const char* const d = strpbrk(b.cap, "0123456789"); const int number = d ? atoi(d) : 0;
+    snprintf(out, n, "%s", TrOf(b.cap));                  // A, LB and Start are printed on it and stay
+    if (!d || !strcmp(t7lang::g_code, "en")) return out;
+    if (b.kind == 'h') { char t[sizeof b.cap]; const char* const end = strchr(d, ' '); snprintf(t, sizeof t, "%.*s%s", int(d - b.cap) - (d > b.cap), b.cap, end ? end : ""); snprintf(out, n, "%s %d", TrOf(t), number); }      // "Hat 2 up"
+    else for (const char* f : kCapNumbers) if (size_t(d - b.cap) == strlen(f) - 2 && !strncmp(b.cap, f, d - b.cap)) snprintf(out, n, TrOf(f), number);
+    return out;
+}
+// What a mod shows as its key, in place of ml->KeyName: the key, or the button ("Button 7") when it has no key. "" when it has neither
+inline int KeyWords(const MLApi* ml, const char* id, const char* setting, char* out, int n) {
+    out[0] = 0; ml->KeyName(id, setting, out, n);
+    if (!out[0]) CapWords(pads::Get(ml, id, setting), out, n);
+    return (int)strlen(out);
+}
 inline bool Hook() {
+    g_me.pads = 1;
+    g_me.say = &t7lang::Say;
     if (g_power.id) { g_me.power = &SetPower; g_me.later = g_power.later; g_power.full = g_me; Listed(On()); }
     return g_ml->HookCall(g_me.id, kCall, kCursor, (void*)&OnCursor, (void**)&g_next) != 0;      // without it the mod works as before
 }

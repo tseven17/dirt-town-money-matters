@@ -1,5 +1,6 @@
-"""Build and test Money Matters (loader DLL mod). Run: python -I mods/money_matters_src/build.py [test | pair | power | ui] [pictures=<folder>]
+"""Build and test Money Matters (loader DLL mod). Run: python -I mods/money_matters_src/build.py [test | pair | power | ui] [pictures=<folder>] [fonts=<folder>]
 With pictures the panel's pages are drawn outside the game into that folder. Older releases' zips stay.
+fonts: the game's own fonts for the tests in each language; without it they are taken out of the installed game.
 Objects and the test exe go to a temp dir. Needs MSVC and the two builds of the game in reference/builds (read only, for the tests)."""
 import pathlib, re, shutil, subprocess, sys, tempfile, zipfile
 SRC = pathlib.Path(__file__).resolve().parent
@@ -15,16 +16,20 @@ IM = LOADER / "third_party/imgui-1.92.9-docking"
 version = re.search(r'^version = "(.+)"', (SRC / "mod/mod.toml").read_text(), re.M)[1]
 rc, comma = (SRC / "mod/version.rc").read_text(), ",".join((version + ".0.0").split(".")[:4])
 if rc.count(f'"{version}"') != 2 or rc.count(comma) != 2: sys.exit("mod/version.rc has another version than mod.toml")
+FONTS = next((pathlib.Path(a[6:]).resolve().as_posix() for a in sys.argv[1:] if a.startswith("fonts=")), "")
+LANGS = sorted(f.stem for f in (SRC / "lang").glob("*.toml"))
+if subprocess.run([sys.executable, "-I", str(SRC.parents[1] / "tools/t7_lang.py"), "check", "money_matters", "t7_window"]).returncode: sys.exit("the translations are not ready: tools/t7_lang.py")
+WORDS = "t7_words.h"                                      # made by that tool: the other languages. The looks at the English below are not for it
 SHOTS = next((pathlib.Path(a[9:]).resolve() for a in sys.argv if a.startswith("pictures=")), None)
 for f in [*SRC.glob("core/*"), *SRC.glob("game/*")]:     # see core/plain.h
-    if f.name != "plain.h" and (bad := re.search(r"\b(s?n?printf|strto[df]|ato[fF]|sto[df]|sscanf|strftime|\w*stream)\b *[(>]", f.read_text())): sys.exit(f"{f.name}: use core/plain.h, not {bad[1]}")
+    if f.name not in ("plain.h", WORDS) and (bad := re.search(r"\b(s?n?printf|strto[df]|ato[fF]|sto[df]|sscanf|strftime|\w*stream)\b *[(>]", f.read_text(encoding="utf-8"))): sys.exit(f"{f.name}: use core/plain.h, not {bad[1]}")
 # What players read is in American English and plain letters (no long dashes): the texts, and every string in the code (comments and names in the code are free)
 BRITISH = r"(?i)favourit|colour|labour|grey|honour|neighbour|harbour|behaviour|armour|licence|defence|metres?\b|litres?\b|centre|tyre|catalogue|programme\b|cancell(?!ation)|travell|labell|(?:real|organ|recogn|custom|optim|minim|maxim|priorit|summar)is(?:e|ing)|[^\x00-\x7e\u2714]"         # and the check mark of the page
 STRINGS = r"""//.*|'(?:\\.|[^'\\\n])+'|"((?:\\.|[^"\\\n])*)\""""
 def shown(f):
     t = f.read_text(encoding="utf-8")
     return t if f.suffix in (".txt", ".toml") else "\n".join(m[1] or "" for m in re.finditer(STRINGS, t))
-if bad := [f"{f.name}: {w}" for f in [SRC / "NEXUS_PAGE.txt", *SRC.glob("mod/*.t*"), *SRC.glob("core/*"), *SRC.glob("game/*")] for w in re.findall(BRITISH, shown(f))]: sys.exit("not American English: " + ", ".join(bad))
+if bad := [f"{f.name}: {w}" for f in [SRC / "NEXUS_PAGE.txt", *SRC.glob("mod/*.t*"), *SRC.glob("core/*"), *SRC.glob("game/*")] if f.name != WORDS for w in re.findall(BRITISH, shown(f))]: sys.exit("not American English: " + ", ".join(bad))
 def make(t, end, flag, exe):
     """Tests and builds the DLL for one game build in the folder t."""
     cl = f'cl /nologo /O2 /Gw /MT /guard:cf /EHa /std:c++20 /utf-8 /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS /D_USE_STD_VECTOR_ALGORITHMS=0{flag} /W3 /I "{SRC}\\core" /I "{SRC}\\game" /I "{KEYS}"'
@@ -44,8 +49,9 @@ def make(t, end, flag, exe):
         if note.count(at) != 1: sys.exit("ImDrawList::AddRect looks different: tests/words.h cannot note the boxes")
         note = note.replace(at, at + "    words::box(this, p_min, p_max);\n")
     pathlib.Path(t, "noted_draw.cpp").write_text(note, encoding="utf-8")
-    noted = im.replace(f'"{IM}\\imgui_draw.cpp"', f'/I "{SRC}\\tests" noted_draw.cpp')
-    pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} {noted} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n')
+    noted = im.replace(f'"{IM}\\imgui_draw.cpp"', f'/DFONTS="\\"{FONTS}\\"" /I "{SRC}\\tests" noted_draw.cpp')
+    pages = (f'mkdir ui\n{cl.replace("/DIMGUI_DISABLE_DEBUG_TOOLS", "")} /Foui\\ {ui} "{SRC}\\tests\\ui_test.cpp" {core} {noted} /Fe:ui.exe /link user32.lib || exit /b 1\n.\\ui.exe {shots} || exit /b 1\n'
+             + "".join(f'.\\ui.exe {shots} lang={l} || exit /b 1\n' for l in LANGS))      # every page at every size again in each language
     pair = (f'mkdir pair\n{cl.replace(" /guard:cf", "")} /Fopair\\ {ui.replace("imgui_parts.h", "../../sdk/imconfig_game.h")} /DIMGUI_DISABLE_DEBUG_TOOLS /I "{TYPES}" /I "{TYPES}\\..\\game" "{SRC}\\tests\\pair_test.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\game\\catalog.cpp" "{SRC}\\core\\lock_rules.cpp" {core} "{TYPES}\\types.cpp" "{TYPES}\\..\\game\\bar.cpp" "{TYPES}\\favourites.cpp" "{TYPES}\\match.cpp" "{TYPES}\\spec.cpp" "{TYPES}\\stock.cpp" "{TYPES}\\toml.cpp" {im} /Fe:pair\\pair.exe /link user32.lib || exit /b 1\n'
             f'.\\pair\\pair.exe "{exe}" money_matters || exit /b 1\n.\\pair\\pair.exe "{exe}" vehicle_search || exit /b 1\n')      # with the other mod of the same pages, in both load orders
     others = " ".join(f'"{SRC}\\game\\{f}.cpp"' for f in ("catalog", "lock", "net", "panel", "pay", "respawn", "together", "upgrades", "watch"))
@@ -66,6 +72,10 @@ def make(t, end, flag, exe):
     if "pair" in sys.argv: bat.write_text(f'@echo off\ncall "{VC}" >nul 2>nul\ncd /d "{t}"\n' + pair)      # that test alone
     if subprocess.run(["cmd", "/c", str(bat)]).returncode: sys.exit(f"build failed ({exe.parent.name})")
 with tempfile.TemporaryDirectory() as t:
+    if not FONTS:                                        # with other fonts the test would find overlaps that the game does not have
+        subprocess.run([sys.executable, "-I", str(LOADER / "tools/dt_files.py"), "--game", r"C:\Program Files (x86)\Steam\steamapps\common\Dirt Town", "--out", t + "/game", "get", "fonts/*.ttf"], stdout=subprocess.DEVNULL)
+        if pathlib.Path(t, "game/fonts/Roboto-Regular.ttf").is_file(): FONTS = pathlib.Path(t, "game/fonts").as_posix()
+        else: sys.exit("the game's fonts are missing (tools/dt_files.py get): give fonts=<folder>")
     for end, flag, exe in BUILDS:
         pathlib.Path(t, end or "public").mkdir()
         make(str(pathlib.Path(t, end or "public")), end, flag, exe)

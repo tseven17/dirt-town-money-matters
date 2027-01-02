@@ -14,10 +14,12 @@
 #include <initializer_list>
 #include "t7_keys.h"
 #include "../t7_look.h"
+#include "t7_window_words.h"                            // this window's own words in other languages, made by tools\t7_lang.py from lang\*.toml
 #pragma comment(lib, "user32.lib")                         // MapVirtualKeyW: what is printed on a key
 
 namespace t7keys {
 constexpr char kFile[] = "t7_mods", kOwnKey[] = "hotkeys window", kOwnDefault[] = "Ctrl+`";      // free in the game, the loader, our mods: DESIGN.md. tools/our_mods.py reads this line
+constexpr char kOwnName[] = "This window";                
 constexpr float kPartW = 400, kGap = 22, kPad = 14;      // one column, between two, the edge. At scale 1
 constexpr int kMostSettings = 128, kMostPicks = 200, kFindFrom = 8;      // so many mods have a search line
 struct Window {
@@ -33,15 +35,18 @@ struct Window {
     const Mod* unfold;                                    // whose settings show
     char value[kMostSettings][256];                       // as they are now, of that mod
     const Setting* inside;                                // whose list of machines or colors shows
-    const Mod* edit; int row, cap; bool more;             // the key that is being changed; more: a second key for it
+    const Mod* edit; int row, cap; bool more;             // the key that is being changed; cap 2: its button on a gamepad, wheel or panel; more: a second key for it
+    bool listens; char devices[400];                      // waiting for a button too, and which devices there are
+    pads::Button button[kMostKeys]; bool there[kMostKeys];      // of each key, by its place in g_key. there: its device is plugged in
     ImGuiKey held; ULONGLONG quiet;                       // the key just pressed: until it is let go no mod and not the game may act on it
-    const Mod* said_mod; int said_row; char said[160];    // a word about the key just set
+    const Mod* said_mod; int said_row; char said[320];    // a word about the key just set
     int drag; float to;                                   // the slider in hand: its number + 1, 0: none
     ULONGLONG sure;                                       // the button for all defaults was pressed once
-    const char* rival[kMostKeys];                         // for each key: the other mod that has it too
+    const char *rival[kMostKeys], *button_rival[kMostKeys];      // for each key: the other mod that has it too, or its button
     struct { const Mod* mod; int row; } warned[32]; int warnings;      // where such a line has shown: its place stays free when the other mod is switched off, or the switch under the mouse would move
     int parts, cut[4], cut_n, cut_room; float keep, tall; // the columns and where they split, how high the list is at least: all stay while it is open, so that a switch moves no other switch away
     int again;                                            // a mod was switched: it follows in its own next frame, so look again in the next few
+    char code[16];                                        // the language it was laid out in
 };
 inline Window g_window;                                  // all zero at the start: one other value here would put the whole 42 KB into every DLL
 
@@ -62,11 +67,19 @@ inline bool Plain(const Mod* m, const Setting* s) { return s->kind != kOwn && s-
 inline int Count(const Mod* m, bool own) { int n = 0; for (int i = 0; const Setting* s = SettingAt(m, i); i++) n += own ? s->kind == kOwn : Plain(m, s); return n; }
 // The switch of a mod, code of its own DLL. set: -1 only asks. A mod without one is on
 inline bool Switch(const Mod* m, int set = -1) { int (*const f)(int) = Has(m, &Mod::power); if (!f) return true; __try { return f(set) != 0; } __except (EXCEPTION_EXECUTE_HANDLER) { return true; } }
+// A text of a mod in the player's language: its own DLL has the words (Mod::say). A mod from before, or without that language, stays English
+inline const char* Ask8(const char* (*f)(const char*, const char*), const char* en) { __try { const char* const t = f(en, t7lang::g_code); return t && t[0] && strlen(t) < 900 ? t : nullptr; } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; } }
+inline const char* Its(const Mod* m, const char* en) {
+    if (!en || !en[0] || !strcmp(t7lang::g_code, "en")) return en;
+    if (const auto f = Has(m, &Mod::say)) if (const char* const t = Ask8(f, en)) return t;
+    return m->id == kFile ? TrOf(en) : en;
+}
+inline const char* NameOf(const Mod* m) { return m->id == kFile ? Tr(kOwnName) : m->name; }      // the names of mods stay English
 inline const char* Later(const Mod* m) { const char* (*const f)() = Has(m, &Mod::later); if (!f) return nullptr; __try { const char* const t = f(); return t && t[0] && strlen(t) < 200 ? t : nullptr; } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; } }
 
 // ---- changing
 inline void Put(const Mod* m, const char* name, const char* value) {
-    if (!g_ml->SetSetting(m->id, name, value)) { g_ml->Toast("Not saved: the game's folder cannot be written"); return; }
+    if (!g_ml->SetSetting(m->id, name, value)) { t7lang::Toast(g_ml, Tr("Not saved: the game's folder cannot be written")); return; }
     if (void (*const f)(const char*) = Has(m, &Mod::changed)) { __try { f(name); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
     g_window.asked = 0;
 }
@@ -132,13 +145,40 @@ inline bool GameHas(const char* key) {
     for (const char* n : {"Space", "Tab", "Enter", "Backspace", "Up", "Down", "Left", "Right", "F1", "F7", "F8", "F9", "F10"}) if (Same(k, n)) return true;
     return false;
 }
+// ---- buttons of gamepads, wheels and panels (t7_pads.h)
+inline bool Pads(const Mod* m, int row) { return Has(m, &Mod::pads) && m->rows[row].setting; }
+inline pads::Button ButtonOf(const Mod* m, int row) { return Pads(m, row) ? pads::Get(g_ml, m->id, m->rows[row].setting) : pads::Button{}; }
+inline void PutButton(const Mod* m, int row, const pads::Button& b) {
+    char name[96], text[160]; pads::NameOf(m->rows[row].setting, name, sizeof name); pads::Write(b, text, sizeof text);
+    if (!g_ml->SetSetting(m->id, name, text)) { t7lang::Toast(g_ml, Tr("Not saved: the game's folder cannot be written")); return; }
+    if (void (*const f)(const char*) = Has(m, &Mod::changed)) { __try { f(m->rows[row].setting); } __except (EXCEPTION_EXECUTE_HANDLER) {} }
+    g_window.asked = 0;
+}
+inline void AssignButton(const pads::Button& b, int type) {
+    Window& w = g_window; const Mod* const m = w.edit;
+    w.edit = nullptr; w.said_mod = m; w.said_row = w.row; w.said[0] = 0;
+    PutButton(m, w.row, b);
+    g_ml->Log(g_me.id, "%s, %s: %s on %s (%04x:%04x)", m->name, m->rows[w.row].setting, b.cap, b.name, b.vendor, b.product);
+    if (type) snprintf(w.said, sizeof w.said, "%s", Tr("The game may use this button too. If both react, pick another one."));      // a gamepad, wheel or stick. A panel says that it is nothing of these
+}
+inline void Listen() {                                    // in each frame: while a key is being changed the next button counts as well
+    Window& w = g_window;
+    if (!w.edit || !Pads(w.edit, w.row)) { w.listens = false; return; }
+    pads::Button b; int type = 0;
+    const bool start = !w.listens, got = pads::Next(g_ml, start, &b, &type); w.listens = true;
+    w.devices[0] = 0;
+    for (int i = 0; i < pads::g.n; i++) { const size_t at = strlen(w.devices); if (at + 60 > sizeof w.devices) break; snprintf(w.devices + at, sizeof w.devices - at, "%s%s%s", i ? ", " : Tr("Found: "), pads::g.list[i].name, pads::g.list[i].buttons ? "" : Tr(" (off in the game)")); }
+    static bool told;                                     // once in the log: what a player can send us when a device does not work
+    if (start && !told) { told = true; for (int i = 0; i < pads::g.n; i++) { const pads::Device& d = pads::g.list[i]; g_ml->Log(g_me.id, "device %04x:%04x %s: kind %d%s, %d buttons, %d hats", d.vendor, d.product, d.name, d.type, d.pad ? ", gamepad" : "", d.buttons, d.hats); } if (!pads::g.n) g_ml->Log(g_me.id, pads::g.ready > 0 ? "no gamepad, wheel, joystick or panel found" : "buttons of gamepads, wheels and panels cannot be read here"); }
+    if (got) AssignButton(b, type);
+}
 inline void Save(const Mod* m, int row, const Tokens& t) { char all[256]; Join(t, all, sizeof all); Put(m, m->rows[row].setting, all); }
 inline void Assign(const char* key) {                     // the key that was asked for, such as "Ctrl+K"
     Window& w = g_window;
     const Mod* const m = w.edit; const int row = w.row; const char* const name = m->rows[row].setting;
     w.edit = nullptr; w.said_mod = m; w.said_row = row; w.said[0] = 0;
     char shown[64]; Printed(key, shown, sizeof shown);
-    for (const char* no : {"Alt+F4", "Alt+Tab", "Ctrl+Alt+Delete", "Alt+Space", "Alt+Enter"}) if (Same(key, no)) { snprintf(w.said, sizeof w.said, "Windows uses %s itself. The key stays as it was.", shown); return; }
+    for (const char* no : {"Alt+F4", "Alt+Tab", "Ctrl+Alt+Delete", "Alt+Space", "Alt+Enter"}) if (Same(key, no)) { snprintf(w.said, sizeof w.said, Tr("Windows uses %s itself. The key stays as it was."), shown); return; }
     char now[256] = ""; g_ml->Setting(m->id, name, now, sizeof now);
     const Setting* const s = SettingOf(m, name);
     Tokens t = Split(now), def = Split(s ? s->def : now);
@@ -154,9 +194,9 @@ inline void Assign(const char* key) {                     // the key that was as
     Save(m, row, t);
     char other[64] = "", chip[64] = ""; g_ml->KeyName(m->id, name, chip, sizeof chip);
     g_ml->KeyName("mod_loader", "spawner menu", other, sizeof other);
-    if (other[0] && Same(other, key)) snprintf(w.said, sizeof w.said, "The mod loader opens its own menu with %s. Better pick another key.", shown);
-    else if (Same(BareOf(key), "F12")) snprintf(w.said, sizeof w.said, "Steam takes a screenshot with F12. Better pick another key.");
-    else if (GameHas(key)) snprintf(w.said, sizeof w.said, "The game or a machine may use %s too. If both react, pick another key.", BareOf(shown));
+    if (other[0] && Same(other, key)) snprintf(w.said, sizeof w.said, Tr("The mod loader opens its own menu with %s. Better pick another key."), shown);
+    else if (Same(BareOf(key), "F12")) snprintf(w.said, sizeof w.said, "%s", Tr("Steam takes a screenshot with F12. Better pick another key."));
+    else if (GameHas(key)) snprintf(w.said, sizeof w.said, Tr("The game or a machine may use %s too. If both react, pick another key."), BareOf(shown));
 }
 inline void Remove() {
     Window& w = g_window; const Mod* const m = w.edit;
@@ -174,8 +214,8 @@ inline float Caps(ImDrawList* dl, float right, float y, const char* keys, float 
     if (spot) spot[0] = spot[1] = {};
     if (!keys[0]) {
         dark::Font f(dark::fLabel, dark::kSmall);
-        const ImVec2 t = ImGui::CalcTextSize("no key");
-        if (dl) dl->AddText(ImVec2(right - t.x, y), dark::kOff, "no key");
+        const char* const no = Tr("no key"); const ImVec2 t = ImGui::CalcTextSize(no);
+        if (dl) dl->AddText(ImVec2(right - t.x, y), dark::kOff, no);
         if (spot) spot[0] = {ImVec2(right - t.x, y), ImVec2(right, y + t.y)};
         return right - t.x;
     }
@@ -222,12 +262,18 @@ inline bool Next(const char*& s, Pair* p) {               // of a choice: "in ro
     for (char* o : {p->value, p->words}) { const char* e = strchr(s, '\n'); const size_t n = e ? e - s : strlen(s); snprintf(o, 64, "%.*s", (int)n, s); s += n + (e ? 1 : 0); }
     return true;
 }
+inline float Wide(float least, std::initializer_list<const char*> words, float size, float pad) {      // as wide as the longest of these capitals needs, at least as in English
+    const float k = dark::S(); float w = std::floor(least * k); dark::Font f(dark::fBold, size);
+    for (const char* t : words) { char up[192]; dark::Upper(t, up, sizeof up); const float n = std::ceil(ImGui::CalcTextSize(up).x + pad * k); if (n > w) w = n; }
+    return w;
+}
+inline float PillW() { const float k = dark::S(); dark::Font f(dark::fBold, 12); const float a = ImGui::CalcTextSize(Tr("On")).x, b = ImGui::CalcTextSize(Tr("Off")).x, w = std::ceil(45 * k + (a > b ? a : b)), least = std::floor(70 * k); return w > least ? w : least; }      // the switch with its longer word
 inline float Pill(ImDrawList* dl, float right, float mid, bool on, bool over, bool dead) {      // a switch with its word; gives the left end
     const float k = dark::S(), pw = std::floor(38 * k), ph = std::floor(18 * k); const ImVec2 a(right - pw, mid - std::floor(ph * 0.5f)), b(right, a.y + ph);
     dl->AddRectFilled(a, b, dead ? dark::kPanel : on ? dark::kOrange : over ? dark::kHover : dark::kRaised, ph * 0.5f);
     dl->AddRect(a, b, over ? dark::kOrange : dark::kLine, ph * 0.5f, 0, dark::Px(1));
     dl->AddCircleFilled(ImVec2(on ? b.x - ph * 0.5f : a.x + ph * 0.5f, a.y + ph * 0.5f), ph * 0.5f - 3.5f * k, dead ? dark::kOff : on ? dark::kOnOrange : dark::kInk);
-    dark::Font f(dark::fBold, 12); const char* const t = on ? "On" : "Off"; const ImVec2 s = ImGui::CalcTextSize(t);
+    dark::Font f(dark::fBold, 12); const char* const t = on ? Tr("On") : Tr("Off"); const ImVec2 s = ImGui::CalcTextSize(t);
     dl->AddText(ImVec2(std::floor(a.x - 7 * k - s.x), std::floor(mid - s.y * 0.5f)), dead ? dark::kOff : dark::kMuted, t);
     return std::floor(a.x - 7 * k - s.x);
 }
@@ -238,12 +284,12 @@ inline float SettingRow(ImDrawList* dl, const Mod* m, int i, ImVec2 at, float wi
     const char* const v = w.value[i];
     const bool off = (s.flags & kHost) && w.guest, open = w.inside == &s;
     float down = top + std::floor(2 * k);
-    down += Words(dl, x0, down, room, s.label, 14.5f, off ? dark::kOff : dark::kInk);
-    if (s.flags & (kRestart | kSession)) down += Words(dl, x0, down, room, s.flags & kRestart ? "After a restart of the game" : "From your next session on", 11.5f, dark::kMuted);
+    down += Words(dl, x0, down, room, Its(m, s.label), 14.5f, off ? dark::kOff : dark::kInk);
+    if (s.flags & (kRestart | kSession)) down += Words(dl, x0, down, room, s.flags & kRestart ? Tr("After a restart of the game") : Tr("From your next session on"), 11.5f, dark::kMuted);
     float bottom = down > top + h ? down : top + h;
     if (dl) {
         ImGui::PushID(i);
-        const auto hover = [&] { if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay | ImGuiHoveredFlags_AllowWhenDisabled)) Help(s.help); };
+        const auto hover = [&] { if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay | ImGuiHoveredFlags_AllowWhenDisabled)) Help(Its(m, s.help)); };
         Hit("##help", ImVec2(x0, at.y), ImVec2(right - ctrl - 6 * k, bottom)); hover();
         if (off) ImGui::BeginDisabled();
         const ImU32 ink = off ? dark::kOff : dark::kInk;
@@ -269,7 +315,7 @@ inline float SettingRow(ImDrawList* dl, const Mod* m, int i, ImVec2 at, float wi
             dl->AddRectFilled(ImVec2(a, mid - th), ImVec2(b, mid + th), dark::kLine, th); dl->AddRectFilled(ImVec2(a, mid - th), ImVec2(kx, mid + th), off ? dark::kOff : dark::kOrange, th);
             if (act || (over && !off)) dl->AddCircleFilled(ImVec2(kx, mid), 8.5f * k, dark::Col(dark::kOrange, 0.35f));
             dl->AddCircleFilled(ImVec2(kx, mid), r, off ? dark::kOff : dark::kInk); if (!off) dl->AddCircleFilled(ImVec2(kx, mid), 2.7f * k, dark::kOrange);
-            char o[64]; if (number || act) snprintf(o, sizeof o, s.form, val); else snprintf(o, sizeof o, "%s", v);
+            char o[64]; if (number || act) snprintf(o, sizeof o, Its(m, s.form), val); else snprintf(o, sizeof o, "%s", v);
             text(right - say + 2 * k, right, o, 12.5f, ink);
         } else if (s.kind == kChoice) {
             Pair p, before = {}, after = {}, first = {}, last = {}; int n = 0; bool found = false, next = false; const double num = atof(v); const bool numbers = v[0] >= '0' && v[0] <= '9';
@@ -288,7 +334,7 @@ inline float SettingRow(ImDrawList* dl, const Mod* m, int i, ImVec2 at, float wi
             dl->AddRectFilled(ImVec2(a, top), ImVec2(right, top + h), off ? dark::kPanel : o1 || o2 ? dark::kHover : dark::kRaised, 4 * k);
             dl->AddRect(ImVec2(a, top), ImVec2(right, top + h), !off && (o1 || o2) ? dark::kOrange : dark::kLine, 4 * k, 0, dark::Px(1));
             Arrow(dl, a + side * 0.5f, mid, 5 * k, 2, off ? dark::kOff : o1 ? dark::kOrange : dark::kInk); Arrow(dl, right - side * 0.5f, mid, 5 * k, 0, off ? dark::kOff : o2 ? dark::kOrange : dark::kInk);
-            const char* words = v; Pair q; for (const char* c = s.values; Next(c, &q); ) if (Same(q.value, v)) { words = q.words; break; }
+            const char* words = v; Pair q; for (const char* c = s.values; Next(c, &q); ) if (Same(q.value, v)) { words = Its(m, q.words); break; }
             text(a + side, right - side, words, 12.5f, ink);
         } else if (s.kind == kColor) {
             const unsigned c = strtoul(v[0] == '#' ? v + 1 : v, nullptr, 16); const float sw = std::floor(64 * k);
@@ -296,9 +342,9 @@ inline float SettingRow(ImDrawList* dl, const Mod* m, int i, ImVec2 at, float wi
             dl->AddRectFilled(ImVec2(right - sw, top), ImVec2(right, top + h), dark::Rgb(c >> 16 & 255, c >> 8 & 255, c & 255), 4 * k);
             dl->AddRect(ImVec2(right - sw, top), ImVec2(right, top + h), ImGui::IsItemHovered() || open ? dark::kOrange : dark::kLine, 4 * k, 0, dark::Px(1));
         } else if (s.kind == kPick) {
-            const float bw = std::floor(84 * k);
+            const float bw = Wide(84, {Tr("Choose"), Tr("Done")}, 11.5f, 14);
             ImGui::SetCursorScreenPos(ImVec2(right - bw, top));
-            if (dark::Button(open ? "Done" : "Choose", ImVec2(bw, 0), open, 11.5f, h)) w.inside = open ? nullptr : &s;
+            if (dark::Button(open ? Tr("Done") : Tr("Choose"), ImVec2(bw, 0), open, 11.5f, h)) w.inside = open ? nullptr : &s;
         }
         if (off) ImGui::EndDisabled();
         ImGui::PopID();
@@ -322,7 +368,7 @@ inline float SettingRow(ImDrawList* dl, const Mod* m, int i, ImVec2 at, float wi
         if (p) PickSafely(p, s.name, 0, nullptr, 0, nullptr, &n);
         n = n < 0 ? 0 : n > kMostPicks ? kMostPicks : n;
         bottom += std::floor(3 * k);
-        if (!n) bottom += Words(dl, x0 + 8 * k, bottom, right - x0 - 8 * k, p && p->none ? p->none : "Nothing to pick here now.", 12.5f, dark::kMuted) + 3 * k;
+        if (!n) bottom += Words(dl, x0 + 8 * k, bottom, right - x0 - 8 * k, p && p->none ? Its(m, p->none) : Tr("Nothing to pick here now."), 12.5f, dark::kMuted) + 3 * k;
         const float rh = std::floor(21 * k), c = std::floor(14 * k);
         for (int j = 0; j < n; j++, bottom += rh) if (dl && ImGui::IsRectVisible(ImVec2(x0, bottom), ImVec2(right, bottom + rh))) {
             char label[128] = ""; bool on = false;
@@ -352,8 +398,8 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
         float high; { dark::Font f(dark::fBold, dark::kLabel); high = ImGui::GetFontSize(); }
         const float mid = y + std::floor(high * 0.5f); float end = right;      // where the name has to end
         if (dl && Has(mod, &Mod::power)) {
-            const bool hit = Hit("##power", ImVec2(right - std::floor(70 * k), y), ImVec2(right, y + high)), over = ImGui::IsItemHovered();
-            if (over) dark::Tip(on ? "Turn this mod off" : "Turn this mod on");
+            const bool hit = Hit("##power", ImVec2(right - PillW(), y), ImVec2(right, y + high)), over = ImGui::IsItemHovered();
+            if (over) dark::Tip(on ? Tr("Turn this mod off") : Tr("Turn this mod on"));
             if (hit) {
                 on = Switch(mod, !on);
                 w.again = 3; w.keep = w.keep > w.tall ? w.keep : w.tall;
@@ -362,23 +408,23 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
                 if (w.unfold == mod) { w.unfold = nullptr; w.inside = nullptr; w.drag = 0; w.sure = 0; }
             }
             Pill(dl, right, mid, on, over, false);
-            end = right - std::floor(80 * k);
+            end = right - PillW() - std::floor(10 * k);
         }
         if (void (*const open)() = Has(mod, &Mod::open); dl && open && on) {
             const bool more = Count(mod, true) > 0, no = Has(mod, &Mod::in_play) && !w.play;
-            const float bw = std::floor((more ? 104 : 58) * k), h = std::floor(20 * k);
+            const char* const says = more ? Tr("Open settings") : Tr("Open"); const float bw = Wide(more ? 104.f : 58.f, {says}, 11.5f, 14), h = std::floor(20 * k);
             ImGui::SetCursorScreenPos(ImVec2(end - bw, y + std::floor((high - h) * 0.5f)));
             if (no) ImGui::BeginDisabled();
-            const bool hit = dark::Button(more ? "Open settings" : "Open", ImVec2(bw, 0), false, 11.5f, h);
-            if (no) { ImGui::EndDisabled(); if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) dark::Tip("Only while you play"); }
+            const bool hit = dark::Button(says, ImVec2(bw, 0), false, 11.5f, h);
+            if (no) { ImGui::EndDisabled(); if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) dark::Tip(Tr("Only while you play")); }
             if (hit && !no) { Show(false); Call(open); }
             end -= bw + std::floor(8 * k);
         }
         if (dl) for (float size = dark::kLabel; ; size -= 1) {      // a long name beside a button is smaller
-            dark::Font f(dark::fBold, size); const ImVec2 b = ImGui::CalcTextSize(mod->name);
+            dark::Font f(dark::fBold, size); const char* const name = NameOf(mod); const ImVec2 b = ImGui::CalcTextSize(name);
             if (b.x > end - x0 && size > 10) continue;
             dl->AddRectFilled(ImVec2(at.x, y + 3 * k), ImVec2(at.x + dark::Px(3), y + high - 3 * k), on ? dark::kOrange : dark::kLine, k);
-            dl->AddText(ImVec2(x0, std::floor(mid - b.y * 0.5f)), on ? dark::kInk : dark::kOff, mod->name);
+            dl->AddText(ImVec2(x0, std::floor(mid - b.y * 0.5f)), on ? dark::kInk : dark::kOff, name);
             break;
         }
         y += high + std::floor(2 * k);
@@ -387,7 +433,7 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
     }
     if (const char* const t = Later(mod)) y += Words(dl, x0, y, right - x0, t, 12.5f, dark::kWarn) + std::floor(3 * k);
     for (int r = 0; r < s.count && r < mod->count && on; r++) {      // its number of keys can have changed since the last look
-        const Row& row = mod->rows[r];
+        Row row = mod->rows[r]; row.what = Its(mod, row.what); row.when = Its(mod, row.when); const int all = int(s.keys - g_key) + r;
         const bool edit = !flat && w.edit == mod && w.row == r;
         Spot spot[2];
         const float left = Caps(dl, right, y + std::floor(3 * k), edit && w.more ? "..." : s.keys[r], width * 0.55f, spot), room = std::floor(left - x0 - 10 * k);
@@ -407,37 +453,54 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
                 const bool hit = Hit("##key", a, b), over = ImGui::IsItemHovered(), now = edit && !w.more && w.cap == c;
                 ImGui::PopID();
                 if (over || now) dl->AddRect(a, b, dark::kOrange, 4 * k, 0, dark::Px(now ? 2.f : 1.f));
-                if (over && !edit) dark::Tip("Click to change");
-                if (hit) { if (now) w.edit = nullptr; else { w.edit = mod; w.row = r; w.cap = c; w.more = false; w.said_mod = nullptr; } }
+                if (over && !edit) dark::Tip(Tr("Click to change"));
+                if (hit) { if (now) w.edit = nullptr; else { w.edit = mod; w.row = r; w.cap = c; w.more = false; w.said_mod = nullptr; w.listens = false; } }
             }
             ImGui::PopID();
         }
         const float least = y + std::floor(23 * k);
         y = std::floor((down > least ? down : least) + 3 * k);
+        if (const pads::Button& b = w.button[all]; b.kind) {      // its button, on a line of its own: the device, then the button as a cap
+            char cap[96]; Spot s2[2]; const float from = Caps(dl, right, y, CapWords(b, cap, sizeof cap), width * 0.5f, s2), end = from - std::floor(7 * k);
+            if (dl) {
+                char t[160]; snprintf(t, sizeof t, "%s%s", b.name, w.there[all] ? "" : Tr(" (not plugged in)"));
+                dark::Font f(dark::fLabel, 12); const ImVec2 z = ImGui::CalcTextSize(t);
+                ImGui::PushClipRect(ImVec2(x0, y - 2 * k), ImVec2(end, y + 24 * k), true); dl->AddText(ImVec2(std::floor(z.x > end - x0 ? x0 : end - z.x), std::floor(y + 2 * k)), w.there[all] ? dark::kMuted : dark::kWarn, t); ImGui::PopClipRect();
+                const ImVec2 a(s2[0].a.x - 2 * k, s2[0].a.y - 3 * k), c(s2[0].b.x + 2 * k, s2[0].b.y + 4 * k);
+                ImGui::PushID(r); const bool hit = Hit("##button", a, c), over = ImGui::IsItemHovered(), now = edit && w.cap == 2; ImGui::PopID();
+                if (over || now) dl->AddRect(a, c, dark::kOrange, 4 * k, 0, dark::Px(now ? 2.f : 1.f));
+                if (over && !edit) dark::Tip(Tr("Click to change"));
+                if (hit) { if (now) w.edit = nullptr; else { w.edit = mod; w.row = r; w.cap = 2; w.more = false; w.said_mod = nullptr; w.listens = false; } }
+            }
+            y += std::floor(24 * k);
+        }
         if (flat) continue;
         if (edit) {
             const Setting* const set = SettingOf(mod, row.setting);
             const float pad = std::floor(8 * k), top = y, bh = std::floor(20 * k); float in = y + std::floor(6 * k);
-            const char* const say = w.more ? "Press the second key now. Esc cancels." : "Press the new key now. Esc cancels.";
-            float th; { dark::Font f(dark::fLabel, 13); th = ImGui::CalcTextSize(say).y; }
-            const float end = in + th + std::floor(5 * k) + bh + std::floor(7 * k);
+            const bool both = Pads(mod, r), button = w.cap == 2;
+            const char* const say = button ? Tr("Press the new button now. Esc cancels.") : w.more ? Tr("Press the second key now. Esc cancels.") : both ? Tr("Press a key or a button now. Esc cancels.") : Tr("Press the new key now. Esc cancels.");
+            const char* const more = !both ? Tr("This mod takes keys of the keyboard only so far.") : w.devices[0] ? w.devices : Tr("No gamepad, wheel, joystick or panel found.");
+            const float wide = right - x0 - 2 * pad, mh = Words(nullptr, 0, 0, wide, more, 11.5f, 0) + std::floor(5 * k);
+            float th; { dark::Font f(dark::fLabel, 13); th = ImGui::CalcTextSize(say, nullptr, false, right - x0 - 2 * pad).y; }
+            const float end = in + th + std::floor(3 * k) + mh + bh + std::floor(7 * k);
             if (dl) {
                 dl->AddRectFilled(ImVec2(x0, top), ImVec2(right, end), dark::kRaised, 4 * k); dl->AddRect(ImVec2(x0, top), ImVec2(right, end), dark::kOrange, 4 * k, 0, dark::Px(1));
-                Words(dl, x0 + pad, in, 0, say, 13, dark::kInk); in += th + std::floor(5 * k);
+                Words(dl, x0 + pad, in, right - x0 - 2 * pad, say, 13, dark::kInk); in += th + std::floor(3 * k);
+                Words(dl, x0 + pad, in, wide, more, 11.5f, dark::kMuted); in += mh;
                 const int keys = !s.keys[r][0] ? 0 : strstr(s.keys[r], " / ") ? 2 : 1;
-                struct { const char* t; bool show; } b[3] = {{"Default", set && set->def[0]}, {"No key", keys > 0}, {"Second key", keys == 1 && !w.more && !(set && Family(Split(set->def)))}};
+                struct { const char* t; bool show; } b[3] = {{Tr("Default"), set && set->def[0] && !button}, {button ? Tr("No button") : Tr("No key"), button || keys > 0}, {Tr("Second key"), keys == 1 && !button && !w.more && !(set && Family(Split(set->def)))}};
                 float x = x0 + pad; const float bw = std::floor((right - x0 - 2 * pad - 2 * std::floor(6 * k)) / 3);
                 for (int j = 0; j < 3; j++) if (b[j].show) {
                     ImGui::SetCursorScreenPos(ImVec2(x, in)); x += bw + std::floor(6 * k);
                     if (!dark::Button(b[j].t, ImVec2(bw, 0), false, 11.5f, bh)) continue;
-                    if (j == 0) { w.edit = nullptr; Put(mod, row.setting, set->def); } else if (j == 1) Remove(); else w.more = true;
+                    if (j == 0) { w.edit = nullptr; Put(mod, row.setting, set->def); if (w.button[all].kind) PutButton(mod, r, {}); } else if (button) { w.edit = nullptr; PutButton(mod, r, {}); } else if (j == 1) Remove(); else w.more = true;
                 }
             }
             y = end + std::floor(4 * k);
         }
-        const int all = int((s.keys - g_key)) + r;
         const bool said = w.said_mod == mod && w.said_row == r && w.said[0];
-        char also[160] = ""; if (all >= 0 && all < kMostKeys && w.rival[all]) snprintf(also, sizeof also, "%s uses this key too.", w.rival[all]);
+        char also[256] = ""; if (w.rival[all]) snprintf(also, sizeof also, Tr("%s uses this key too."), !strcmp(w.rival[all], kOwnName) ? Tr(kOwnName) : w.rival[all]); else if (w.button_rival[all]) snprintf(also, sizeof also, Tr("%s uses this button too."), !strcmp(w.button_rival[all], kOwnName) ? Tr(kOwnName) : w.button_rival[all]);
         int place = 0; while (place < w.warnings && (w.warned[place].mod != mod || w.warned[place].row != r)) place++;
         if (also[0] && place == w.warnings && place < (int)(sizeof w.warned / sizeof w.warned[0])) w.warned[w.warnings++] = {mod, r};
         if (also[0] || place < w.warnings) y += Words(also[0] ? dl : nullptr, x0, y - std::floor(2 * k), right - x0, also[0] ? also : "x", 12, dark::kRed) + std::floor(2 * k);
@@ -450,26 +513,26 @@ inline float ModPart(int m, ImVec2 at, float width, bool draw, bool flat = false
             const bool over = ImGui::IsItemHovered();
             if (over) dl->AddRectFilled(ImVec2(at.x + 4 * k, y), ImVec2(right, y + h), dark::kRaised, 4 * k);
             Arrow(dl, x0 + 5 * k, y + h * 0.5f, 5 * k, open, over || open ? dark::kOrange : dark::kMuted);
-            Words(dl, x0 + 16 * k, y + 2 * k, 0, s.count ? "Settings" : n == 1 ? "Setting" : "Settings", 14, over || open ? dark::kInk : dark::kMuted);
+            Words(dl, x0 + 16 * k, y + 2 * k, 0, !s.count && n == 1 ? Tr("Setting") : Tr("Settings"), 14, over || open ? dark::kInk : dark::kMuted);
         }
         y += h + std::floor(2 * k);
         if (open) {
             bool host = false; const char* group = "";
             for (int i = 0; const Setting* x = SettingAt(mod, i); i++) host |= (x->flags & kHost) && Plain(mod, x);
-            if (host && w.guest) y += Words(dl, x0, y, right - x0, "The gray ones are up to the host of this game.", 12.5f, dark::kWarn) + std::floor(4 * k);
+            if (host && w.guest) y += Words(dl, x0, y, right - x0, Tr("The gray ones are up to the host of this game."), 12.5f, dark::kWarn) + std::floor(4 * k);
             for (int i = 0; const Setting* x = SettingAt(mod, i); i++) {
                 if (!Plain(mod, x)) continue;
                 if (strcmp(group, x->group)) {
                     group = x->group; y += std::floor(4 * k);
-                    if (group[0]) { char up[64]; dark::Upper(group, up, sizeof up); dark::Font f(dark::fBold, 11.5f); if (dl) dl->AddText(ImVec2(x0, y), dark::kMuted, up); y += ImGui::CalcTextSize(up).y + std::floor(3 * k); }
+                    if (group[0]) { char up[160]; dark::Upper(Its(mod, group), up, sizeof up); dark::Font f(dark::fBold, 11.5f); if (dl) dl->AddText(ImVec2(x0, y), dark::kMuted, up); y += ImGui::CalcTextSize(up).y + std::floor(3 * k); }
                 }
                 y += SettingRow(dl, mod, i, ImVec2(at.x, y), width);
             }
-            const float bw = std::floor(150 * k), bh = std::floor(20 * k);
+            const float bw = Wide(150, {Tr("Sure? Click again###all"), Tr("Defaults for all###all")}, 11.5f, 14), bh = std::floor(20 * k);
             if (dl) {
                 const ULONGLONG now = GetTickCount64(); const bool sure = w.sure && now - w.sure < 4000;
                 ImGui::SetCursorScreenPos(ImVec2(right - bw, y + std::floor(3 * k)));
-                if (dark::Button(sure ? "Sure? Click again###all" : "Defaults for all###all", ImVec2(bw, 0), sure, 11.5f, bh)) {
+                if (dark::Button(sure ? Tr("Sure? Click again###all") : Tr("Defaults for all###all"), ImVec2(bw, 0), sure, 11.5f, bh)) {
                     if (!sure) w.sure = now;
                     else { w.sure = 0; for (int i = 0; const Setting* x = SettingAt(mod, i); i++) if (Plain(mod, x) && !((x->flags & kHost) && w.guest) && !Same(w.value[i], x->def)) Put(mod, x->name, x->def); }
                 }
@@ -487,7 +550,8 @@ inline float Part(int from, int to, ImVec2 at, float width, bool draw) {      //
 }
 
 // ---- the search
-inline bool In(const char* s, const char* what, size_t n) { for (; s && *s; s++) if (!_strnicmp(s, what, n)) return true; return false; }
+inline bool In(const char* s, const char* what, size_t n) { return t7lang::Holds(s, what, n); }
+inline bool InIts(const Mod* m, const char* en, const char* what, size_t n) { if (In(en, what, n)) return true; const char* const t = Its(m, en); return t != en && In(t, what, n); }      // a mod is found by the English words too: guides and videos have those
 inline bool IsKey(const char* keys, char c) {             // "- / Ctrl+K": one sign means the key itself, or nearly every mod would be found
     for (const char* s = keys; s; ) { const char* const e = strstr(s, " / "); size_t n; const char* const b = Bare(s, e ? (size_t)(e - s) : strlen(s), &n); if (n == 1 && !_strnicmp(b, &c, 1)) return true; s = e ? e + 3 : nullptr; }
     return false;
@@ -498,13 +562,14 @@ inline int Finds(const Shown& s, const char* what) {      // 1: this mod has eve
         while (*p == ' ') p++;
         size_t n = 0; while (p[n] && p[n] != ' ') n++;
         if (!n) break;
-        bool is = n == 1 ? !_strnicmp(s.mod->name, p, 1) : In(s.mod->name, p, n);
+        bool is = n == 1 ? !_strnicmp(s.mod->name, p, 1) : In(s.mod->name, p, n) || In(NameOf(s.mod), p, n);
         for (int i = 0; i < s.count && i < s.mod->count && !is; i++) {
             if (n == 1) { is = IsKey(s.keys[i], *p); continue; }
             char shown[kKeyRoom]; Printed(s.keys[i], shown, sizeof shown);
-            is = In(s.mod->rows[i].what, p, n) || In(s.mod->rows[i].when, p, n) || In(s.keys[i], p, n) || In(shown, p, n);
+            const pads::Button& b = g_window.button[(s.keys - g_key) + i];
+            char cap[96]; is = (b.kind && (In(b.cap, p, n) || In(CapWords(b, cap, sizeof cap), p, n) || In(b.name, p, n))) || InIts(s.mod, s.mod->rows[i].what, p, n) || InIts(s.mod, s.mod->rows[i].when, p, n) || In(s.keys[i], p, n) || In(shown, p, n);
         }
-        if (!is && n > 1) for (int i = 0; const Setting* x = SettingAt(s.mod, i); i++) if ((x->kind == kOwn || Plain(s.mod, x)) && (In(x->label, p, n) || In(x->group, p, n))) { is = true; if (x->kind != kOwn) r = 2; break; }      // one in the mod's own window: its button is here
+        if (!is && n > 1) for (int i = 0; const Setting* x = SettingAt(s.mod, i); i++) if ((x->kind == kOwn || Plain(s.mod, x)) && (InIts(s.mod, x->label, p, n) || InIts(s.mod, x->group, p, n))) { is = true; if (x->kind != kOwn) r = 2; break; }      // one in the mod's own window: its button is here
         if (!is) return 0;
         p += n;
     }
@@ -546,7 +611,8 @@ inline void DrawWindow() {
     const float most = std::floor(screen.y * 0.9f);
     int room = 1; while (room < 3 && screen.x >= ((room + 1) * kPartW + room * kGap + 2 * kPad + 60) * k) room++;
     float width = std::floor(kPartW * k); if (width > screen.x - 2 * pad - 20) width = screen.x - 2 * pad - 20;
-    static constexpr char note[] = "Click a key to change it. Everything is saved right away.";
+    if (strcmp(w.code, t7lang::g_code)) { strcpy_s(w.code, t7lang::g_code); w.parts = 0; w.keep = w.tall = 0; }      // another language: laid out anew
+    const char* const note = Tr("Click a key to change it. Buttons of gamepads, wheels, joysticks and panels work too. Everything is saved right away.");
     const bool finds = w.n >= kFindFrom; const float line = finds ? std::floor(28 * k) : 0, above = finds ? line + std::floor(9 * k) : 0;
     float foot; { dark::Font f(dark::fLabel, dark::kSmall); foot = ImGui::CalcTextSize(note, nullptr, false, width).y; }
     const float head = std::floor((dark::kBarH + dark::kTape + 9) * k), rest = head + above + foot + 2 * std::floor(9 * k);
@@ -567,13 +633,13 @@ inline void DrawWindow() {
         ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow());      // the game's settings and pause menu would come in front of it
         ImGui::SetWindowPos(dark::KeepOnScreen());
         dark::Sheet();
-        if (dark::Title("KEYS AND SETTINGS", "Close (Esc)")) Show(false);
+        if (dark::Title(Tr("KEYS AND SETTINGS"), Tr("Close (Esc)"))) Show(false);
         const ImVec2 at = ImGui::GetWindowPos();
         if (finds && w.open) {
             dark::Font f(dark::fLabel, 15); const ImVec2 p(at.x + pad, at.y + head);
             ImGui::SetCursorScreenPos(p); ImGui::SetNextItemWidth(inner);
             ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(std::floor(9 * k), std::floor((line - ImGui::GetFontSize()) * 0.5f))); ImGui::SetNextItemAllowOverlap();
-            ImGui::InputTextWithHint("##find", "Find a mod, key or setting", w.find, sizeof w.find);
+            ImGui::InputTextWithHint("##find", Tr("Find a mod, key or setting"), w.find, sizeof w.find);
             ImGui::PopStyleVar(); w.field = ImGui::GetItemID();
             if (w.find[0]) {                              // an x empties it
                 const float c = 4.5f * k; const ImVec2 m(p.x + inner - line * 0.5f, p.y + line * 0.5f);
@@ -590,7 +656,7 @@ inline void DrawWindow() {
             if (w.top) { ImGui::SetScrollY(0); w.top = false; }
             const ImVec2 p = ImGui::GetCursorScreenPos();
             for (int i = 0; i < parts; i++) Part(w.cut[i], i + 1 < parts ? w.cut[i + 1] : w.shown, ImVec2(p.x + i * (width + gap), p.y), width, true);
-            if (!w.shown) Words(ImGui::GetWindowDrawList(), p.x, p.y + 4 * k, 0, "Nothing found.", 15, dark::kMuted);
+            if (!w.shown) Words(ImGui::GetWindowDrawList(), p.x, p.y + 4 * k, 0, Tr("Nothing found."), 15, dark::kMuted);
             ImGui::SetCursorScreenPos(p); ImGui::Dummy(ImVec2(inner, w.find[0] ? need : tall));
         }
         if (child) ImGui::EndChild();
@@ -613,7 +679,7 @@ inline void DrawButton(uint8_t* page) {
     const float h = std::floor(38 * k), pad = std::floor(8 * k), plate = std::floor(24 * k), tape = dark::Px(dark::kTape);
     float words, key = 0, mods;
     { dark::Font f(dark::fBlack, 16 * s); mods = ImGui::CalcTextSize("mods").x; }
-    { dark::Font f(dark::fBold, 16 * s); words = ImGui::CalcTextSize("KEYS AND SETTINGS").x; }
+    { dark::Font f(dark::fBold, 16 * s); words = ImGui::CalcTextSize(Tr("KEYS AND SETTINGS")).x; }
     char cap[72]; Printed(g_window.key, cap, sizeof cap);
     if (cap[0]) key = dark::Cap(nullptr, 0, 0, cap, 13 * s);
     float full = pad * 2 + plate * 1.7f + 6 * k + mods + 34 * k + words + (key ? 26 * k + key : 0); if (full > wide) full = wide;
@@ -632,7 +698,7 @@ inline void DrawButton(uint8_t* page) {
     const auto word = [&](ImFont* font, const char* t) { dark::Font f(font, 16 * s); const ImVec2 d = ImGui::CalcTextSize(t); dl->AddText(ImVec2(std::floor(x), std::floor(mid - d.y * 0.5f)), dark::kInk, t); x += d.x; };
     word(dark::fBlack, "mods");
     x += 16 * k; dl->AddRectFilled(ImVec2(std::floor(x), mid - 9 * k), ImVec2(std::floor(x) + dark::Px(1), mid + 9 * k), dark::kLine); x += 17 * k;
-    word(dark::fBold, "KEYS AND SETTINGS");
+    word(dark::fBold, Tr("KEYS AND SETTINGS"));
     if (key) { float t; { dark::Font f(dark::fBold, 13 * s); t = ImGui::GetFontSize(); } dark::Cap(dl, std::floor(b.x - pad - key), std::floor(mid - t * 0.5f), cap, 13 * s); }
     ImGui::PopClipRect();
     dl->AddRect(at, b, over ? dark::kOrange : dark::kLine, 6 * k, 0, dark::Px(1));
@@ -653,26 +719,31 @@ inline bool Ready(MLImGui* g) { *g = {}; if (!g_ml->ImGui(g) || !g->context) ret
 inline void Board(uint8_t* page, const List*) { MLImGui g; if (Ready(&g)) Safe(page); }
 
 inline int OwnText(int, char* out, int n);
-inline const Row kOwnRow[] = {{kOwnKey, nullptr, "Open and close this window", ""}};
-inline const Setting kOwnSetting[] = {{kOwnKey, kOwnDefault, "", "", "", kKey, 0, 0, 0, 0, "", ""}};
-inline const Mod g_own = {sizeof(Mod), T7_KEYS_VERSION, kFile, "This window", kOwnRow, 1, &OwnText, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, kOwnSetting, 1, sizeof(Setting), nullptr, nullptr, 0, nullptr, nullptr};
+inline const Row kOwnRow[] = {{kOwnKey, nullptr, TrMark("Open and close this window"), ""}};
+// Words that many of our mods have: translated here once for all of them (tools\t7_lang.py does not ask for them again)
+inline constexpr const char* const kCommon[] = {TrMark("This window"), TrMark("Same as the game"), TrMark("on"), TrMark("off"), TrMark("not available"), TrMark("Open or close the window"), TrMark("Close the window"), TrMark("Opens its window"), TrMark("While it is open"), TrMark("While you play"), TrMark("In a vehicle"), TrMark("%.0f m"), TrMark("%.1f m"), TrMark("%.0f km/h"), TrMark("%.0f s"), TrMark("%.1f s"), TrMark("Created by T7")};
+inline const Setting kOwnSetting[] = {{kOwnKey, kOwnDefault, "", "", "", kKey, 0, 0, 0, 0, "", ""},
+    {t7lang::kChoice, "game", TrMark("Language"), TrMark("The language of all t7 mods. A mod that is not translated yet stays English."), "", kChoice, 0, 0, 0, 0, "", "game\nSame as the game\nen\nEnglish\nfr\nFran\u00e7ais\nru\n\u0420\u0443\u0441\u0441\u043a\u0438\u0439\n"}};
+inline const Mod g_own = {sizeof(Mod), T7_KEYS_VERSION, kFile, kOwnName, kOwnRow, 1, &OwnText, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, kOwnSetting, 2, sizeof(Setting), nullptr, nullptr, 0, nullptr, nullptr, 1};
 inline int OwnText(int, char* out, int n) { return KeyTextOf(kFile, kOwnRow[0], out, n); }
 inline void Rivals() {                                    // which keys two of ours have. A mod's key that only shows a fixed text does not count
     Window& w = g_window;
     static Tokens t[kMostKeys]; static const char* who[kMostKeys]; const int n = w.total;
     for (int m = 0; m < w.n; m++) for (int r = 0; r < w.mods[m].count; r++) {
         const int at = (int)(w.mods[m].keys - g_key) + r; // its place in g_key, where ModPart looks: not the order of the names
-        w.rival[at] = nullptr; who[at] = w.mods[m].mod->name; t[at] = {};
+        w.rival[at] = w.button_rival[at] = nullptr; who[at] = w.mods[m].mod->name; t[at] = {};
         char all[256] = ""; const Row& row = w.mods[m].mod->rows[r];
         if (row.setting) { g_ml->Setting(w.mods[m].mod->id, row.setting, all, sizeof all); t[at] = Split(all); }
     }
     for (int a = 0; a < n; a++) for (int b = a + 1; b < n; b++) for (int i = 0; i < t[a].n; i++) for (int j = 0; j < t[b].n; j++)
         if (Same(t[a].t[i], t[b].t[j])) { w.rival[a] = who[b]; w.rival[b] = who[a]; }
+    for (int a = 0; a < n; a++) if (w.button[a].kind) for (int b = a + 1; b < n; b++) if (pads::Same(w.button[a], w.button[b])) { w.button_rival[a] = who[b]; w.button_rival[b] = who[a]; }
 }
 inline void Values() {                                    // of the mod whose settings show
     Window& w = g_window;
     int player = 0; w.guest = g_ml->version >= 5 && g_ml->Session(&player) && player > 0;
-    for (int i = 0; const Setting* s = w.unfold ? SettingAt(w.unfold, i) : nullptr; i++) g_ml->Setting(w.unfold->id, s->name, w.value[i], sizeof w.value[i]);
+    for (int i = 0; const Setting* s = w.unfold ? SettingAt(w.unfold, i) : nullptr; i++) if (!g_ml->Setting(w.unfold->id, s->name, w.value[i], sizeof w.value[i])) snprintf(w.value[i], sizeof w.value[i], "%s", s->def);      // not in the file yet, as the language
+
 }
 inline void Refresh() {                                   // a few times a second while it is open, else once: who is there, their keys, Dark Mode's colors
     Window& w = g_window;
@@ -691,6 +762,7 @@ inline void Refresh() {                                   // a few times a secon
     for (int i = 0; i < w.n; i++) w.mods[i] = found[i];
     if (w.total < kMostKeys) { w.mods[w.n++] = {&g_own, g_key + w.total, 1}; OwnText(0, g_key[w.total++], kKeyRoom); }
     if (w.edit && !w.edit->count) w.edit = nullptr;       // it was turned off elsewhere
+    for (int m = 0; m < w.n; m++) for (int r = 0; r < w.mods[m].count; r++) { const int at = (int)(w.mods[m].keys - g_key) + r; w.button[at] = r < w.mods[m].mod->count ? ButtonOf(w.mods[m].mod, r) : pads::Button{}; w.there[at] = pads::There(g_ml, w.button[at]); }
     Values(); Rivals();
 }
 inline void Quiet() { ImGui::GetCurrentContext()->PlatformImeData.WantTextInput = true; }      // as a text box says it: the game, the loader and our mods leave the keys alone
@@ -705,6 +777,7 @@ inline void Catch() {                                     // a new key
     Assign(key);
 }
 inline void Frame(uintptr_t site = 1) {
+    if (g_ml) t7lang::Follow(g_ml);                       // the game's language, or the one the player chose
     Turn();                                               // this mod was turned off or on: first of all, and also when there is no page
     if (!g_ml || !g_next) return;
     g_window.play = site != 0;
@@ -732,7 +805,8 @@ inline void Frame(uintptr_t site = 1) {
         ImGui::SetKeyOwner(ImGuiKey_Escape, mine, ImGuiInputFlags_LockUntilRelease);
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, ImGuiInputFlags_None, mine)) { if (finding) ImGui::ClearActiveID(); if (w.edit) w.edit = nullptr; else if (w.find[0]) w.wipe = 2; else { Show(false); return; } }
     }
-    if (w.edit) { Catch(); Quiet(); }
+    if (w.edit) { if (w.cap != 2) Catch(); Quiet(); }
+    Listen();
     if (!w.asked) { w.asked = now; Refresh(); }
     Safe(nullptr);
     if (w.edit) Quiet();

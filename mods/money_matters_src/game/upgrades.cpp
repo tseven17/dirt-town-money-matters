@@ -19,14 +19,14 @@ using namespace up_at;
 uintptr_t in_game(uint32_t rva) { return (uintptr_t)ml->game + rva; }
 
 bool g_up_ready;
-const char* g_up_why = "not started";
+const char* g_up_why = TrMark("not started");
 int g_highest;                                           // the host's limit, 0 off
 UpLoan g_loan;
 uintptr_t g_up_site;
 void up_fault(const char* where, unsigned long code) {   // only the upgrades go off
     if (!g_up_ready) return;
     g_up_ready = false;
-    g_up_why = "they switched themselves off after a fault";
+    g_up_why = TrMark("they switched themselves off after a fault");
     ml->Log(MOD, "upgrades: fault 0x%08lX in %s: off until the next start", code, where);
 }
 
@@ -64,7 +64,7 @@ void keep_record() {
         for (const UpUnsaved& u : up_drop_unsaved(g_ups)) {
             g_ups_dirty = true;
             ml->Log(MOD, "upgrades: %s level %d is gone, the game never saved that %.0f was paid for it", up_kind(u.kind).id, u.level, u.price);
-            ml->Toast((std::string(up_kind(u.kind).name) + " level " + std::to_string(u.level) + " was not saved before the game closed: your money is back").c_str());
+            t7lang::Toast(ml, form(Tr("%s level %d was not saved before the game closed: your money is back"), TrOf(up_kind(u.kind).name), u.level).c_str());
         }
     g_fresh = false;
     if (g_ups_dirty && save_ups()) g_ups_dirty = false;
@@ -120,15 +120,14 @@ bool fits(Up k, const Drive& d) {
 Drive g_in;                                              // what this player drives now, for the panel
 struct Shown { float was, now; } g_shown[kUps];          // its own number and ours, 0 where there is no single one
 float g_seat = 1;                                        // what the seat's hydraulic speed is multiplied with
-std::string figures(int k) {
+std::string figures(int k, bool log = false) {           // log: always English
     const Shown& s = g_shown[k];
     if (!(s.was > 0) || !std::isfinite(s.now)) return "";
-    static constexpr struct { float by; const char* unit; int digits; } as[kUps] = {{0.001f, "kW", 0}, {0.001f, "kN", 0}, {3.6f, "km/h", 0}, {1, "N m", 0}, {1, "s", 2}, {1, "s", 2}, {0, "", 0}, {0, "", 0}};
+    static constexpr struct { float by; const char* unit; int digits; } as[kUps] = {{0.001f, TrMark("kW"), 0}, {0.001f, TrMark("kN"), 0}, {3.6f, TrMark("km/h"), 0}, {1, TrMark("N m"), 0}, {1, TrMark("s"), 2}, {1, TrMark("s"), 2}, {0, "", 0}, {0, "", 0}};
     const bool torque = k == (int)Up::Engine && g_in.road;
     const float by = torque ? 1 : as[k].by;
-    char t[64];
-    print(t, sizeof t, "%.*f to %.*f %s", as[k].digits, s.was * by, as[k].digits, s.now * by, torque ? "N m" : as[k].unit);
-    return t;
+    const char* const unit = torque ? "N m" : as[k].unit;
+    return form(log ? "%.*f to %.*f %s" : Tr("%.*f to %.*f %s"), as[k].digits, s.was * by, as[k].digits, s.now * by, log ? unit : TrOf(unit));
 }
 // before a step: what this player drives now, with what was bought for it
 void lend(uintptr_t site) {
@@ -183,7 +182,7 @@ void lend(uintptr_t site) {
         char name[96] = "";
         ml->MachineName(m, name, sizeof name);
         std::string s;
-        for (int i = 0; i < kUps; i++) if (f[i] != 1) s += std::string(s.empty() ? "" : ", ") + up_effect((Up)i, level_used((Up)i)) + (figures(i).empty() ? "" : " (" + figures(i) + ")");
+        for (int i = 0; i < kUps; i++) if (f[i] != 1) s += std::string(s.empty() ? "" : ", ") + up_effect((Up)i, level_used((Up)i), true) + (figures(i).empty() ? "" : " (" + figures(i, true) + ")");
         ml->Log(MOD, "upgrades: in %s: %s", name, s.c_str());
     }
 }
@@ -234,28 +233,28 @@ UpAsk ask(uintptr_t site, Up k) {
     return a;
 }
 std::string why_not(uintptr_t site, Up k) {
-    if (!site) return "Only in a game";
+    if (!site) return Tr("Only in a game");
     return up_refusal(k, ask(site, k));
 }
 void buy(uintptr_t site) {
     if (g_wish < 0 || at<uint8_t>(site, off::kResim)) return;             // while the game replays ticks: the next one
     const Up k = (Up)std::exchange(g_wish, -1);
     if ((int)k >= kUps) return;
-    if (const std::string no = why_not(site, k); !no.empty()) { ml->Toast((std::string(up_kind(k).name) + ": " + no).c_str()); return; }
+    if (const std::string no = why_not(site, k); !no.empty()) { t7lang::Toast(ml, (std::string(TrOf(up_kind(k).name)) + colon() + no).c_str()); return; }
     const int level = g_ups.level[(int)k] + 1;
     const double price = up_kind(k).price[level - 1];
     up_add(g_ups, k, price);
     if (!save_ups()) {                                   // first the record, then the money
         up_undo(g_ups, k);
         g_ups_dirty = true;
-        ml->Toast("Not bought: the record cannot be written. You keep your money.");
+        t7lang::Toast(ml, Tr("Not bought: the record cannot be written. You keep your money."));
         return;
     }
     if (!account_watched() && up_confirm(g_ups)) g_ups_dirty = true;       // nobody will say when it is saved: it is yours at once
     double& account = at<double>(box(site, off::kAccountBox), kAccount);        // as the shop, a delivery and a recovery do it: the game saves it from here
     account -= price;
     ml->Log(MOD, "upgrades: %s level %d bought for %.0f at tick %d, %.2f left", up_kind(k).id, level, price, at<int>(site, off::kTick), account);
-    ml->Toast((std::string(up_kind(k).name) + " level " + std::to_string(level) + " bought: " + up_effect(k, level)).c_str());
+    t7lang::Toast(ml, form(Tr("%s level %d bought: %s"), TrOf(up_kind(k).name), level, up_effect(k, level).c_str()).c_str());
 }
 
 int g_was_tick, g_was_loaded;
@@ -276,12 +275,12 @@ void up_tick(uintptr_t site, bool guest) {
 
 uintptr_t seat_for_test(uintptr_t real, const float* usual) { return seat_sheet(real, usual); }
 void upgrades_start() {
-    if (ml->version < 5 || !ml->Simulator || !ml->Session || !ml->Controlled) g_up_why = "the mod loader is too old";
+    if (ml->version < 5 || !ml->Simulator || !ml->Session || !ml->Controlled) g_up_why = TrMark("the mod loader is too old");
     else {
         int in = ml->HookCall(MOD, rva::kStepCalls[0], rva::kStep, (void*)&on_step<0>, (void**)&g_step[0]);
         in += ml->HookCall(MOD, rva::kStepCalls[1], rva::kStep, (void*)&on_step<1>, (void**)&g_step[1]);
         g_seat_in = ml->HookCall(MOD, rva::kSeatCall, rva::kSeatSettings, (void*)&on_settings, (void**)&g_settings) != 0;
-        if (in == 2) g_up_ready = true; else g_up_why = "the game's step could not be hooked";
+        if (in == 2) g_up_ready = true; else g_up_why = TrMark("the game's step could not be hooked");
         if (!g_seat_in) ml->Log(MOD, "upgrades: no hydraulic speed for the game's own excavator and loader");
     }
     if (!g_up_ready) ml->Log(MOD, "upgrades: %s: off", g_up_why);
@@ -299,7 +298,7 @@ void upgrades_rest(bool left) {                          // what was bought is w
 void upgrades_stop() {                                   // a step under way gives back what it has at its end
     if (!g_up_ready) return;
     g_up_ready = false;
-    g_up_why = "Money Matters is off";
+    g_up_why = TrMark("Money Matters is off");
 }
 void upgrades_set(int highest) {
     highest = std::clamp(highest, 0, kUpLevels);
@@ -308,7 +307,7 @@ void upgrades_set(int highest) {
     if (highest) ml->Log(MOD, "upgrades: on, up to level %d", highest); else ml->Log(MOD, "upgrades: off");
 }
 bool upgrades_available(const char** why) {
-    const char* w = !g_up_ready ? g_up_why : g_highest <= 0 ? "they are not switched on in this game" : "";
+    const char* w = !g_up_ready ? g_up_why : g_highest <= 0 ? TrMark("they are not switched on in this game") : "";
     if (why) *why = w;
     return !*w;
 }
@@ -327,7 +326,7 @@ static void fill_lines(std::vector<UpgradeLine>& v) {
     for (int i = 0; i < kUps; i++) {
         const Up k = (Up)i;
         UpgradeLine u;
-        u.name = up_kind(k).name;
+        u.name = TrOf(up_kind(k).name);
         u.level = g_ups.level[i];
         u.used = level_used(k);
         u.effect = up_effect(k, u.used);

@@ -1,4 +1,4 @@
-MONEY MATTERS 2.6.1
+MONEY MATTERS 2.7
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL
@@ -80,9 +80,17 @@ Everyone who wants a full card needs the mod, and the host needs it for the shar
 
 SETTINGS
 To change a key or a setting: press Ctrl+`, or open Settings, Controls and click the t7 mods button at the top. A change counts at once.
+Buttons of gamepads, steering wheels, joysticks and button panels work too: click the key there, then press the button.
+Buttons are new, and I could not try them on a real wheel or panel yet. If yours does not work, tell me two things:
+- what the window shows after "Found:" when you click a key there and it waits for the new one. These are the devices the game sees
+- the lines with the word "device" in the file mods\modloader.log. They come once you have clicked a key there
 To turn the whole mod off or on, click the switch beside its name there. It counts at once, also in the middle of a game. While it is off everything is as in the normal game: everyone is paid the normal way and modded vehicles are free. Your scores, badges, upgrades and bought vehicles are kept and go on when it is on again. What is sold while it is off is not on the scoreboard. When the host turns it off, the host's rules end for everyone.
 You find there: the small scoreboard and its place, moving or still, messages about badges, who sees your card, and for the host the prices of modded vehicles, trailers and attachments, the highest upgrade level and what a respawn costs.
 The host's other rules are buttons on "This game" and "Upgrades" in the big panel.
+
+LANGUAGES
+English, French and Russian. The mod shows the language that your game shows. To choose another one: press Ctrl+`, go to "This window" and change Language. Other languages see English for now.
+If a word sounds wrong in your language, tell me in the comments and I will fix it.
 
 FILES
 What you bought is in <Dirt Town>\mod_configs\money_matters_unlocks_<account>.txt.

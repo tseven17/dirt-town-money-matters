@@ -15,7 +15,7 @@ using namespace pay_at;
 using ShareFn = double (*)(double, int, const void*);
 ShareFn g_share[2];
 bool g_ready, g_rule;
-const char* g_why = "not started";
+const char* g_why = TrMark("not started");
 Share g_next = Share::Game;
 PayList g_list;                                          // on the host
 PayTaken g_taken;                                        // as a guest; kept, so that a rejoin takes what came in between
@@ -44,7 +44,7 @@ template <int K> double on_share(double total, int crew, const void* table) {
 
 void pay_start() {
     if (!ml->HookCall(MOD, kOwnCall, kShare, (void*)&on_share<0>, (void**)&g_share[0]) ||
-        !ml->HookCall(MOD, kPeerCall, kShare, (void*)&on_share<1>, (void**)&g_share[1])) g_why = "the game's crew share could not be hooked";
+        !ml->HookCall(MOD, kPeerCall, kShare, (void*)&on_share<1>, (void**)&g_share[1])) g_why = TrMark("the game's crew share could not be hooked");
     else g_ready = true;
     if (!g_ready) ml->Log(MOD, "pay: %s: everyone is paid for every delivery", g_why);
 }
@@ -143,7 +143,7 @@ bool pay_tick(uintptr_t site) {
     g_due = 0;
     pay_give(site, m);
     ml->Log(MOD, "pay: %.2f for this player's part of a load-out truck, %.2f in the account", m, at<double>(box(site, off::kAccountBox), kMoney));
-    ml->Toast(("Load-out truck sold. Your part: " + money_text(m)).c_str());
+    t7lang::Toast(ml, form(Tr("Load-out truck sold. Your part: %s"), money_text(m).c_str()).c_str());
     return true;
 }
 }  // namespace mm

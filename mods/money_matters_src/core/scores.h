@@ -1,5 +1,6 @@
 // Money Matters: the scoreboard itself. No game, Steam or Windows in here, so tests.cpp runs it as it is.
 #pragma once
+#include "say.h"
 #include "respawn_rules.h"
 #include "pay_rules.h"
 #include "activity.h"
@@ -86,7 +87,7 @@ struct Contest {
 };
 // Something a player did to the others: a cheer (n: which phrase), a contest started or stopped
 struct Act { char kind = 0; std::string from, name, to, to_name, ore; int n = 0, minutes = 0; };
-inline constexpr const char* kPhrases[] = {"Nice load!", "Race you!", "Need a hand?", "Good game!"};
+inline constexpr const char* kPhrases[] = {TrMark("Nice load!"), TrMark("Race you!"), TrMark("Need a hand?"), TrMark("Good game!")};
 
 inline constexpr int kSpeaks = 1;                        // what this version tells the others: 2 and 3, before 2.0, told of spills too. A host with one of those then watches this player's truck itself
 struct Store {

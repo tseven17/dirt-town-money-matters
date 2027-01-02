@@ -11,14 +11,14 @@ namespace {
 // A full load-out truck pays about 14,660, split in a crew. A first level is under three trucks, each next one costs about
 // 30 percent more, and everything at the top is about 630 trucks.
 constexpr UpKind kUpKinds[kUps] = {
-    {"engine", "Engine", "engine power", {40000, 52000, 68000, 88000, 114000, 149000, 193000, 251000, 326000, 424000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
-    {"pull", "Pulling force", "pulling and pushing force", {35000, 46000, 59000, 77000, 100000, 130000, 169000, 220000, 286000, 371000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
-    {"speed", "Top speed", "top speed", {40000, 52000, 68000, 88000, 114000, 149000, 193000, 251000, 326000, 424000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
-    {"brakes", "Brakes", "braking force", {15000, 19500, 25000, 33000, 43000, 56000, 72000, 94000, 122000, 159000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
-    {"response", "Quick pedals", "wait after the pedal", {12000, 15500, 20000, 26000, 34000, 45000, 58000, 75000, 98000, 127000}, {6, 12, 18, 24, 30, 36, 42, 48, 54, 60}, true},
-    {"starter", "Quick starter", "engine starting time", {6000, 8000, 10000, 13000, 17000, 22000, 29000, 38000, 49000, 64000}, {8, 16, 24, 32, 40, 48, 56, 64, 70, 75}, true},
-    {"hydraulics", "Hydraulic speed", "speed of arms, blades and beds", {35000, 46000, 59000, 77000, 100000, 130000, 169000, 220000, 286000, 371000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
-    {"force", "Digging force", "force of arms and blades", {35000, 46000, 59000, 77000, 100000, 130000, 169000, 220000, 286000, 371000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
+    {"engine", TrMark("Engine"), TrMark("engine power"), {40000, 52000, 68000, 88000, 114000, 149000, 193000, 251000, 326000, 424000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
+    {"pull", TrMark("Pulling force"), TrMark("pulling and pushing force"), {35000, 46000, 59000, 77000, 100000, 130000, 169000, 220000, 286000, 371000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
+    {"speed", TrMark("Top speed"), TrMark("top speed"), {40000, 52000, 68000, 88000, 114000, 149000, 193000, 251000, 326000, 424000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
+    {"brakes", TrMark("Brakes"), TrMark("braking force"), {15000, 19500, 25000, 33000, 43000, 56000, 72000, 94000, 122000, 159000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
+    {"response", TrMark("Quick pedals"), TrMark("wait after the pedal"), {12000, 15500, 20000, 26000, 34000, 45000, 58000, 75000, 98000, 127000}, {6, 12, 18, 24, 30, 36, 42, 48, 54, 60}, true},
+    {"starter", TrMark("Quick starter"), TrMark("engine starting time"), {6000, 8000, 10000, 13000, 17000, 22000, 29000, 38000, 49000, 64000}, {8, 16, 24, 32, 40, 48, 56, 64, 70, 75}, true},
+    {"hydraulics", TrMark("Hydraulic speed"), TrMark("speed of arms, blades and beds"), {35000, 46000, 59000, 77000, 100000, 130000, 169000, 220000, 286000, 371000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
+    {"force", TrMark("Digging force"), TrMark("force of arms and blades"), {35000, 46000, 59000, 77000, 100000, 130000, 169000, 220000, 286000, 371000}, {5, 10, 15, 20, 25, 30, 35, 40, 45, 50}, false},
 };
 constexpr const char *kUpHead = "MoneyMatters upgrades 2", *kUpHead1 = "MoneyMatters upgrades 1";
 // 1.0 had three bigger levels: what was bought there becomes the level that does at least as much
@@ -55,10 +55,10 @@ double up_factor(Up k, int level) {
     const double p = u.percent[std::min(level, kUpLevels) - 1] / 100.0;
     return u.less ? 1 - p : 1 + p;
 }
-std::string up_effect(Up k, int level) {
+std::string up_effect(Up k, int level, bool log) {
     if (level <= 0) return "";
     const UpKind& u = up_kind(k);
-    return (u.less ? "-" : "+") + std::to_string(u.percent[std::min(level, kUpLevels) - 1]) + "% " + u.what;
+    return (u.less ? "-" : "+") + std::to_string(u.percent[std::min(level, kUpLevels) - 1]) + "% " + (log ? u.what : TrOf(u.what));
 }
 
 bool read_ups(const std::string& text, UpRecord& out) {
@@ -113,14 +113,14 @@ std::vector<UpUnsaved> up_drop_unsaved(UpRecord& r) {
 }
 
 std::string up_refusal(Up k, const UpAsk& a) {
-    if (a.host <= 0) return "Upgrades are not switched on in this game";
-    if (!a.known) return "The record of what you bought cannot be read";
-    if (a.level >= kUpLevels) return "Fully upgraded";
-    if (a.level >= a.host) return "The host allows up to level " + std::to_string(a.host);
-    if (!a.real) return "Not in a test drive";
-    if (a.busy) return "A delivery is on its way: wait until it is paid";
+    if (a.host <= 0) return Tr("Upgrades are not switched on in this game");
+    if (!a.known) return Tr("The record of what you bought cannot be read");
+    if (a.level >= kUpLevels) return Tr("Fully upgraded");
+    if (a.level >= a.host) return form(Tr("The host allows up to level %d"), a.host);
+    if (!a.real) return Tr("Not in a test drive");
+    if (a.busy) return Tr("A delivery is on its way: wait until it is paid");
     const double price = up_kind(k).price[a.level];
-    if (!std::isfinite(a.account) || a.account < price) return dollars(price) + " needed";
+    if (!std::isfinite(a.account) || a.account < price) return form(Tr("%s needed"), dollars(price).c_str());
     return "";
 }
 
