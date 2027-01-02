@@ -87,7 +87,7 @@ int main(int argc, char** argv) {
     CHECK(bought_ >= 0);
     g_who = "1"; g_card = 0; turn(); shot("32_card_upgrades"); view_.ups_highest = 3; shot("33_card_upgrades_rest"); g_who.clear();
     // a full card, the hours, a rival, a contest that runs, and the slip with what hangs under it
-    { auto& p = view_.profiles["1"]; p.hours = 212; p.moved = 5200; p.account = 91250; p.best_game = 48210; p.best_sale = 9642; p.wins = 4; p.cheers = 11; p.games = 6; p.loads = 44; p.driving = "BelAZ 75710"; p.here[(int)Job::Haul] = 5200; p.here[(int)Job::Dig] = 900; p.work.mud = {5400, 310, 7}; p.here_mud = {840, 0, 0};
+    { auto& p = view_.profiles["1"]; p.hours = 212; p.moved = 5200; p.account = 91250; p.best_game = 48210; p.best_sale = 9642; p.wins = 4; p.cheers = 11; p.games = 6; p.loads = 44; p.driving = "BelAZ 75710"; p.here[(int)Job::Haul] = 5200; p.here[(int)Job::Dig] = 900; p.work.mud = {5400, 310, 7, 3, 4500}; p.here_mud = {840, 0, 0, 1, 1500};
       for (int i = 0; i < 6; i++) { Machine m; m.name = "m" + std::to_string(i); m.shown = std::pair<const char*, const char*>(i % 2 ? "MJ WP25" : "Kenworth W900 with a long name", "").first; m.hours = 80 - 13 * i; m.tonnes = 900 - 100 * i; m.recoveries = i; m.type = i; p.machines.push_back(m); }
       for (int j = 0; j < kJobs; j++) p.work.all[j] = {(double)(kJobs - j) * 9000, 120, 4000};
       view_.profiles["2"] = p; view_.profiles["2"].id = "2"; view_.profiles["2"].name = "Ann"; view_.profiles["2"].hours = 90; view_.doing = Job::Haul; }

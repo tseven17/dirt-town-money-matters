@@ -63,6 +63,11 @@ inline constexpr uint32_t kOwnCall = 0xEBF992, kPeerCall = 0xEC0A3C, kShare = 0x
 inline constexpr uint32_t kCrewCount = 0x12138;
 inline constexpr uint32_t kMoney = 0x68, kEarned = 0xB8;                 // in kAccountBox
 }  // namespace pay_at
+namespace rope_at {
+inline constexpr uint32_t kBox = 0xDF60, kRopes = 0, kSize = 0x420;
+inline constexpr uint32_t kOtherEnd = 0x60, kState = 0, kKind = 8, kMachine = 0xC, kSolved = 0xCC;
+inline constexpr uint32_t kSolver = 0x2C88, kSolverBox = 1, kLines = 0xB8, kLine = 0x5E0, kParts = 0x1C0;
+}  // namespace rope_at
 namespace respawn_at {
 inline constexpr uint32_t kAskCall = 0x92C4D8, kAsk = 0x118F230;
 inline constexpr uint32_t kClass = 0xC68850;             // as lock_at::kRowOf

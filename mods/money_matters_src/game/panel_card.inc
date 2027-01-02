@@ -428,7 +428,7 @@ void hours_page(const Profile& p, bool own) {
     if (const Done& w = p.work.all[(int)Job::Foot]; w.s > 0) row({(int)Job::Foot, w.s, 0}, p.here[(int)Job::Foot], false);
     ImGui::PopStyleVar();
 
-    if (const Mud &w = p.work.mud, &now_ = p.here_mud; w.s > 0 || w.times) {      // only with Mud Town, and only who was in mud
+    if (const Mud &w = p.work.mud, &now_ = p.here_mud; w.s > 0 || w.times || w.rescues) {      // only with Mud Town, and only who was in mud
         dark::Sub(Tr("In the mud"));
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
         auto line = [&](const char* name, const std::string& all, const std::string& game, const char* tip) {
@@ -443,6 +443,8 @@ void hours_page(const Profile& p, bool own) {
         line(Tr("Driving in mud"), span(w.s), span(now_.s), Tr("Time on the move in soft ground, with the mod Mud Town.\nIt is part of the hours above."));
         line(Tr("Times stuck"), count(w.times), count(now_.times), Tr("Dug in: the wheels spin and nothing moves."));
         line(Tr("Time stuck"), span(w.stuck), span(now_.stuck), Tr("From getting stuck until the machine rolls again."));
+        line(Tr("Players pulled out"), count(w.rescues), count(now_.rescues), Tr("With a chain or your winch. The host's game pays you for it."));
+        line(Tr("Earned with that"), w.earned > 0 ? money_text(w.earned) : "-", now_.earned > 0 ? money_text(now_.earned) : "-", Tr("It is in your account, not on the scoreboard."));
         ImGui::PopStyleVar();
     }
 

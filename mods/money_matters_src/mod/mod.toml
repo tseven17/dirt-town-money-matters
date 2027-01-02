@@ -1,6 +1,6 @@
 # Money Matters: a scoreboard of who made how much from delivering. Goes to <game>\mods\money_matters\.
 name = "Money Matters"
-version = "2.7.1"
+version = "2.8"
 description = "A scoreboard for you and your friends: who made the most from delivering, per save and overall, with contests, player cards and badges to earn, and rules for the host: who is paid, bought vehicles, teleporting."
 loader = "4.0"
 game = ["8bc760ee0dcf", "d92831bb5c11"]
@@ -114,3 +114,15 @@ name = "respawn cost cools"
 default = "20"
 help = "After so much play without a respawn the price goes one step down again. 0 is never."
 # window: Price goes down again after | slider 0 120 5 %.0f min | host
+
+[[setting]]
+name = "pay for rescues"
+default = "true"
+help = "When you host, with the mod Mud Town: who pulls another player's stuck machine out of the mud with a chain or a winch is paid. At most once in 15 minutes for the same two players."
+# window: Pay for rescues from mud | switch | host
+
+[[setting]]
+name = "rescue pay"
+default = "1500"
+help = "What one rescue from the mud pays."
+# window: A rescue pays | slider 250 10000 250 $%.0f | host

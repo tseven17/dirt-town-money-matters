@@ -22,6 +22,7 @@ struct MapOffer {
     const void* (*cars)(uintptr_t site);                     // std::vector<rm::Vehicle>, following every step while someone asks. null: not known
     bool (*pin)(uint64_t id, PinSpot* out);                  // a waypoint or resource by any number it ever had. false: gone
     bool (*open)(bool settings);                             // opens its window, or the page with its settings. false: it has none
+    const void* (*soft)(uintptr_t site);                     // in the frame: rm::Soft (mods/shared/map/core/soft.h), where the ground is soft mud. Its first field says by which layout it was made. null: nothing to show. Asking keeps it up to date
 };
 // Watching: Live Feed. kind: 0 a vehicle (key), 1 a player (player), 2 a waypoint or resource (key). The texts are for the player, and stay
 struct Target { int kind; uint64_t key; int player; };
@@ -78,6 +79,15 @@ struct MudOffer {
     bool (*spot)(double x, double z, MudSpot*);              // the ground there, m in the world. false: not known, or no map
     bool (*machine)(uintptr_t machine, MudMachine*);         // false: it was never in mud
     void (*clean)(uintptr_t machine, float part);            // takes this much of the mud off, 0 to 1. Only for a machine that this PC works out
+};
+// Protected gravel roads: Quality of Life, later Mud Town too (mods/shared/gravel, DESIGN.md there). Exactly one protects them at any time: who wants to and has the highest rank
+struct RoadOffer {
+    uint32_t size;
+    int version;                                             // of the agreement: 1. Another number is still asked, these fields never change
+    int rank;                                                // Packed Gravel Protection counts as 30 and has no offer, Quality of Life 20, Mud Town 10
+    bool (*wants)();                                         // switched on, its option on, and its places in the game taken. Says nothing about who is in charge
+    void (*limits)(float* packed, float* thick, bool* tools);   // 0.97, 0.05 m, true: what this one goes by while it is in charge
+    bool (*is)(uintptr_t site, int cell, float* top);        // a protected road by these limits, also below loose soil. top: how high the road itself goes, m. Not asked unless it is in charge
 };
 struct Offers { uint32_t size; const MapOffer* map; const LiveOffer* live; const SmallOffer* corner; const DriveOffer* drive; const MudOffer* mud; };
 }  // namespace t7offers

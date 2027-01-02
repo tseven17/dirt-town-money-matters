@@ -14,7 +14,7 @@ namespace {
 constexpr size_t kOres = 32, kActs = 8, kOwn = 32, kSales = 1000, kRows = 256, kMachines = 400, kSentMachines = 40, kAwards = 100, kBoards = 5000, kProfiles = 1000;
 constexpr double kMissed = 1.25;                         // the belts empty the hopper while it is being filled
 
-bool nothing(const Board& b) { return b.rows.empty() && b.loose_money <= 0 && !(b.work.any() && (b.kind == Kind::Host || !b.save.empty())); }        // nothing was ever sold, or worked on in a game that can go on
+bool nothing(const Board& b) { return b.rows.empty() && b.loose_money <= 0 && (b.save.empty() || b.pay.sums.empty()) && !(b.work.any() && (b.kind == Kind::Host || !b.save.empty())); }        // nothing was ever sold, paid for a rescue, or worked on in a game that can go on
 Row& row(Board& b, const std::string& id, const std::string& name) {
     for (Row& r : b.rows) if (r.id == id) { if (!name.empty()) r.name = name; return r; }
     b.rows.push_back({id, name.empty() ? "Player" : name});
@@ -50,7 +50,7 @@ void best_first(std::vector<Row>& v) {
 // ---- text: a letter, then tab-separated fields (lines.h)
 void put(std::string& o, const Line& l) { o += l.s; o += '\n'; }
 void put(std::string& o, const Ores& v) { for (auto& [m, a] : v) put(o, Line('O') << m << a.value << a.tonnes); }
-void put(std::string& o, char k, const Mud& w) { if (w.s > 0 || w.times) put(o, Line(k) << w.s << w.stuck << (long long)w.times); }        // since 2.4: older versions skip it
+void put(std::string& o, char k, const Mud& w) { if (w.s > 0 || w.times || w.rescues) put(o, Line(k) << w.s << w.stuck << (long long)w.times << (long long)w.rescues << w.earned); }        // since 2.4: older versions skip it. The last two since 2.8: they do not look at them
 void put(std::string& o, const Work& w) {
     for (int j = 0; j < kJobs; j++) if (w.all[j].s > 0) put(o, Line('Y') << (long long)j << w.all[j].s << w.all[j].t << w.all[j].m);
     put(o, 'm', w.mud);
@@ -94,6 +94,7 @@ bool read_any(const std::string& text, Store& out) {
     Ores* into = nullptr;                                // whose ores the next lines are
     std::vector<std::pair<std::string, size_t>> slots;   // before 1.5 a new game kept the slot it would save to until its save was seen
     auto whole = [](const std::string& s) { return std::clamp(atoi(s.c_str()), 0, 1000000000); };
+    auto mud = [&](const std::vector<std::string>& f) { Mud m{real(f[1]), real(f[2]), whole(f[3])}; if (f.size() >= 6) { m.rescues = whole(f[4]); m.earned = real(f[5]); } return m; };
     for (size_t at = text.find('\n') + 1; at < text.size();) {
         size_t end = text.find('\n', at);
         if (end == std::string::npos) return false;      // cut short
@@ -204,9 +205,9 @@ bool read_any(const std::string& text, Store& out) {
         } else if (k == 'y' && p && f.size() >= 6) {
             if (const int j = atoi(f[1].c_str()); j >= 0 && j < kJobs && !f[2].empty() && p->work.by[j].size() < kMachines) p->work.by[j][f[2]] = {real(f[3]), real(f[4]), real(f[5])};
         } else if (k == 'm' && (p || b) && f.size() >= 4) {
-            (p ? p->work : b->work).mud = {real(f[1]), real(f[2]), whole(f[3])};
+            (p ? p->work : b->work).mud = mud(f);
         } else if (k == 'z' && p && f.size() >= 4) {
-            p->here_mud = {real(f[1]), real(f[2]), whole(f[3])};
+            p->here_mud = mud(f);
         } else if (k == 'Z' && p) {
             for (int j = 0; j < kJobs && j + 1 < (int)f.size(); j++) p->here[j] = real(f[1 + j]);
         } else if (k == 'b' && p && f.size() >= 12) {

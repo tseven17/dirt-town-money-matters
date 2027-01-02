@@ -17,7 +17,7 @@ struct JobKind { const char *name, *what, *trade; };     // trade: what someone 
 const JobKind& job_kind(int);
 
 struct Done { double s = 0, t = 0, m = 0; };             // seconds, tonnes, metres
-struct Mud { double s = 0, stuck = 0; int times = 0; void add(const Mud&); };       // driven in mud and stuck in it, seconds; how often. Part of the hours, told by Mud Town
+struct Mud { double s = 0, stuck = 0; int times = 0, rescues = 0; double earned = 0; void add(const Mud&); };       // driven in mud and stuck in it, seconds; how often. Part of the hours, told by Mud Town. rescues: others pulled out, and the pay for it
 struct Work {
     Done all[kJobs];
     std::map<std::string, Done> by[kJobs];               // by machine

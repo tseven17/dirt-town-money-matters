@@ -54,7 +54,7 @@ def make(t, end, flag, exe):
              + "".join(f'.\\ui.exe {shots} lang={l} || exit /b 1\n' for l in LANGS))      # every page at every size again in each language
     pair = (f'mkdir pair\n{cl.replace(" /guard:cf", "")} /Fopair\\ {ui.replace("imgui_parts.h", "../../sdk/imconfig_game.h")} /DIMGUI_DISABLE_DEBUG_TOOLS /I "{TYPES}" /I "{TYPES}\\..\\game" "{SRC}\\tests\\pair_test.cpp" "{SRC}\\game\\lock.cpp" "{SRC}\\game\\catalog.cpp" "{SRC}\\core\\lock_rules.cpp" {core} "{TYPES}\\types.cpp" "{TYPES}\\..\\game\\bar.cpp" "{TYPES}\\favourites.cpp" "{TYPES}\\match.cpp" "{TYPES}\\spec.cpp" "{TYPES}\\stock.cpp" "{TYPES}\\toml.cpp" {im} /Fe:pair\\pair.exe /link user32.lib || exit /b 1\n'
             f'.\\pair\\pair.exe "{exe}" money_matters || exit /b 1\n.\\pair\\pair.exe "{exe}" vehicle_search || exit /b 1\n')      # with the other mod of the same pages, in both load orders
-    others = " ".join(f'"{SRC}\\game\\{f}.cpp"' for f in ("catalog", "lock", "net", "panel", "pay", "respawn", "together", "upgrades", "watch"))
+    others = " ".join(f'"{SRC}\\game\\{f}.cpp"' for f in ("catalog", "lock", "net", "panel", "pay", "rescue", "respawn", "together", "upgrades", "watch"))
     power = (f'mkdir power\n{cl} /Fopower\\ {ui} "{SRC}\\tests\\switch_test.cpp" {others} {core} "{SRC}\\core\\lock_rules.cpp" {im} /Fe:power\\power.exe /link user32.lib || exit /b 1\n.\\power\\power.exe || exit /b 1\n')      # the whole mod but Steam: switched off and on
     load = f'{cl} "{SRC}\\tests\\load_dll.cpp" /Fe:load_dll.exe || exit /b 1\n.\\load_dll.exe money_matters{end}.dll || exit /b 1\n'
     bat = pathlib.Path(t, "b.bat")

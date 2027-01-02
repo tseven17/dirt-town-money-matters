@@ -1629,6 +1629,22 @@ en = "From getting stuck until the machine rolls again."
 to = "Du moment où vous êtes bloqué jusqu'à ce que l'engin roule de nouveau."
 
 [[text]]
+en = "Players pulled out"
+to = "Joueurs sortis de la boue"
+
+[[text]]
+en = "With a chain or your winch. The host's game pays you for it."
+to = "Avec une chaîne ou votre treuil. La partie de l'hôte vous paie pour cela."
+
+[[text]]
+en = "Earned with that"
+to = "Gagné ainsi"
+
+[[text]]
+en = "It is in your account, not on the scoreboard."
+to = "C'est sur votre compte, pas au tableau des scores."
+
+[[text]]
 en = "Hours by kind of machine"
 to = "Heures par type d'engin"
 
@@ -1774,6 +1790,18 @@ to = "%s gagne un badge : %s, %s"
 [[text]]
 en = "%s earned a badge: %s"
 to = "%s gagne un badge : %s"
+
+[[text]]
+en = "You pulled %s out of the mud: %s"
+to = "Vous avez sorti %s de la boue : %s"
+
+[[text]]
+en = "%s pulled you out of the mud"
+to = "%s vous a sorti de la boue"
+
+[[text]]
+en = "%s pulled %s out of the mud"
+to = "%s a sorti %s de la boue"
 
 [[text]]
 en = "You to %s: %s"
@@ -1946,3 +1974,19 @@ to = "Après ce temps de jeu sans rappel, le prix redescend d'un cran. 0 : jamai
 [[text]]
 en = "%.0f min"
 to = "%.0f min"
+
+[[text]]
+en = "Pay for rescues from mud"
+to = "Payer les sauvetages dans la boue"
+
+[[text]]
+en = "When you host, with the mod Mud Town: who pulls another player's stuck machine out of the mud with a chain or a winch is paid. At most once in 15 minutes for the same two players."
+to = "Quand vous êtes l'hôte, avec le mod Mud Town : qui sort de la boue l'engin embourbé d'un autre joueur, avec une chaîne ou un treuil, est payé. Au plus une fois en 15 minutes pour les deux mêmes joueurs."
+
+[[text]]
+en = "A rescue pays"
+to = "Un sauvetage rapporte"
+
+[[text]]
+en = "What one rescue from the mud pays."
+to = "Ce que rapporte un sauvetage dans la boue."

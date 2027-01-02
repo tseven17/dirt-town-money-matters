@@ -18,4 +18,6 @@ static const t7keys::Setting kSettings[] = {
     {"teleporting", "allowed", "Teleporting: allowed", "When you host: whether players and vehicles can be brought back with Backspace and the RESPAWN tab of the station, and whether it costs money.", "", t7keys::kOwn, t7keys::kHost, 0, 0, 0, "", ""},
     {"respawn cost", "500", "First respawn from far away", "Counts when teleporting is at a cost. 0 is free.", "", t7keys::kSlider, t7keys::kHost, 0, 10000, 100, "$%.0f", ""},
     {"respawn cost climb", "50", "Each next one costs more", "How much more each next respawn costs. 50 percent makes $500, $750, $1,130, $1,690.", "", t7keys::kSlider, t7keys::kHost, 0, 300, 5, "%.0f%%", ""},
-    {"respawn cost cools", "20", "Price goes down again after", "After so much play without a respawn the price goes one step down again. 0 is never.", "", t7keys::kSlider, t7keys::kHost, 0, 120, 5, "%.0f min", ""}};
+    {"respawn cost cools", "20", "Price goes down again after", "After so much play without a respawn the price goes one step down again. 0 is never.", "", t7keys::kSlider, t7keys::kHost, 0, 120, 5, "%.0f min", ""},
+    {"pay for rescues", "true", "Pay for rescues from mud", "When you host, with the mod Mud Town: who pulls another player's stuck machine out of the mud with a chain or a winch is paid. At most once in 15 minutes for the same two players.", "", t7keys::kSwitch, t7keys::kHost, 0, 0, 0, "", ""},
+    {"rescue pay", "1500", "A rescue pays", "What one rescue from the mud pays.", "", t7keys::kSlider, t7keys::kHost, 250, 10000, 250, "$%.0f", ""}};

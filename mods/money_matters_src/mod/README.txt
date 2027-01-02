@@ -1,4 +1,4 @@
-MONEY MATTERS 2.7.1
+MONEY MATTERS 2.8
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL
@@ -30,7 +30,16 @@ From version 1.3 on, the mod watches what you do in a machine, not only which on
 It has limits: drilling, breaking and lifting show as "Other work", and a modded roller counts as compacting only if the game says its drum packs the ground.
 
 IN THE MUD
-With T7's mod Mud Town, the Hours side of your card also shows how long you drove in mud, how often you got stuck and for how long, in this game and in all games. It counts the machine you drive yourself, from version 2.4 on. Without Mud Town, or if you were never in mud, this part does not show. It is only for fun: it costs nothing and pays nothing.
+With T7's mod Mud Town, the Hours side of your card also shows how long you drove in mud, how often you got stuck and for how long, in this game and in all games. It counts the machine you drive yourself, from version 2.4 on. Without Mud Town, or if you were never in mud, this part does not show. 
+
+PAY FOR A RESCUE FROM THE MUD
+With T7's mod Mud Town, a player who pulls another player's stuck machine out of the mud gets $1,500. Hook a chain from your machine to theirs and pull, or use your winch. The money comes at once, and everyone with the mod sees who helped whom.
+It counts when:
+- the machine was really stuck for about 20 seconds, with its driver trying to get out
+- your machine or your winch did the pulling, and the other one is on firm ground again, or 20 m further on
+- you both have Money Matters 2.8, and so does the host. The stuck player and the host need Mud Town too
+Your own machines do not count, and neither does pushing. The same two players are paid for one rescue in 15 minutes, and so is the same machine.
+The host can switch it off or change the amount in the settings. Your card shows how many players you pulled out and what it brought. It does not count on the scoreboard, which is for deliveries.
 
 CONTESTS AND CHEERS
 Anyone with the mod can start a contest; everyone in the game takes part, and the small panel shows your place and the clock. A winner who has the mod and was not alone gets it on their card. On another player's card are four set phrases to send: "Nice load!", "Race you!", "Need a hand?" and "Good game!". Nobody can type messages to your screen. Contests and cheers need the mod on the host.
@@ -85,7 +94,7 @@ Buttons are new, and I could not try them on a real wheel or panel yet. If yours
 - what the window shows after "Found:" when you click a key there and it waits for the new one. These are the devices the game sees
 - the lines with the word "device" in the file mods\modloader.log. They come once you have clicked a key there
 To turn the whole mod off or on, click the switch beside its name there. It counts at once, also in the middle of a game. While it is off everything is as in the normal game: everyone is paid the normal way and modded vehicles are free. Your scores, badges, upgrades and bought vehicles are kept and go on when it is on again. What is sold while it is off is not on the scoreboard. When the host turns it off, the host's rules end for everyone.
-You find there: the small scoreboard and its place, moving or still, messages about badges, who sees your card, and for the host the prices of modded vehicles, trailers and attachments, the highest upgrade level and what a respawn costs.
+You find there: the small scoreboard and its place, moving or still, messages about badges, who sees your card, and for the host the prices of modded vehicles, trailers and attachments, the highest upgrade level, what a respawn costs and what a rescue from the mud pays.
 The host's other rules are buttons on "This game" and "Upgrades" in the big panel.
 
 LANGUAGES

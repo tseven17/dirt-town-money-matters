@@ -1629,6 +1629,22 @@ en = "From getting stuck until the machine rolls again."
 to = "От момента, когда застряли, и пока машина снова не поедет."
 
 [[text]]
+en = "Players pulled out"
+to = "Вытащено игроков"
+
+[[text]]
+en = "With a chain or your winch. The host's game pays you for it."
+to = "Цепью или вашей лебёдкой. За это платит игра хоста."
+
+[[text]]
+en = "Earned with that"
+to = "Заработано на этом"
+
+[[text]]
+en = "It is in your account, not on the scoreboard."
+to = "Эти деньги на вашем счёте, а не в таблице."
+
+[[text]]
 en = "Hours by kind of machine"
 to = "Часы по видам машин"
 
@@ -1774,6 +1790,18 @@ to = "%s: значок «%s», %s"
 [[text]]
 en = "%s earned a badge: %s"
 to = "%s: значок «%s»"
+
+[[text]]
+en = "You pulled %s out of the mud: %s"
+to = "Вы вытащили %s из грязи: %s"
+
+[[text]]
+en = "%s pulled you out of the mud"
+to = "%s вытащил вас из грязи"
+
+[[text]]
+en = "%s pulled %s out of the mud"
+to = "%s вытащил %s из грязи"
 
 [[text]]
 en = "You to %s: %s"
@@ -1946,3 +1974,19 @@ to = "После такого времени игры без вызова цен
 [[text]]
 en = "%.0f min"
 to = "%.0f мин"
+
+[[text]]
+en = "Pay for rescues from mud"
+to = "Платить за спасение из грязи"
+
+[[text]]
+en = "When you host, with the mod Mud Town: who pulls another player's stuck machine out of the mud with a chain or a winch is paid. At most once in 15 minutes for the same two players."
+to = "Когда вы хост и стоит мод Mud Town: кто вытащит застрявшую машину другого игрока из грязи цепью или лебёдкой, получает деньги. Не чаще раза в 15 минут для тех же двух игроков."
+
+[[text]]
+en = "A rescue pays"
+to = "Плата за спасение"
+
+[[text]]
+en = "What one rescue from the mud pays."
+to = "Сколько платят за одно спасение из грязи."

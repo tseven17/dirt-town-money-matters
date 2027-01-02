@@ -58,7 +58,7 @@ void Work::add(Job job, const std::string& machine, const Done& d, double sign) 
     put(all[j]);
     if (!machine.empty() && (by[j].count(machine) || by[j].size() < kMachinesEach)) put(by[j][machine]);
 }
-void Mud::add(const Mud& o) { s += o.s; stuck += o.stuck; times += o.times; }
+void Mud::add(const Mud& o) { s += o.s; stuck += o.stuck; times += o.times; rescues += o.rescues; earned += o.earned; }
 void MudWatch::look(uint64_t m, const Mud& now, Mud& all, Mud& here) {
     if (!std::isfinite(now.s) || !std::isfinite(now.stuck)) { machine_ = 0; return; }
     if (m && m == machine_ && now.s >= was_.s && now.stuck >= was_.stuck && now.times >= was_.times) {      // less than before: another map

@@ -3,6 +3,7 @@
 #include "lock.h"
 #include "respawn.h"
 #include "pay.h"
+#include "rescue.h"
 #include "upgrades.h"
 #include "upgrade_rules.h"
 #include "lock_rules.h"
@@ -280,7 +281,7 @@ void end_game() {
     g_saving.forget();
     g_uid.clear(); g_save.clear(); g_cards.clear(); g_host_boards = 0; g_site = 0;
     g_own.clear(); g_named.clear(); g_host_tick = 0; g_ores.clear(); g_present.clear(); g_ping = 0;
-    contest_drop(); activity_drop();
+    contest_drop(); activity_drop(); rescue_drop();
     g_lock_host = false; g_price_host = {}; g_respawn_host = {}; g_pay_host = g_pay_told = false; pay_end();
     g_ups_host = 0;
     g_host_rests = g_gap = false; g_tell_at = 0;
@@ -565,17 +566,24 @@ void book(uintptr_t site, Board& b) {
 
 // Mud Town, when it is there, tells what each machine went through in mud: a few times a second for the one this player drives
 MudWatch g_mud_watch;
+RescueRule rescue_choice() {                             // this player's settings, for when they host
+    char t[48] = "";
+    ml->Setting(MOD, "rescue pay", t, sizeof t);
+    return {yes("pay for rescues"), (double)std::clamp(whole_number(t, 1500), 0, 10000)};
+}
 void mud_tick(uintptr_t site, ULONGLONG ms, Board* here) {
     MudWatch& watch = g_mud_watch;
     static ULONGLONG next;
     if (ms < next || at<uint8_t>(site, off::kResim)) return;
     next = ms + 250;
     const t7offers::MudOffer* const mud = t7offers::Links(MOD).mud;
+    if (!g_guest) rescue_tick(site, mud, rescue_choice(), ms);
     const uint64_t m = mud ? ml->Controlled(site) : 0;
     t7offers::MudMachine is{sizeof is};
     bool any = false;
     if (m && !t7offers::Guarded([&] { any = mud->machine(m, &is); })) return;
     if (!any) is = {sizeof is};                          // never in mud so far
+    if (mud) rescue_stuck(site, m, is.stuck != 0, g_guest, ms);
     Mud nobody;
     watch.look(m, {is.in_mud, is.stuck_for, is.times_stuck}, g_store.profiles[g_me].work.mud, here ? here->work.mud : nobody);
 }
@@ -596,7 +604,7 @@ void close_books(uintptr_t site) {
     } else pay_unsure(false, false);                     // paid as the game does it, and that stays
     pay_tick(site);
     lock_rest(); upgrades_rest(false); respawn_rest(site);
-    contest_drop(); activity_drop(); g_mud_watch = {};
+    contest_drop(); activity_drop(); rescue_drop(); g_mud_watch = {};
     g_level_known = false; g_loads.clear();
     g_earned = earned(site);
     if (!g_guest) { g_lock_mine = g_pay_mine = false; g_ups_mine = 0; g_respawn_mine = {}; }        // as the guests are told; the settings are read anew
@@ -837,7 +845,7 @@ Board* current() { return g_uid.empty() ? nullptr : find_board(g_store, g_uid); 
 
 void got_host(Store& msg, uint64_t host, const std::string& host_name) {
     if (!g_guest || g_uid.empty()) return;
-    for (const Act& a : msg.acts) if (a.from != g_me) show_act(a);
+    for (const Act& a : msg.acts) if (a.from != g_me || a.kind == 'r') show_act(a);
     std::set<std::string> here;                          // cards only of who is on the board or in the game
     for (const Who& w : present()) here.insert(w.id);
     for (const Board& b : msg.boards) for (const Row& r : b.rows) here.insert(r.id);

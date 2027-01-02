@@ -4,7 +4,13 @@
 #include "modloader.h"
 static const MLApi* FakeBind();
 #define MLBind FakeBind
+#include "../game/mm.h"
+#include "../../shared/t7_links.h"
+namespace t7offers { static Found test_links; inline const Found& TestLinks(const char*) { return test_links; } }      // what Mud Town has to say comes from the test
+#define Links TestLinks
 #include "../game/main.cpp"
+#undef Links
+#include "../game/rescue.h"
 #undef MLBind
 #include "boxes.h"
 #include <cstdarg>
@@ -232,6 +238,7 @@ static void tongues() {
     for (int i = 0; i < (int)std::size(kPhrases); i++) one('c', "", i, 0);
     for (int i = 0; i < 3; i++) one('s', "", i, 30);
     g_ores = {"Ironstone", "Quartz gravel"}; one('s', "Ironstone", 3, 20); one('s', "Quartz gravel", 3, 10); one('e', "", 0, 0);
+    one('r', "", 10000, 0); { Act a = acts.back(); a.to = "100"; acts.push_back(a); a.from = "100"; a.to = "103"; acts.push_back(a); }      // as seen by others, by who was stuck and by who is paid
     for (const AwardKind& k : award_kinds()) for (int s = 1; s <= k.steps(); s++) { one('a', k.id, s, 0); one('a', k.id, s, 12); }
     ini_["achievement messages"] = "true";
     std::map<std::string, std::vector<std::string>> said; std::map<std::string, std::string> wire, file;
@@ -271,6 +278,7 @@ static void tongues() {
     }
     t7lang::Use("en"); toasts_.clear();
 }
+#include "rescue_sim.inc"
 int main() {
     setvbuf(stdout, nullptr, _IONBF, 0);
     img = (uint8_t*)VirtualAlloc(nullptr, 0x2400000, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
@@ -288,7 +296,7 @@ int main() {
     CreateDirectoryW(mod_configs().c_str(), nullptr); DeleteFileW(scores_file().c_str());
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS* e) -> LONG { printf("CRASH %lx at +%llx, line %d\n", e->ExceptionRecord->ExceptionCode, (unsigned long long)((uintptr_t)e->ExceptionRecord->ExceptionAddress - (uintptr_t)GetModuleHandleW(nullptr)), line_); return EXCEPTION_EXECUTE_HANDLER; });
     DllMain(GetModuleHandleW(nullptr), DLL_PROCESS_ATTACH, nullptr); CHECK(!g_off && t7keys::On() && g_saves_seen && g_account_seen);
-    puts("alone"); alone(); puts("as host"); host(); puts("as guest"); guest(); puts("on foot"); on_foot(); CHECK(!g_off); puts("in other languages"); tongues();
+    puts("alone"); alone(); puts("as host"); host(); puts("as guest"); guest(); puts("rescues"); rescues(); puts("on foot"); on_foot(); CHECK(!g_off); puts("in other languages"); tongues();
     printf(fails ? "%d FAILED\n" : "switch passed\n", fails);
     fflush(stdout); TerminateProcess(GetCurrentProcess(), fails != 0);
 }

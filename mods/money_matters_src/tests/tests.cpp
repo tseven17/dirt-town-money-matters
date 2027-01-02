@@ -289,6 +289,8 @@ static void files() {                                    // read_file.h
     DeleteFileW(p.c_str());
 }
 #include "old_files_tests.inc"
+#include "rescue_rules.h"
+#include "rescue_tests.inc"
 static void orders() {                                   // the same order as the library's stable sort, for every length, with many equal ones and a broken number
     unsigned seed = 7; auto next = [&] { return seed = seed * 1103515245 + 12345, (seed >> 16) & 0x7fff; };
     for (int n = 0; n < 300; n++) {
@@ -313,7 +315,7 @@ static void all() {
         a.price = 0; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.price == 0 && read_message("MoneyMatters 1\nV\t1\nU\t10\n", b) && b.lock && b.price < 0 && b.upgrades == 10); }
 }
 int main(int argc, char** argv) {
-    all(); one_game(); files();
+    all(); one_game(); files(); rescues();
     // the game or another of its mods can set a language that writes 1,5: the files and messages stay the same (plain.h)
     char t[16];
     CHECK(setlocale(LC_ALL, "de-DE"));

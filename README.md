@@ -1,4 +1,4 @@
-# Money Matters 2.7.1
+# Money Matters 2.8
 
 A mod for the game Dirt Town, by T7. A scoreboard of who made the most from delivering, per save and overall, with contests, player cards, badges and machine upgrades, and rules for the host: who is paid, bought vehicles, teleporting.
 
@@ -16,7 +16,7 @@ Nothing is downloaded during the build. All code it needs is in this repository.
 
 ## Check that the released file is this source
 
-The same source and the same compiler give the same file, byte for byte: `build.bat` prints the SHA-256 of both DLLs. For the released version, built with the MSVC 14.52.37025 tools, it is `ad9f79cae3066b2b325b930d496165b300ee88243e533ade99c177c0f89cbb11`. For `money_matters_staging5.dll`: `06e4b1081ac098b68d7de1707d7be23e6d4d1f8bf6375919342fb4b2d02b9c26`.
+The same source and the same compiler give the same file, byte for byte: `build.bat` prints the SHA-256 of both DLLs. For the released version, built with the MSVC 14.52.37025 tools, it is `0967265529f802814fea6d0b585883300d399f4953a9453be5df59f6cbe3a230`. For `money_matters_staging5.dll`: `36024dfb0f681c780d0fbf860134798efd6b390d5e3be19ddbcc92cd927aa15c`.
 
 Another version of the compiler gives another file. `certutil -hashfile money_matters.dll SHA256` shows the number of the DLL you downloaded.
 

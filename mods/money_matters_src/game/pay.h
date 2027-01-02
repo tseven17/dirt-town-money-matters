@@ -23,6 +23,8 @@ void pay_give(uintptr_t site, double money);
 void pay_truck(const std::vector<Sale>&, const std::string& me);            // on the host: a truck's money, by who filled it
 void pay_rename(const std::string& from, const std::string& to);
 PayList pay_list(bool on);                               // on the host: for the guests
+void pay_reward(const std::string& id, double money, const std::string& me);      // on the host: for a rescue, paid as a truck's part is
+void pay_reward_told(double money);                      // on the game of who gets it: this much of what comes next is that
 bool pay_heard(const PayList&, const std::string& me);   // as a guest. true: there is something new
 bool pay_grown();                                        // on the host: a guest's sum went up since the last look
 bool pay_tick(uintptr_t site);                           // puts what is due in the account. true: it did

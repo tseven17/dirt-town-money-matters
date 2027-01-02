@@ -2,6 +2,8 @@
 // game keeps the contest and passes everything on; a guest asks the host. Only fixed phrases, so nobody can write to a screen.
 #include "mm.h"
 #include "plain.h"
+#include "pay.h"
+#include "rescue.h"
 #include <algorithm>
 #include <map>
 #include <random>
@@ -96,6 +98,7 @@ void show_act(const Act& a) {
         const std::string goal = a.n != 3 ? what[std::clamp(a.n, 0, 2)] : known_ore(a.ore) ? form(Tr("most %s"), TrOf(a.ore.c_str())) : std::string(Tr("most of one ore"));
         tell([&](int most) { return form(Tr("%s starts a contest: %s in %d minutes"), name(most).c_str(), goal.c_str(), a.minutes); });
     } else if (a.kind == 'e') tell([&](int most) { return form(Tr("%s called off the contest"), name(most).c_str()); });
+    else if (a.kind == 'r') rescue_shown(a);
     else if (const int i = a.kind == 'a' && yes("achievement messages") ? award_index(a.ore) : -1; i >= 0) {
         const AwardKind& k = award_kinds()[i];
         const char *const step = TrOf(step_name(k, a.n)), *const badge = TrOf(k.name);
@@ -107,9 +110,26 @@ void show_act(const Act& a) {
         });
     }
 }
+// The host has paid a rescue. Whoever gets the money hears how much; the count is on their card
+void rescue_shown(const Act& a) {
+    if (a.n <= 0 || a.n > 100000) return;
+    if (a.from == g_me) {
+        pay_reward_told(a.n);
+        auto count = [&](Mud& m) { m.rescues++; m.earned += a.n; };
+        count(g_store.profiles[g_me].work.mud);
+        if (Board* b = current()) count(b->work.mud);
+        changed();
+    }
+    tell([&](int most) {
+        const std::string one = clip(a.name, most), other = clip(a.to_name, most);
+        if (a.from == g_me) return form(Tr("You pulled %s out of the mud: %s"), other.c_str(), money_text(a.n).c_str());
+        return a.to == g_me ? form(Tr("%s pulled you out of the mud"), one.c_str()) : form(Tr("%s pulled %s out of the mud"), one.c_str(), other.c_str());
+    });
+}
 void host_act(Act a, uint64_t from) {
     const ULONGLONG ms = GetTickCount64();
     if (a.kind == 'p' || a.kind == 'q') return;          // versions before 2.0 tell of spills
+    if (a.kind == 'm') { rescue_said(a, from); return; }
     if (a.kind == 'a') {                                 // at most one in five seconds, so that nobody can fill a screen with them
         static std::map<std::string, ULONGLONG> said;
         ULONGLONG& last = said[a.from];

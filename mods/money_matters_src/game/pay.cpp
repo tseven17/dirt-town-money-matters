@@ -26,6 +26,7 @@ std::vector<Maybe> g_maybe;
 ULONGLONG g_ms;
 bool g_grown;                                            // the sums, since the last look: into the file before they are told
 double g_due;
+double g_reward; ULONGLONG g_reward_until;                // of what comes in, this is for a rescue: its message has been shown
 bool g_unsure;                                           // as a guest: the host's first word has not come yet
 double g_if_on, g_if_off, g_late;                        // with the rule on: what is still missing; what was too much. Now sure, can be below 0
 
@@ -67,7 +68,7 @@ void pay_unsure(bool unsure, bool on) {
     if (g_unsure && !unsure) { g_late += on ? g_if_on - g_if_off : 0; g_if_on = g_if_off = 0; }
     g_unsure = unsure;
 }
-void pay_end() { g_unsure = false; g_if_on = g_if_off = g_late = 0; g_maybe.clear(); g_list.joined.clear(); }
+void pay_end() { g_unsure = false; g_if_on = g_if_off = g_late = 0; g_maybe.clear(); g_list.joined.clear(); g_reward = 0; }
 PayTaken& pay_taken() { return g_taken; }
 void pay_give(uintptr_t site, double m) { const uintptr_t a = box(site, off::kAccountBox); at<double>(a, kMoney) += m; at<double>(a, kEarned) += m; }
 
@@ -112,6 +113,11 @@ void pay_present(const std::vector<Who>& here, ULONGLONG ms) {
         return true;
     });
 }
+void pay_reward(const std::string& id, double money, const std::string& me) {
+    if (id == me) g_due += money; else { g_list.sums[id] += money; g_grown = true; }
+    changed();
+}
+void pay_reward_told(double money) { g_reward += money; g_reward_until = GetTickCount64() + 60000; }
 bool pay_settle() {
     bool any = false;
     for (const Maybe& m : g_maybe) if (m.held || net_held(m.id) > m.at) { g_list.sums[m.id] += m.money; any = true; }
@@ -142,8 +148,13 @@ bool pay_tick(uintptr_t site) {
     const double m = g_due;
     g_due = 0;
     pay_give(site, m);
-    ml->Log(MOD, "pay: %.2f for this player's part of a load-out truck, %.2f in the account", m, at<double>(box(site, off::kAccountBox), kMoney));
-    t7lang::Toast(ml, form(Tr("Load-out truck sold. Your part: %s"), money_text(m).c_str()).c_str());
+    if (g_reward > 0 && GetTickCount64() > g_reward_until) g_reward = 0;
+    const double reward = std::min(m, g_reward), truck = m - reward, now = at<double>(box(site, off::kAccountBox), kMoney);
+    g_reward -= reward;
+    if (reward > 0) ml->Log(MOD, "pay: %.2f for a rescue, %.2f in the account", reward, now);
+    if (truck < 0.01) return true;
+    ml->Log(MOD, "pay: %.2f for this player's part of a load-out truck, %.2f in the account", truck, now);
+    t7lang::Toast(ml, form(Tr("Load-out truck sold. Your part: %s"), money_text(truck).c_str()).c_str());
     return true;
 }
 }  // namespace mm
