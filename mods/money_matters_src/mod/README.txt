@@ -1,4 +1,4 @@
-MONEY MATTERS 2.7
+MONEY MATTERS 2.7.1
 A scoreboard of who made the most from delivering, with contests, badges and player cards, and rules for the host.
 
 INSTALL

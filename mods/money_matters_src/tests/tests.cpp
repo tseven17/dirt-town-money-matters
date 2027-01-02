@@ -289,8 +289,23 @@ static void files() {                                    // read_file.h
     DeleteFileW(p.c_str());
 }
 #include "old_files_tests.inc"
+static void orders() {                                   // the same order as the library's stable sort, for every length, with many equal ones and a broken number
+    unsigned seed = 7; auto next = [&] { return seed = seed * 1103515245 + 12345, (seed >> 16) & 0x7fff; };
+    for (int n = 0; n < 300; n++) {
+        std::vector<std::pair<std::string, double>> a, b;
+        for (int i = 0; i < n; i++) a.push_back({"thing number " + std::to_string(i), (int)(next() % (n % 7 ? 9 : 30000)) - 4.0});
+        b = a; largest_first(a, [](auto& e) { return e.second; });
+        std::stable_sort(b.begin(), b.end(), [](auto& x, auto& y) { return x.second > y.second; });
+        CHECK(a == b);
+    }
+    std::vector<double> v = {1, NAN, -2, 5, NAN}; largest_first(v, [](double d) { return d; });
+    CHECK(v.size() == 5 && v[0] == 5 && v[1] == 1 && v[2] != v[2] && v[3] != v[3] && v[4] == -2);
+    std::vector<Badge> w(5); w[0].step = 1; w[0].when = 90; w[1].step = 3; w[1].when = 10; w[2].step = 3; w[2].when = 20; w[3].step = 0; w[4].step = 3; w[4].when = 20;
+    for (int i = 0; i < 5; i++) { w[i].figure = i; for (size_t k = 0; k < award_kinds().size(); k++) if (award_kinds()[k].steps() == 3) { w[i].kind = (int)k; break; } }
+    w = best_first(w); CHECK(w.size() == 4 && w[0].figure == 2 && w[1].figure == 4 && w[2].figure == 1 && w[3].figure == 0);
+}
 static void all() {
-    games(); trucks(); text(); names(); old_files(); ores(); after_review(); second_review(); lock_rules(); upgrade_rules(); respawn_rules(); pay_rules(); activity(); awards(); review_tests();
+    orders(); games(); trucks(); text(); names(); old_files(); ores(); after_review(); second_review(); lock_rules(); upgrade_rules(); respawn_rules(); pay_rules(); activity(); awards(); review_tests();
     { Store a, b; a.upgrades = 10; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.upgrades == 10); a.upgrades = 0; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.upgrades == 0); }
     {   // the price of a modded vehicle; a host before 2.0 says none
         Store a, b; a.lock = true; a.price = 40000; CHECK(read_message(write_message(nullptr, {}, &a), b) && b.lock && b.price == 40000 && b.trailer == 0);

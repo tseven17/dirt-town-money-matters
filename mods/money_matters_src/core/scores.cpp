@@ -44,7 +44,7 @@ void count_loads(Board& b) {
     }
 }
 void best_first(std::vector<Row>& v) {
-    std::stable_sort(v.begin(), v.end(), [](const Row& a, const Row& b) { return a.money > b.money; });
+    largest_first(v, [](const Row& r) { return r.money; });
 }
 
 // ---- text: a letter, then tab-separated fields (lines.h)
@@ -78,7 +78,7 @@ void put(std::string& o, const Profile& p, bool all) {
     put(o, p.work);
     for (int j = 0; j < kJobs; j++) {
         std::vector<std::pair<std::string, Done>> v(p.work.by[j].begin(), p.work.by[j].end());
-        std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second.s > b.second.s; });
+        largest_first(v, [](auto& e) { return e.second.s; });
         if (!all && v.size() > 3) v.resize(3);
         for (auto& [m, d] : v) put(o, Line('y') << (long long)j << m << d.s << d.t << d.m);
     }
@@ -215,7 +215,7 @@ bool read_any(const std::string& text, Store& out) {
             d.upright_best = real(f[9]); d.upright_from = real(f[10]); d.recoveries = std::max(-1, atoi(f[11].c_str()));
         }
     }
-    std::sort(slots.begin(), slots.end(), [&](auto& a, auto& b) { return out.boards[a.second].created < out.boards[b.second].created; });
+    largest_first(slots, [&](auto& e) { return -(double)out.boards[e.second].created; });      // the oldest first
     for (auto& [slot, i] : slots)                        // the game writes a save when a game is left, so the newest one has it
         if (std::none_of(out.boards.begin(), out.boards.end(), [&](const Board& o) { return o.save == slot && o.created > out.boards[i].created; })) take_slot(out, out.boards[i], slot);
     for (Board& o : out.boards) count_loads(o);
@@ -378,7 +378,7 @@ std::vector<OreLine> ore_lines(const Ores& o) {
     for (auto& [m, a] : o) { Amount& t = by[ore_name(m)]; t.value += a.value; t.tonnes += a.tonnes; }
     std::vector<OreLine> v;
     for (auto& [n, a] : by) v.push_back({n, a.value, a.tonnes});
-    std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.value > b.value; });
+    largest_first(v, [](auto& e) { return e.value; });
     return v;
 }
 
@@ -543,7 +543,7 @@ std::string fit_message(const Board* b, const std::vector<const Profile*>& ps, c
 bool read_message(const std::string& text, Store& out) { return read_store(text, out); }
 
 void sort_machines(std::vector<Machine>& v) {
-    std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.hours > b.hours; });
+    largest_first(v, [](auto& e) { return e.hours; });
     if (v.size() > kMachines) v.resize(kMachines);
 }
 void keep_names(const std::vector<Machine>& had, std::vector<Machine>& now) {

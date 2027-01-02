@@ -18,6 +18,7 @@
 #include "t7_words.h"
 #include "../../shared/t7_links.h"
 #include "../../shared/t7_cost.h"
+#include "../../shared/t7_room.h"
 #include "builds.h"
 #include <algorithm>
 #include <cmath>
@@ -29,6 +30,7 @@
 
 namespace mm {
 const MLApi* ml;
+bool g_frame_in;                                         // the loader, or another mod of ours, calls us in each frame. Without that the window of all t7 mods must not be ours: it would be dead
 bool g_off;
 std::recursive_mutex g_lock;
 Store g_store;
@@ -335,7 +337,7 @@ void find_ores(uintptr_t site) {
         const float price = at<float>(mats.p + m * off::kMaterialSize, off::kPrice);
         if (const std::string n = material_name(site, m); price >= 100 && !n.empty()) v.push_back({price, ore_name(n)});
     }
-    std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.first > b.first; });
+    largest_first(v, [](auto& e) { return e.first; });
     for (auto& [p, name] : v) {
         const std::string n = name.substr(0, name.find(' '));                // quartz and quartz gravel are one contest
         if (std::find(g_ores.begin(), g_ores.end(), n) == g_ores.end() && g_ores.size() < 3) g_ores.push_back(n);
@@ -806,7 +808,8 @@ void start() {
     pay_start();
     respawn_start();                                     // after the lock: it shares the board's hook
     upgrades_start();
-    if (!ml->Subscribe(MOD, ML_TICK, (void*)&t7cost::Tick<&on_tick>) || !ml->Subscribe(MOD, ML_FRAME, (void*)&t7cost::Frame<&on_frame>)) { g_off = true; ml->Log(MOD, "no tick or frame event: off"); return; }
+    if (!t7room::Subscribe(ml, MOD, ML_TICK, (void*)&t7room::Tick<&on_tick>)) { g_off = true; ml->Log(MOD, "no tick event: off"); return; }
+    g_frame_in = t7room::Subscribe(ml, MOD, ML_FRAME, (void*)&t7room::Frame<&on_frame>) != 0; if (!g_frame_in) ml->Log(MOD, "no frame event: no scoreboard to open, the sales are still counted");
     ml->Log(MOD, t7keys::On() ? "scoreboard on" : "switched off");
 }
 }  // namespace
@@ -955,7 +958,7 @@ void fill_view(View& v, bool big) {
             for (const Row& r : o.rows) if (r.id == v.me) v.best_before = std::max(v.best_before, r.money);
             if (!o.rows.empty() || o.loose_money > 0) v.past.push_back(light(o));
         }
-        std::sort(v.past.begin(), v.past.end(), [](const Board& a, const Board& c) { return a.last > c.last; });
+        largest_first(v.past, [](const Board& o) { return o.last; });
     } else if (const auto me = g_store.profiles.find(v.me); me != g_store.profiles.end()) v.profiles[v.me] = me->second;       // its hours go on all the time
     for (const Who& w : present()) {
         v.online.insert(w.id);
@@ -991,6 +994,6 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     if (ml->version < 5 || !t7::MyBuild(ml->game_id)) { if (!t7::Quiet(ml->game_id)) ml->Log(MOD, "made for the game builds " T7_OUR_BUILDS " and loader API 5: off"); return TRUE; }
     t7keys::Power(ml, MOD, &switched);
     start();
-    if (!t7keys::StartWindow(ml, MOD, "Money Matters", kKeys, kSettings, {.open = &mm::panel_ask, .in_play = true})) ml->Log(MOD, "no window with the keys of all t7 mods");
+    if (g_frame_in && !t7keys::StartWindow(ml, MOD, "Money Matters", kKeys, kSettings, {.open = &mm::panel_ask, .in_play = true})) ml->Log(MOD, "no window with the keys of all t7 mods");
     return TRUE;
 }

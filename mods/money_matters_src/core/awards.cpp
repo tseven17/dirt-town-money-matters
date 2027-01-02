@@ -169,12 +169,12 @@ std::vector<Badge> badges_of(const Profile& p, bool own) {
 std::vector<Badge> best_first(std::vector<Badge> v) {
     std::erase_if(v, [](const Badge& b) { return !b.step; });
     auto rank = [](const Badge& b) { return award_kinds()[b.kind].id == std::string("oops") ? 0 : award_kinds()[b.kind].steps() == 1 ? 1 : b.step; };       // a single step is a beginning, and falling over is nothing to lead with
-    std::stable_sort(v.begin(), v.end(), [&](const Badge& a, const Badge& b) { return rank(a) != rank(b) ? rank(a) > rank(b) : a.when > b.when; });
+    largest_first(v, [&](const Badge& b) { return rank(b) * 1e12 + (double)std::clamp(b.when, 0ll, 999999999999ll); });       // the newest of each rank
     return v;
 }
 std::vector<Badge> next_goals(std::vector<Badge> v) {
     std::erase_if(v, [](const Badge& b) { return b.next <= 0 || std::string("oops") == award_kinds()[b.kind].id; });      // nobody aims for that one
-    std::stable_sort(v.begin(), v.end(), [](const Badge& a, const Badge& b) { return a.part > b.part; });
+    largest_first(v, [](const Badge& b) { return b.part; });
     return v;
 }
 std::vector<Earned> give_awards(Profile& p, long long now) {

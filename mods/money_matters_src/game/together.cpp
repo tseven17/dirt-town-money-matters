@@ -21,7 +21,7 @@ std::string score_text(const Contest& c, double v) {
     return t;
 }
 // A note with players' names: they get shorter before the loader cuts the end of it
-template <class F> void tell(F&& with) {
+void tell(const std::function<std::string(int)>& with) {
     std::string t;
     for (const int most : {40, 30, 20, 12, 8}) if (t = with(most); t.size() <= t7lang::kToast) break;
     t7lang::Toast(ml, t.c_str());

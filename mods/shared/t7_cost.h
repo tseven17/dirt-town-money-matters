@@ -7,8 +7,7 @@
 // In a mod, in the one .cpp with DllMain (three lines):
 //     #include "../../shared/t7_cost.h"                                          // the path from the mod's game folder
 //     T7_COST("grade_sticks_plus")                                               // outside of any namespace. The mod's id, as MOD
-//     ml->Subscribe(MOD, ML_TICK, (void*)&t7cost::Tick<&OnTick>);                // was (void*)&OnTick
-//     ml->Subscribe(MOD, ML_FRAME, (void*)&t7cost::Frame<&OnFrame>);             // was (void*)&OnFrame
+//     the events through t7_room.h: t7room::Tick<&OnTick> and t7room::Frame<&OnFrame> measure the time too
 // Work in a hook, only where it does more than look at a few numbers. The game's own function that the hook calls stays outside:
 //     const long long t = t7cost::Start(); ...our work...; t7cost::Stop(t);
 // Never inside the tick or the frame of the mod: that time would count twice.

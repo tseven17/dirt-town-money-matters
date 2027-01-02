@@ -4,6 +4,7 @@
 #include "respawn_rules.h"
 #include "pay_rules.h"
 #include "activity.h"
+#include "largest_first.h"
 #include <cstdint>
 #include <functional>
 #include <map>

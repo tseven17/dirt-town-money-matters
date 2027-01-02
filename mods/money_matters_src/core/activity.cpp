@@ -1,4 +1,5 @@
 #include "activity.h"
+#include "largest_first.h"
 #include <algorithm>
 #include <cmath>
 
@@ -78,7 +79,7 @@ std::vector<Part> parts_of(const Work& w, double hours) {
     const double known = w.seated(), all = std::max(known, hours * 3600);
     if (!(all > 0)) return v;
     for (int j = 0; j < kSeated; j++) if (w.all[j].s > 0) v.push_back({j, w.all[j].s, w.all[j].s / all});
-    std::stable_sort(v.begin(), v.end(), [](const Part& a, const Part& b) { return a.s > b.s; });
+    largest_first(v, [](const Part& a) { return a.s; });
     if (all - known > 1) v.push_back({kJobs, all - known, (all - known) / all});       // under a second is only the file's rounding
     return v;
 }

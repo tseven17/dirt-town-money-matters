@@ -367,7 +367,7 @@ std::string job_detail(const Profile& p, const Part& e) {
     if (d.m >= 100) sums += (sums.empty() ? "" : ", ") + fmt(Tr("%.1f km"), d.m / 1000);
     if (!sums.empty()) t += "\n" + sums;
     std::vector<std::pair<std::string, Done>> v(p.work.by[e.job].begin(), p.work.by[e.job].end());
-    std::stable_sort(v.begin(), v.end(), [](auto& a, auto& b) { return a.second.s > b.second.s; });
+    largest_first(v, [](auto& e) { return e.second.s; });
     for (size_t i = 0; i < v.size() && i < 5; i++) t += "\n  " + dots(machine_name(p, v[i].first), 40) + colon() + span(v[i].second.s) + (v[i].second.t >= 1 ? ", " + form(Tr("%s t"), money_text(v[i].second.t).c_str() + 1) : "");
     return t;
 }
@@ -450,7 +450,7 @@ void hours_page(const Profile& p, bool own) {
     const auto types = types_of(p);
     std::vector<std::pair<int, double>> v(types.begin(), types.end());
     std::erase_if(v, [](auto& e) { return e.second <= 0; });
-    std::stable_sort(v.begin(), v.end(), [](auto& x, auto& y) { return x.second > y.second; });
+    largest_first(v, [](auto& e) { return e.second; });
     if (v.size() > 7) { double rest = 0; while (v.size() > 6) { rest += v.back().second; v.pop_back(); } v.push_back({-1, rest}); }
     float hw = 0;
     double most = 0;                                     // everything else together can be more than the first
